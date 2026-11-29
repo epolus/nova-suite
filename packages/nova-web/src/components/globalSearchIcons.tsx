@@ -33,29 +33,31 @@ export function AppIcon({ name, className }: { name: IconName; className?: strin
     case 'home':
       return (
         <Icon className={className}>
-          <path {...path} d="M3 10.5L12 3l9 7.5V21a1 1 0 01-1 1h-5v-7h-6v7H4a1 1 0 01-1-1v-10.5z" />
+          <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></g>
         </Icon>
       );
     case 'check':
       return (
         <Icon className={className}>
-          <path {...path} d="M5 13l4 4L19 7" />
+          <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"><path d="M13 5h8m-8 7h8m-8 7h8M3 17l2 2l4-4" /><rect width="6" height="6" x="3" y="4" rx="1" /></g>
         </Icon>
       );
     case 'users':
       return (
         <Icon className={className}>
-          <path {...path} d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path {...path} d="M23 21v-2a4 4 0 00-3-3.87" />
-          <path {...path} d="M16 3.13a4 4 0 010 7.75" />
+          <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-17.87a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85" />
         </Icon>
       );
     case 'incident':
       return (
         <Icon className={className}>
-          <path {...path} d="M12 9v4m0 4h.01" />
-          <path {...path} d="M10.29 3.86l-8.18 14.16A2 2 0 003.83 21h16.34a2 2 0 001.72-2.98L13.71 3.86a2 2 0 00-3.42 0z" />
+          <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M9 17h6m4-1v3m0 3v.01"/>
+        </Icon>
+      );
+    case 'alert':
+      return (
+        <Icon className={className}>
+          <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19.875 6.27c.7.398 1.13 1.143 1.125 1.948v7.284c0 .809-.443 1.555-1.158 1.948l-6.75 4.27a2.27 2.27 0 0 1-2.184 0l-6.75-4.27A2.23 2.23 0 0 1 3 15.502V8.217c0-.809.443-1.554 1.158-1.947l6.75-3.98a2.33 2.33 0 0 1 2.25 0l6.75 3.98zM12 8v4m0 4h.01"/>
         </Icon>
       );
     case 'major_incident':
@@ -68,8 +70,7 @@ export function AppIcon({ name, className }: { name: IconName; className?: strin
     case 'change':
       return (
         <Icon className={className}>
-          <path {...path} d="M10.325 4.317a9 9 0 109.358 12.297" />
-          <path {...path} d="M16 3h5v5" />
+          <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm12 12a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1zm6-5V8a2 2 0 0 0-2-2h-6l3 3m0-6l-3 3M3 13v3a2 2 0 0 0 2 2h6l-3-3m0 6l3-3"/>
         </Icon>
       );
     case 'problem':
@@ -82,7 +83,7 @@ export function AppIcon({ name, className }: { name: IconName; className?: strin
     case 'knowledge':
       return (
         <Icon className={className}>
-          <path {...path} d="M4 5a2 2 0 012-2h10a2 2 0 012 2v14a1 1 0 01-1.447.894L12 17.618l-4.553 2.276A1 1 0 016 19V5z" />
+          <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6v13m9-13v13m9-13v13" />
         </Icon>
       );
     case 'ci':
@@ -95,24 +96,22 @@ export function AppIcon({ name, className }: { name: IconName; className?: strin
     case 'catalog':
       return (
         <Icon className={className}>
-          <circle cx="9" cy="20" r="1" />
-          <circle cx="17" cy="20" r="1" />
-          <path {...path} d="M3 4h2l2.4 12.5a1 1 0 001 .8h8.7a1 1 0 001-.76L21 8H7" />
+          <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m15 11l-1 9m5-9l-4-7M2 11h20M3.5 11l1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4M4.5 15.5h15M5 11l4-7m0 7l1 9" />
         </Icon>
       );
     case 'request':
       return (
         <Icon className={className}>
-          <rect x="6" y="3" width="12" height="18" rx="2" />
-          <path {...path} d="M9 7h6M9 11h6M9 15h4" />
+          <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0M6 21v-2a4 4 0 0 1 4-4h3.5m5.5 7v.01M19 19a2.003 2.003 0 0 0 .914-3.782a1.98 1.98 0 0 0-2.414.483" />
         </Icon>
       );
     case 'request_tasks':
       return (
         <Icon className={className}>
-          <path {...path} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" />
-          <rect x="9" y="3" width="6" height="4" rx="1" />
-          <path {...path} d="M9 12h6M9 16h4" />
+          <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+            <path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2m0 9h.01M9 17h.01M12 16l1 1l3-3" />
+          </g>
         </Icon>
       );
     case 'assets':
@@ -132,8 +131,10 @@ export function AppIcon({ name, className }: { name: IconName; className?: strin
     case 'reports':
       return (
         <Icon className={className}>
-          <path {...path} d="M4 19V5M4 19h16" />
-          <path {...path} d="M8 15v-4M12 15V9M16 15v-7" />
+          <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2">
+            <path d="M3 3v18h18m-1-3v3m-4-5v5m-4-8v8m-4-5v5"/>
+            <path d="M3 11c6 0 5-5 9-5s3 5 9 5"/>
+          </g>
         </Icon>
       );
     case 'user':
@@ -302,6 +303,12 @@ export function AppIcon({ name, className }: { name: IconName; className?: strin
           <circle cx="12" cy="12" r="9" />
           <path {...path} d="M9.09 9a3 3 0 015.82 1c0 2-3 2-3 4" />
           <path {...path} d="M12 17h.01" />
+        </Icon>
+      );
+    case 'workbench':
+      return (
+        <Icon className={className}>
+          <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"><rect width="20" height="16" x="2" y="4" rx="2" /><path d="M10 4v4M2 8h20M6 4v4" /></g>
         </Icon>
       );
     default:

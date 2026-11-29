@@ -6,6 +6,7 @@ export type IconName =
   | 'check'
   | 'users'
   | 'incident'
+  | 'alert'
   | 'major_incident'
   | 'change'
   | 'problem'
@@ -40,7 +41,8 @@ export type IconName =
   | 'config_packages'
   | 'status'
   | 'help'
-  | 'record';
+  | 'record'
+  | 'workbench';
 
 export interface NavItem {
   id: string;
@@ -67,14 +69,14 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   // Agent
   { id: 'dashboard', path: '/', icon: 'home' },
   { id: 'myTodo', path: '/my-todo', icon: 'check' },
-  { id: 'workbench', path: '/workbench', icon: 'record' },
+  { id: 'workbench', path: '/workbench', icon: 'workbench' },
   { id: 'myGroups', path: '/my-groups', icon: 'users' },
   { id: 'catalog', path: '/catalog', icon: 'catalog' },
   { id: 'knowledge', path: '/knowledge', icon: 'knowledge' },
   { id: 'requests', path: '/requests', icon: 'request' },
   { id: 'requestTasks', path: '/request-tasks', icon: 'request_tasks' },
   { id: 'incidents', path: '/incidents', icon: 'incident' },
-  { id: 'alerts', path: '/alerts', icon: 'incident' },
+  { id: 'alerts', path: '/alerts', icon: 'alert' },
   { id: 'onCall', path: '/on-call', icon: 'users' },
   { id: 'majorIncidents', path: '/major-incidents', icon: 'major_incident' },
   { id: 'problems', path: '/problems', icon: 'problem' },
