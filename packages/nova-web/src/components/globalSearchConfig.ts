@@ -5,6 +5,7 @@ export type IconName =
   | 'home'
   | 'check'
   | 'users'
+  | 'users_plus'
   | 'incident'
   | 'alert'
   | 'major_incident'
@@ -35,10 +36,12 @@ export type IconName =
   | 'processes'
   | 'notifications'
   | 'mailbox'
+  | 'mailbox_incoming'
   | 'notification_deliveries'
   | 'data_sources'
   | 'credentials'
   | 'config_packages'
+  | 'checklist'
   | 'status'
   | 'help'
   | 'record'
@@ -87,7 +90,7 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   { id: 'reports', path: '/reports', icon: 'reports' },
   { id: 'cmdb', path: '/cmdb', icon: 'ci' },
   // Admin · Organization
-  { id: 'adminUsers', path: '/admin/users', icon: 'user', adminOnly: true },
+  { id: 'adminUsers', path: '/admin/users', icon: 'users_plus', adminOnly: true },
   { id: 'adminDepartments', path: '/admin/departments', icon: 'department', adminOnly: true },
   { id: 'adminCostCenters', path: '/admin/cost-centers', icon: 'cost_center', adminOnly: true },
   { id: 'adminCompanies', path: '/admin/companies', icon: 'company', adminOnly: true },
