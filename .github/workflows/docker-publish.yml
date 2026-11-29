@@ -65,7 +65,44 @@ jobs:
             type=semver,pattern={{major}},prefix=${{ matrix.component }}-
             type=sha,format=short,prefix=${{ matrix.component }}-sha-
 
-      - name: Build and push
+      - name: Build image (local load for scan)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: local/nova-suite:${{ matrix.component }}-scan
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
+      - name: Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: local/nova-suite:${{ matrix.component }}-scan
+          format: table
+          exit-code: "1"
+          severity: CRITICAL
+          ignore-unfixed: true
+
+      - name: Generate CycloneDX SBOM
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: local/nova-suite:${{ matrix.component }}-scan
+          format: cyclonedx
+          output: sbom-${{ matrix.component }}.cdx.json
+          severity: "UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL"
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ matrix.component }}
+          path: sbom-${{ matrix.component }}.cdx.json
+          if-no-files-found: error
+
+      - name: Push image
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -74,7 +111,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # Keeps the Docker Hub tag list free of "unknown/unknown" attestation entries
+          # Docker Hub lists attestation manifests as "unknown/unknown"; keep
+          # registry tags clean and publish the SBOM as a workflow artifact above.
           provenance: false
+          sbom: false
           cache-from: type=gha,scope=${{ matrix.component }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.component }}

@@ -2,21 +2,51 @@
 
 ## Overview
 
-This guide covers two HA deployment strategies:
-1. **Docker Swarm** — Simple HA for small teams (recommended starting point)
-2. **Kubernetes** — Enterprise-grade HA for larger deployments
+Supported deployment paths, in preferred order:
 
-## Core Environment Variables
+1. **`docker-compose.deploy.yml`** — production-oriented single host (or one VM) using published images. This is what the project ships and tests against.
+2. **Docker Swarm** — multi-node HA built on the same images and env contract as the deploy compose file.
+3. **Kubernetes** — enterprise HA; manifests below are a starting template, not a full chart.
 
-Use `docs/ENVIRONMENT.md` as the source of truth for core env values and behavior notes.
-Keep your Swarm/Kubernetes manifests aligned with `.env.example`.
+Use `docs/ENVIRONMENT.md` as the source of truth for environment variables. Keep Swarm/Kubernetes secrets aligned with `.env.deploy.example`.
+
+## What Compose Actually Deploys
+
+| Service | Image (default) | Notes |
+|---------|-----------------|-------|
+| `postgres` | `epolus/nova-suite:postgres-<tag>` | Schema, RLS, and `nova_runtime` role baked in |
+| `nova-keygen` | `epolus/nova-suite:engine-<tag>` | One-shot JWT key generation into `nova_secrets` |
+| `nova-migrate` | `epolus/nova-suite:engine-<tag>` | One-shot migrator (bootstrap DB role) |
+| `nova-engine` | `epolus/nova-suite:engine-<tag>` | API; uses `nova_runtime` |
+| `nova-worker` | `epolus/nova-suite:worker-<tag>` | Temporal worker |
+| `nova-web` | `epolus/nova-suite:web-<tag>` | SPA |
+| `caddy` | `epolus/nova-suite:proxy-<tag>` | Edge proxy; set `NOVA_SITE_ADDRESS` for TLS |
+| `temporal` | `temporalio/auto-setup:1.24` | Workflow engine |
+| `temporal-ui` | `temporalio/ui:2.26.2` | Bound to `127.0.0.1` only (no auth) |
+
+Required secrets (compose fails fast without them): `POSTGRES_PASSWORD`, `CREDENTIALS_MASTER_KEY`, `CATALOG_AUTOMATION_SHARED_KEY`.
+
+Pin `NOVA_TAG` to a release (for example `0.1.6`) for anything beyond a trial. Match `DB_SCHEMA_VERSION` to the highest migration shipped with that tag.
+
+Local development uses `docker-compose.yml` (build from source). Published ports bind to `127.0.0.1` only; generate secrets with `./scripts/setup.sh` before `docker compose up`.
+
+### Resource limits
+
+`docker-compose.deploy.yml` sets `deploy.resources` limits/reservations for Postgres, engine, worker, web, Temporal, and Caddy. Adjust them for your host; Swarm honors the same keys when you convert the file into a stack.
+
+### TLS at the edge
+
+- Default: `NOVA_SITE_ADDRESS=:80` (HTTP).
+- Automatic HTTPS: set `NOVA_SITE_ADDRESS=nova.example.com` so Caddy obtains a Let's Encrypt certificate.
+- The proxy Caddyfile also sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`. HSTS is added only on HTTPS responses.
 
 ## Docker Swarm Deployment
 
 ### Prerequisites
+
 - 3+ nodes (1 manager, 2+ workers)
 - Docker Engine with Swarm mode enabled
-- Shared storage for PostgreSQL (NFS or cloud volume)
+- Shared storage for PostgreSQL (NFS or cloud volume), or a managed Postgres instead of the in-stack service
 
 ### Initialize Swarm
 
@@ -30,13 +60,15 @@ docker swarm join --token <token> <manager-ip>:2377
 
 ### Deploy Stack
 
+Adapt `docker-compose.deploy.yml` into a stack file: keep the same image tags and required secrets, add `deploy.replicas` / placement as needed. Example sketch:
+
 ```yaml
-# docker-stack.yml
+# docker-stack.yml — illustrative; keep env/secrets in sync with .env.deploy.example
 version: "3.9"
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: epolus/nova-suite:postgres-0.1.6
     deploy:
       replicas: 1
       placement:
@@ -44,18 +76,22 @@ services:
       restart_policy:
         condition: on-failure
         delay: 5s
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
     environment:
       POSTGRES_DB: nova
       POSTGRES_USER: nova_app
       POSTGRES_APP_USER: nova_runtime
       POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      - pg_data:/var/lib/postgresql
     secrets:
       - pg_password
 
   nova-engine:
-    image: nova-suite/engine:latest
+    image: epolus/nova-suite:engine-0.1.6
     deploy:
       replicas: 3
       update_config:
@@ -64,20 +100,43 @@ services:
         failure_action: rollback
       restart_policy:
         condition: on-failure
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
     environment:
       POSTGRES_HOST: postgres
+      POSTGRES_APP_USER: nova_runtime
+      DB_SCHEMA_VERSION: v00.01.49
       JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private_key
       JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public_key
+      CREDENTIALS_MASTER_KEY_FILE: /run/secrets/credentials_master_key
+      CATALOG_AUTOMATION_SHARED_KEY_FILE: /run/secrets/catalog_automation_shared_key
+      TEMPORAL_ADDRESS: temporal:7233
     secrets:
       - jwt_private_key
       - jwt_public_key
+      - credentials_master_key
+      - catalog_automation_shared_key
+
+  nova-worker:
+    image: epolus/nova-suite:worker-0.1.6
+    deploy:
+      replicas: 2
+
+  nova-web:
+    image: epolus/nova-suite:web-0.1.6
+    deploy:
+      replicas: 2
 
   caddy:
-    image: caddy:2-alpine
+    image: epolus/nova-suite:proxy-0.1.6
     deploy:
       replicas: 2
       placement:
         max_replicas_per_node: 1
+    environment:
+      NOVA_SITE_ADDRESS: nova.example.com
     ports:
       - "80:80"
       - "443:443"
@@ -88,6 +147,10 @@ secrets:
   jwt_private_key:
     external: true
   jwt_public_key:
+    external: true
+  credentials_master_key:
+    external: true
+  catalog_automation_shared_key:
     external: true
 
 volumes:
@@ -100,6 +163,8 @@ volumes:
 echo "your-strong-password" | docker secret create pg_password -
 docker secret create jwt_private_key ./secrets/jwt-private.pem
 docker secret create jwt_public_key ./secrets/jwt-public.pem
+openssl rand -hex 24 | docker secret create credentials_master_key -
+openssl rand -hex 24 | docker secret create catalog_automation_shared_key -
 
 # Deploy
 docker stack deploy -c docker-stack.yml nova
@@ -108,13 +173,12 @@ docker stack deploy -c docker-stack.yml nova
 ### Scaling
 
 ```bash
-# Scale API servers
 docker service scale nova_nova-engine=5
-
-# Check status
 docker service ls
 docker service ps nova_nova-engine
 ```
+
+Also run `nova-migrate` (and Temporal) as part of the stack or as one-shot services before scaling the API — same order as `docker-compose.deploy.yml`.
 
 ## Kubernetes Deployment
 
@@ -134,6 +198,8 @@ metadata:
 type: Opaque
 stringData:
   POSTGRES_PASSWORD: "your-strong-password"
+  CREDENTIALS_MASTER_KEY: "replace-with-openssl-rand-hex-24"
+  CATALOG_AUTOMATION_SHARED_KEY: "replace-with-openssl-rand-hex-24"
   JWT_PRIVATE_KEY: |
     -----BEGIN PRIVATE KEY-----
     ...
@@ -145,6 +211,8 @@ stringData:
 ```
 
 ### PostgreSQL StatefulSet
+
+Prefer a managed Postgres in production. If you self-host, start from:
 
 ```yaml
 apiVersion: apps/v1
@@ -165,7 +233,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: postgres:18-alpine
+          image: epolus/nova-suite:postgres-0.1.6
           ports:
             - containerPort: 5432
           env:
@@ -173,6 +241,8 @@ spec:
               value: nova
             - name: POSTGRES_USER
               value: nova_app
+            - name: POSTGRES_APP_USER
+              value: nova_runtime
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -180,10 +250,10 @@ spec:
                   key: POSTGRES_PASSWORD
           volumeMounts:
             - name: pg-data
-              mountPath: /var/lib/postgresql/data
+              mountPath: /var/lib/postgresql
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", "nova_app"]
+              command: ["pg_isready", "-U", "nova_app", "-d", "nova"]
             initialDelaySeconds: 5
             periodSeconds: 10
   volumeClaimTemplates:
@@ -221,7 +291,7 @@ spec:
     spec:
       containers:
         - name: nova-engine
-          image: nova-suite/engine:latest
+          image: epolus/nova-suite:engine-0.1.6
           ports:
             - containerPort: 4000
           env:
@@ -234,6 +304,18 @@ spec:
                 secretKeyRef:
                   name: nova-secrets
                   key: POSTGRES_PASSWORD
+            - name: DB_SCHEMA_VERSION
+              value: v00.01.49
+            - name: CREDENTIALS_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nova-secrets
+                  key: CREDENTIALS_MASTER_KEY
+            - name: CATALOG_AUTOMATION_SHARED_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nova-secrets
+                  key: CATALOG_AUTOMATION_SHARED_KEY
             - name: JWT_PRIVATE_KEY
               valueFrom:
                 secretKeyRef:
@@ -244,6 +326,8 @@ spec:
                 secretKeyRef:
                   name: nova-secrets
                   key: JWT_PUBLIC_KEY
+            - name: TEMPORAL_ADDRESS
+              value: temporal:7233
           readinessProbe:
             httpGet:
               path: /health
@@ -258,11 +342,11 @@ spec:
             periodSeconds: 10
           resources:
             requests:
-              memory: "128Mi"
-              cpu: "100m"
+              memory: "256Mi"
+              cpu: "250m"
             limits:
-              memory: "512Mi"
-              cpu: "500m"
+              memory: "1Gi"
+              cpu: "1"
 ---
 apiVersion: v1
 kind: Service
@@ -275,31 +359,9 @@ spec:
   ports:
     - port: 4000
       targetPort: 4000
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: nova-ingress
-  namespace: nova-suite
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
-spec:
-  tls:
-    - hosts:
-        - nova.example.com
-      secretName: nova-tls
-  rules:
-    - host: nova.example.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: nova-engine
-                port:
-                  number: 4000
 ```
+
+Terminate TLS at Ingress (or a Caddy/`epolus/nova-suite:proxy-*` Deployment) and route `/api/*`, `/health`, `/docs*` to `nova-engine` and everything else to `nova-web`. Do not expose Temporal UI on a public Ingress.
 
 ### Horizontal Pod Autoscaler
 
@@ -332,16 +394,18 @@ For production, replace the single PostgreSQL instance with:
 1. **Managed Service**: AWS RDS, Google Cloud SQL, Azure Database for PostgreSQL
 2. **Self-Managed**: Patroni + pgBouncer for automatic failover
 
-Managed services are recommended for most teams — they handle backups, failover, and scaling automatically.
+Managed services are recommended for most teams — they handle backups, failover, and scaling automatically. Point `POSTGRES_HOST` / credentials at the external database and keep using `nova_runtime` for the API and worker.
 
 ## Monitoring
 
 Recommended stack:
+
 - **Prometheus** — Metrics collection
 - **Grafana** — Dashboards and alerting
 - **Loki** — Log aggregation (pairs with pino structured logs)
 
 Key metrics to monitor:
+
 - API response times (p50, p95, p99)
 - Database connection pool utilization
 - SLA breach rate

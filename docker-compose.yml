@@ -10,11 +10,11 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-nova}
       POSTGRES_USER: ${POSTGRES_USER:-nova_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-nova_runtime}
-      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD:-changeme}}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql
       - ./infra/postgres/00-runtime-role.sh:/docker-entrypoint-initdb.d/00-runtime-role.sh
@@ -45,7 +45,7 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-nova}
       POSTGRES_USER: ${POSTGRES_USER:-nova_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       NODE_ENV: ${NODE_ENV:-production}
       LOG_LEVEL: ${LOG_LEVEL:-info}
 
@@ -65,7 +65,7 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-nova}
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-nova_runtime}
-      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD:-changeme}}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}
       DB_SCHEMA_VERSION: ${DB_SCHEMA_VERSION:-v00.01.49}
       DB_POOL_MAX: ${DB_POOL_MAX:-}
       DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-}
@@ -88,8 +88,8 @@ services:
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-nova-itsm}
       TEMPORAL_RETENTION_DAYS: ${TEMPORAL_RETENTION_DAYS:-30}
       AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-365}
-      CREDENTIALS_MASTER_KEY: ${CREDENTIALS_MASTER_KEY:-}
-      CATALOG_AUTOMATION_SHARED_KEY: ${CATALOG_AUTOMATION_SHARED_KEY:-}
+      CREDENTIALS_MASTER_KEY: ${CREDENTIALS_MASTER_KEY:?CREDENTIALS_MASTER_KEY is required}
+      CATALOG_AUTOMATION_SHARED_KEY: ${CATALOG_AUTOMATION_SHARED_KEY:?CATALOG_AUTOMATION_SHARED_KEY is required}
       REDIS_ENABLED: ${REDIS_ENABLED:-false}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       REDIS_DEFAULT_TTL_SECONDS: ${REDIS_DEFAULT_TTL_SECONDS:-300}
@@ -121,7 +121,7 @@ services:
     extra_hosts:
       - "localhost:host-gateway"
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     volumes:
       - uploads_data:/data/uploads
       - ./secrets:/secrets:ro
@@ -137,13 +137,13 @@ services:
       DB: postgres12
       DB_PORT: 5432
       POSTGRES_USER: ${POSTGRES_USER:-nova_app}
-      POSTGRES_PWD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PWD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_SEEDS: postgres
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
       # Applied when the default namespace is first registered only (see docs/ENVIRONMENT.md).
       DEFAULT_NAMESPACE_RETENTION: ${DEFAULT_NAMESPACE_RETENTION:-720h}
     ports:
-      - "7233:7233"
+      - "127.0.0.1:7233:7233"
 
   temporal-ui:
     image: temporalio/ui:2.26.2
@@ -153,15 +153,16 @@ services:
     environment:
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
       TEMPORAL_CORS_ORIGINS: http://localhost:3000
+    # Loopback only: the UI has no authentication.
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
   # ─── Redis (optional cache backend) ───
   #redis:
   #  image: redis:7-alpine
   #  restart: unless-stopped
   #  ports:
-  #    - "6379:6379"
+  #    - "127.0.0.1:6379:6379"
 
   # ─── Nova Worker (Temporal Workflows) ───
   nova-worker:
@@ -183,7 +184,7 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-nova}
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-nova_runtime}
-      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD:-changeme}}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}
       DB_SCHEMA_VERSION: ${DB_SCHEMA_VERSION:-v00.01.49}
       DB_STATEMENT_TIMEOUT_MS: ${WORKER_DB_STATEMENT_TIMEOUT_MS:-}
       WORKER_SHUTDOWN_GRACE_MS: ${WORKER_SHUTDOWN_GRACE_MS:-20000}
@@ -192,8 +193,8 @@ services:
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-nova-itsm}
       TEMPORAL_RETENTION_DAYS: ${TEMPORAL_RETENTION_DAYS:-30}
       AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-365}
-      CREDENTIALS_MASTER_KEY: ${CREDENTIALS_MASTER_KEY:-}
-      CATALOG_AUTOMATION_SHARED_KEY: ${CATALOG_AUTOMATION_SHARED_KEY:-}
+      CREDENTIALS_MASTER_KEY: ${CREDENTIALS_MASTER_KEY:?CREDENTIALS_MASTER_KEY is required}
+      CATALOG_AUTOMATION_SHARED_KEY: ${CATALOG_AUTOMATION_SHARED_KEY:?CATALOG_AUTOMATION_SHARED_KEY is required}
       MAIL_NOTIFICATIONS_ENABLED: ${MAIL_NOTIFICATIONS_ENABLED:-false}
       MAIL_FROM: ${MAIL_FROM:-no-reply@nova.local}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -221,7 +222,7 @@ services:
     depends_on:
       - nova-engine
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
 
   # ─── Caddy (Reverse Proxy) ───
   caddy:
@@ -230,9 +231,11 @@ services:
     depends_on:
       - nova-engine
       - nova-web
+    environment:
+      NOVA_SITE_ADDRESS: ${NOVA_SITE_ADDRESS:-:80}
     ports:
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
     volumes:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile
       - caddy_data:/data
