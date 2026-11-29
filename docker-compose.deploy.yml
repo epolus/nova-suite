@@ -14,6 +14,14 @@ services:
   postgres:
     image: ${NOVA_IMAGE:-epolus/nova-suite}:postgres-${NOVA_TAG:-latest}
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
     command:
       - postgres
       - -c
@@ -70,6 +78,14 @@ services:
   nova-engine:
     image: ${NOVA_IMAGE:-epolus/nova-suite}:engine-${NOVA_TAG:-latest}
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
     depends_on:
       postgres:
         condition: service_healthy
@@ -143,6 +159,14 @@ services:
   temporal:
     image: temporalio/auto-setup:1.24
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
     depends_on:
       postgres:
         condition: service_healthy
@@ -172,6 +196,14 @@ services:
   nova-worker:
     image: ${NOVA_IMAGE:-epolus/nova-suite}:worker-${NOVA_TAG:-latest}
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
     # Longer than WORKER_SHUTDOWN_GRACE_MS + 10s force time, so activities can drain.
     stop_grace_period: 40s
     depends_on:
@@ -214,16 +246,36 @@ services:
   nova-web:
     image: ${NOVA_IMAGE:-epolus/nova-suite}:web-${NOVA_TAG:-latest}
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+        reservations:
+          cpus: "0.1"
+          memory: 64M
     depends_on:
       - nova-engine
 
   # ─── Caddy (edge reverse proxy; routing table baked into the image) ───
+  # Set NOVA_SITE_ADDRESS=your.domain.tld for automatic HTTPS (Let's Encrypt).
+  # Leave unset (or :80) for plain HTTP behind another TLS terminator.
   caddy:
     image: ${NOVA_IMAGE:-epolus/nova-suite}:proxy-${NOVA_TAG:-latest}
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+        reservations:
+          cpus: "0.1"
+          memory: 64M
     depends_on:
       - nova-engine
       - nova-web
+    environment:
+      NOVA_SITE_ADDRESS: ${NOVA_SITE_ADDRESS:-:80}
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"

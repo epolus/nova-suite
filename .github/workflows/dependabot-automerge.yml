@@ -1,4 +1,5 @@
-# Auto-merge Dependabot PRs for non-major updates after required checks pass.
+# Auto-merge Dependabot PRs for development dependency patch/minor updates only.
+# Production, Actions, and Docker updates still need a human review.
 # Requires: Settings → General → Allow auto-merge (enabled).
 name: Dependabot auto-merge
 
@@ -20,8 +21,13 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Enable auto-merge (patch / minor)
-        if: contains(fromJSON('["version-update:semver-patch","version-update:semver-minor"]'), steps.metadata.outputs.update-type)
+      - name: Enable auto-merge (dev deps, patch / minor)
+        if: >
+          contains(fromJSON('["version-update:semver-patch","version-update:semver-minor"]'), steps.metadata.outputs.update-type)
+          && (
+            steps.metadata.outputs.dependency-type == 'direct:development'
+            || steps.metadata.outputs.dependency-group == 'development-dependencies'
+          )
         run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
