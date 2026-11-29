@@ -28,7 +28,7 @@ Required secrets (compose fails fast without them): `POSTGRES_PASSWORD`, `CREDEN
 
 Pin `NOVA_TAG` to a release (for example `0.1.6`) for anything beyond a trial. Match `DB_SCHEMA_VERSION` to the highest migration shipped with that tag.
 
-Local development uses `docker-compose.yml` (build from source). Published ports bind to `127.0.0.1` only; generate secrets with `./scripts/setup.sh` before `docker compose up`.
+Local development uses `docker-compose.yml` (build from source). Published ports bind to `HOST_BIND_IP` (default `0.0.0.0`); set `HOST_BIND_IP=127.0.0.1` to keep services local-only. Generate secrets with `./scripts/setup.sh` before `docker compose up`.
 
 ### Resource limits
 

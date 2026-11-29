@@ -94,8 +94,9 @@ See `.env.deploy.example` for the annotated baseline.
 
 `POSTGRES_PASSWORD`, `CREDENTIALS_MASTER_KEY` and `CATALOG_AUTOMATION_SHARED_KEY` are declared
 required in both `docker-compose.yml` and `docker-compose.deploy.yml`, so Compose fails with a named
-error rather than starting on a placeholder. Local `docker-compose.yml` also binds published ports to
-`127.0.0.1` only — run `./scripts/setup.sh` before `docker compose up`.
+error rather than starting on a placeholder. Local `docker-compose.yml` publishes ports on
+`HOST_BIND_IP` (default `0.0.0.0` for LAN access); set `HOST_BIND_IP=127.0.0.1` to keep services
+local-only. Run `./scripts/setup.sh` before `docker compose up`.
 
 ## Behavior Notes
 
