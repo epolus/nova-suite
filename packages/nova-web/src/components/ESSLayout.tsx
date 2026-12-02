@@ -207,6 +207,59 @@ function NotificationBell() {
   );
 }
 
+type EssNavLink = { to: string; label: string; end?: boolean; badge?: number };
+
+function EssNavItems({
+  links,
+  orientation,
+  onNavigate,
+}: {
+  links: EssNavLink[];
+  orientation: 'horizontal' | 'vertical';
+  onNavigate?: () => void;
+}) {
+  const vertical = orientation === 'vertical';
+  return (
+    <>
+      {links.map(({ to, label, end, badge }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={end}
+          onClick={onNavigate}
+          className={({ isActive }) =>
+            `relative flex items-center gap-1.5 rounded-lg text-sm font-medium transition-colors ${
+              vertical ? 'w-full px-3 py-2.5' : 'px-3 py-2 whitespace-nowrap'
+            } ${
+              isActive
+                ? 'bg-indigo-50 text-indigo-700'
+                : 'text-gray-500 hover:text-gray-900 hover:bg-gray-100'
+            }`
+          }
+          style={({ isActive }) =>
+            isActive
+              ? {
+                  color: 'var(--color-primary)',
+                  backgroundColor: 'color-mix(in srgb, var(--color-primary) 10%, transparent)',
+                }
+              : {}
+          }
+        >
+          {label}
+          {badge && badge > 0 && (
+            <span
+              className="min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold text-white rounded-full"
+              style={{ backgroundColor: 'var(--color-primary)' }}
+            >
+              {badge}
+            </span>
+          )}
+        </NavLink>
+      ))}
+    </>
+  );
+}
+
 // ─── Layout ───────────────────────────────────────────────────
 export default function ESSLayout() {
   const tNavigation = useTranslations('navigation');
@@ -216,6 +269,7 @@ export default function ESSLayout() {
   const { theme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
   // ESS-specific pages manage their own layout; reused agent pages need a container
   const needsContainer = !location.pathname.startsWith('/ess');
   const isFullWidthPage = useFullWidthContent(location.pathname);
@@ -245,6 +299,24 @@ export default function ESSLayout() {
     };
   }, []);
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
+
   const appNameParts = (theme.app_name || 'Nova Suite').split(' ');
   const firstName = appNameParts[0];
   const restName = appNameParts.slice(1).join(' ');
@@ -253,7 +325,7 @@ export default function ESSLayout() {
     void logout().then(() => navigate('/login'));
   };
 
-  const navLinks = [
+  const navLinks: EssNavLink[] = [
     { to: '/ess', label: tNavigation('ess.home'), end: true },
     { to: '/catalog', label: tNavigation('ess.catalog') },
     { to: '/requests', label: tNavigation('ess.myRequests') },
@@ -261,65 +333,62 @@ export default function ESSLayout() {
     { to: '/cmdb', label: tNavigation('ess.cmdb') },
     { to: '/knowledge', label: tNavigation('ess.knowledge') },
     ...(pendingApprovals > 0 ? [{ to: '/ess/approvals', label: tNavigation('ess.approvals'), badge: pendingApprovals }] : []),
-  ] as { to: string; label: string; end?: boolean; badge?: number }[];
+  ];
 
   return (
     <AiAssistantProvider persona="ess">
-    <div className="flex flex-col min-h-screen bg-slate-50 border-x border-gray-200">
+    <div className="flex flex-col min-h-screen bg-slate-50 border-x border-gray-200 overflow-x-hidden">
       {/* ── Header ── */}
       <header className="bg-white border-b border-gray-200 shrink-0 z-20">
-        <div className="w-full px-4 sm:px-6 h-16 flex items-center gap-6">
+        <div className="w-full px-4 sm:px-6 h-16 flex items-center gap-3 sm:gap-6 min-w-0">
+          {/* Mobile menu toggle */}
+          <button
+            type="button"
+            className="md:hidden p-2 -ml-1 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors shrink-0"
+            aria-expanded={menuOpen}
+            aria-controls="ess-mobile-nav"
+            onClick={() => setMenuOpen((open) => !open)}
+            title={menuOpen ? tNavigation('ess.closeMenu') : tNavigation('ess.openMenu')}
+          >
+            {menuOpen ? (
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            )}
+            <span className="sr-only">{menuOpen ? tNavigation('ess.closeMenu') : tNavigation('ess.openMenu')}</span>
+          </button>
 
           {/* Logo */}
           <button
             onClick={() => navigate('/ess')}
-            className="flex items-center gap-2.5 hover:opacity-80 transition-opacity shrink-0"
+            className="flex items-center gap-2.5 hover:opacity-80 transition-opacity shrink-0 min-w-0"
           >
-            {logoSrc && <img src={logoSrc} alt="" className="w-7 h-7 object-contain rounded-sm" />}
-            <span className="text-lg font-bold tracking-tight text-gray-900">
+            {logoSrc && <img src={logoSrc} alt="" className="w-7 h-7 object-contain rounded-sm shrink-0" />}
+            <span className="text-lg font-bold tracking-tight text-gray-900 truncate">
               <span style={{ color: 'var(--color-primary)' }}>{firstName}</span>
-              {restName ? ` ${restName}` : ''}
+              {restName ? <span className="hidden sm:inline">{` ${restName}`}</span> : null}
             </span>
             {theme.app_subtitle && (
-              <span className="text-xs text-gray-400 hidden sm:block border-l border-gray-200 pl-2.5">
+              <span className="text-xs text-gray-400 hidden lg:block border-l border-gray-200 pl-2.5">
                 {theme.app_subtitle}
               </span>
             )}
           </button>
 
-          {/* Nav */}
-          <nav className="flex items-center gap-0.5 flex-1">
-            {navLinks.map(({ to, label, end, badge }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  `relative flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-                    isActive
-                      ? 'bg-indigo-50 text-indigo-700'
-                      : 'text-gray-500 hover:text-gray-900 hover:bg-gray-100'
-                  }`
-                }
-                style={({ isActive }) =>
-                  isActive ? { color: 'var(--color-primary)', backgroundColor: 'color-mix(in srgb, var(--color-primary) 10%, transparent)' } : {}
-                }
-              >
-                {label}
-                {badge && badge > 0 && (
-                  <span
-                    className="min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold text-white rounded-full"
-                    style={{ backgroundColor: 'var(--color-primary)' }}
-                  >
-                    {badge}
-                  </span>
-                )}
-              </NavLink>
-            ))}
+          {/* Desktop nav */}
+          <nav className="hidden md:flex items-center gap-0.5 flex-1 min-w-0" aria-label={tNavigation('ess.menu')}>
+            <EssNavItems links={navLinks} orientation="horizontal" />
           </nav>
 
+          {/* Spacer on mobile so right actions stay flush right */}
+          <div className="flex-1 md:hidden" />
+
           {/* Right side */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <DarkModeToggle variant="on-light-header" />
             <NotificationBell />
             {/* Cart */}
@@ -357,7 +426,7 @@ export default function ESSLayout() {
             {/* Profile settings */}
             <button
               onClick={() => navigate('/profile/settings')}
-              className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
+              className="hidden sm:inline-flex p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
               title={tCommon('userMenu.profileSettings')}
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -380,8 +449,41 @@ export default function ESSLayout() {
         </div>
       </header>
 
+      {/* Mobile nav drawer */}
+      {menuOpen && (
+        <div className="md:hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={tNavigation('ess.menu')}>
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/40"
+            aria-label={tNavigation('ess.closeMenu')}
+            onClick={() => setMenuOpen(false)}
+          />
+          <nav
+            id="ess-mobile-nav"
+            className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-xl border-r border-gray-200 flex flex-col"
+          >
+            <div className="px-4 h-16 flex items-center justify-between border-b border-gray-100 shrink-0">
+              <p className="text-sm font-semibold text-gray-900">{tNavigation('ess.menu')}</p>
+              <button
+                type="button"
+                className="p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded-md"
+                onClick={() => setMenuOpen(false)}
+                title={tNavigation('ess.closeMenu')}
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-1">
+              <EssNavItems links={navLinks} orientation="vertical" onNavigate={() => setMenuOpen(false)} />
+            </div>
+          </nav>
+        </div>
+      )}
+
       {/* ── Main ── */}
-      <main className="flex-1">
+      <main className="flex-1 min-w-0">
         {needsContainer ? (
           <div className={`${contentContainerClass} px-4 sm:px-6 py-8`}>
             <Outlet />
