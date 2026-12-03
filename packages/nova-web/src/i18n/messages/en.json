@@ -340,7 +340,10 @@
       "myIncidents": "My Incidents",
       "knowledge": "Knowledge",
       "approvals": "Approvals",
-      "cmdb": "CMDB"
+      "cmdb": "CMDB",
+      "menu": "Menu",
+      "openMenu": "Open menu",
+      "closeMenu": "Close menu"
     },
     "adminSections": {
       "administration": "Administration",

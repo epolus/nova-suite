@@ -174,7 +174,10 @@
       "myIncidents": "Mes incidents",
       "knowledge": "Connaissance",
       "approvals": "Approbations",
-      "cmdb": "CMDB"
+      "cmdb": "CMDB",
+      "menu": "Menu",
+      "openMenu": "Ouvrir le menu",
+      "closeMenu": "Fermer le menu"
     },
     "adminSections": {
       "administration": "Administration",
