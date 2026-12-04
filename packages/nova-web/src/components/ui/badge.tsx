@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import * as React from "react"
+import { Slot } from "@radix-ui/react-slot"
 import { type VariantProps } from "class-variance-authority"
 import { cn } from "./utils"
-import { Slot } from "radix-ui"
 import { badgeVariants } from "./badge-variants"
 
 function Badge({
@@ -12,7 +12,7 @@ function Badge({
   ...props
 }: React.ComponentProps<"span"> &
   VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "span"
+  const Comp = asChild ? Slot : "span"
 
   return (
     <Comp
