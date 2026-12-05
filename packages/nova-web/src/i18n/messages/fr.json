@@ -644,6 +644,9 @@
     "unifiedAutomationDesigner": {
       "centerView": "Centrer",
       "fitToScreen": "Ajuster à l’écran",
+      "toggleLayoutDirection": "Changer le sens de disposition",
+      "layoutHorizontal": "Horizontal",
+      "layoutVertical": "Vertical",
       "nodeTypes": {
         "actionNotification": "Notification",
         "actionTicket": "Ticket",
