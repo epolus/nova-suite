@@ -40,11 +40,27 @@ function stringifyJsonField(raw: unknown): string | undefined {
 
 export function resolveBuilderNodeType(node: Node<UnifiedBuilderNodeData>): UnifiedBuilderNodeType {
   if (node.data.nodeType) return node.data.nodeType;
+  // SDK store nodes use `data.type` / `isStartNode` instead of `nodeType`.
+  const sdkData = node.data as UnifiedBuilderNodeData & {
+    type?: string;
+    isStartNode?: boolean;
+    properties?: { label?: string };
+  };
+  if (sdkData.isStartNode === true || sdkData.type === 'start') return 'start';
+  if (typeof sdkData.type === 'string' && isUnifiedBuilderNodeType(sdkData.type)) {
+    return sdkData.type;
+  }
   const prefix = node.id.split('-')[0] ?? '';
   if (isUnifiedBuilderNodeType(prefix)) {
     return prefix;
   }
-  const label = (node.data.label || '').trim().toLowerCase();
+  const label = (
+    node.data.label ||
+    (typeof sdkData.properties?.label === 'string' ? sdkData.properties.label : '') ||
+    ''
+  )
+    .trim()
+    .toLowerCase();
   if (isUnifiedBuilderNodeType(label)) {
     return label;
   }

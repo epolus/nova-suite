@@ -18,7 +18,11 @@ import {
   serializeSdkGraphToConfig,
 } from './sdk/adapter';
 import { workflowNodeTypes } from './sdk/nodeTypes';
+import LayoutDirectionToolbar from './LayoutDirectionToolbar';
 import type { BuilderError } from './unifiedAutomationDesigner.internals';
+
+const toolbarBtnClass =
+  'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border border-gray-200 text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700';
 
 export type UnifiedAutomationDesignerHandle = {
   /** Serialize the live canvas into the parent via onApply and return it (or null if invalid). */
@@ -233,6 +237,7 @@ const UnifiedAutomationDesignerInner = forwardRef(function UnifiedAutomationDesi
   const canvasRootRef = useRef<HTMLDivElement | null>(null);
   const fitToScreenRef = useRef<(() => void) | null>(null);
   const centerViewRef = useRef<(() => void) | null>(null);
+  const [layoutToolbarSlot, setLayoutToolbarSlot] = useState<HTMLSpanElement | null>(null);
   const [builderError, setBuilderError] = useState('');
   const [editorKey, setEditorKey] = useState(0);
   const [lastEmittedJson, setLastEmittedJson] = useState('');
@@ -357,7 +362,7 @@ const UnifiedAutomationDesignerInner = forwardRef(function UnifiedAutomationDesi
             type="button"
             onClick={() => centerViewRef.current?.()}
             disabled={nodeCount === 0}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border border-gray-200 text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
+            className={toolbarBtnClass}
           >
             {t('centerView')}
           </button>
@@ -365,10 +370,11 @@ const UnifiedAutomationDesignerInner = forwardRef(function UnifiedAutomationDesi
             type="button"
             onClick={() => fitToScreenRef.current?.()}
             disabled={nodeCount === 0}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border border-gray-200 text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
+            className={toolbarBtnClass}
           >
             {t('fitToScreen')}
           </button>
+          <span ref={setLayoutToolbarSlot} className="inline-flex" />
         </div>
       </div>
       {builderError && (
@@ -405,6 +411,12 @@ const UnifiedAutomationDesignerInner = forwardRef(function UnifiedAutomationDesi
             fitToScreenRef={fitToScreenRef}
             centerViewRef={centerViewRef}
             autoFit={nodeCount > 0}
+          />
+          <LayoutDirectionToolbar
+            slotEl={layoutToolbarSlot}
+            disabled={nodeCount === 0}
+            buttonClassName={toolbarBtnClass}
+            onLayoutApplied={() => centerViewRef.current?.()}
           />
         </WorkflowBuilder.Root>
       </div>
