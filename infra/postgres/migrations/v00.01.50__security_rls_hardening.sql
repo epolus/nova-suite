@@ -55,16 +55,32 @@ ALTER TABLE business_hours FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation_business_hours ON business_hours;
 CREATE POLICY tenant_isolation_business_hours ON business_hours
   FOR ALL
-  USING (tenant_id = current_tenant_id())
-  WITH CHECK (tenant_id = current_tenant_id());
+  USING (
+    calendar_id IN (
+      SELECT id FROM business_calendars WHERE tenant_id = current_tenant_id()
+    )
+  )
+  WITH CHECK (
+    calendar_id IN (
+      SELECT id FROM business_calendars WHERE tenant_id = current_tenant_id()
+    )
+  );
 
 ALTER TABLE holidays ENABLE ROW LEVEL SECURITY;
 ALTER TABLE holidays FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation_holidays ON holidays;
 CREATE POLICY tenant_isolation_holidays ON holidays
   FOR ALL
-  USING (tenant_id = current_tenant_id())
-  WITH CHECK (tenant_id = current_tenant_id());
+  USING (
+    calendar_id IN (
+      SELECT id FROM business_calendars WHERE tenant_id = current_tenant_id()
+    )
+  )
+  WITH CHECK (
+    calendar_id IN (
+      SELECT id FROM business_calendars WHERE tenant_id = current_tenant_id()
+    )
+  );
 
 -- 5. Enable RLS on tenants (read-only self-tenant or system worker)
 ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
