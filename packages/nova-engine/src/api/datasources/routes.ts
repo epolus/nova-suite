@@ -14,6 +14,7 @@ import { ENTITY_DEFS } from '../import/entity-defs';
 import { startDataSourceSync, cancelDataSourceSchedule } from '../../temporal/workflows';
 import { enqueueDataSourceScheduleStartJob } from '../../temporal/workflow-start-queue';
 import {
+  assertPublicHost,
   assertPublicHttpUrl,
   fetchPublicHttp,
   fetchValidatedPublicHttp,
@@ -287,12 +288,21 @@ async function fetchSftpPreview(cfg: SourceConfig): Promise<{ rows: Record<strin
   if (!cfg.sftp_host || !cfg.sftp_username || !cfg.sftp_path) {
     throw BadRequest('SFTP config requires host, username, and file path');
   }
+  let pinned: { address: string; family: 4 | 6 };
+  try {
+    pinned = await assertPublicHost(cfg.sftp_host);
+  } catch (err) {
+    if (err instanceof UnsafeHttpUrlError) {
+      throw BadRequest(`SFTP host rejected: ${err.message}`);
+    }
+    throw err;
+  }
   // Lazy-load native client so non-SFTP tests do not depend on it.
   const { default: SftpClient } = await import('ssh2-sftp-client');
   const sftp = new SftpClient();
   try {
     const connectOpts: Record<string, unknown> = {
-      host: cfg.sftp_host,
+      host: pinned.address,
       port: cfg.sftp_port || 22,
       username: cfg.sftp_username,
     };

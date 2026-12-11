@@ -42,6 +42,20 @@ function textOf(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function safeHttpUrl(value: string): string | null {
+  const raw = value.trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function stringMap(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const out: Record<string, string> = {};
@@ -97,7 +111,7 @@ function fromAlertmanager(body: Record<string, unknown>): ParsedInboundAlert[] |
       severity: labels.severity || 'warning',
       title,
       labels,
-      sourceUrl: annotations.generatorURL || annotations.runbook_url || annotations.runbook || null,
+      sourceUrl: safeHttpUrl(annotations.generatorURL || annotations.runbook_url || annotations.runbook || ''),
       ciKeys: ciKeysFrom(labels, ''),
       occurredAt,
       payload: alert,
@@ -123,7 +137,7 @@ function fromGeneric(body: Record<string, unknown>): ParsedInboundAlert | null {
     severity: textOf(body.severity) || labels.severity || 'warning',
     title: title || identity,
     labels,
-    sourceUrl: textOf(body.source_url) || null,
+    sourceUrl: safeHttpUrl(textOf(body.source_url)),
     ciKeys: ciKeysFrom(labels, ci),
     occurredAt,
     payload: body,

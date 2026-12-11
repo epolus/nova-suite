@@ -115,12 +115,13 @@ generate_jwt_keys() {
   echo "Generating RS256 JWT key pair..."
   openssl genrsa -out "${private_key}" 2048
   openssl rsa -in "${private_key}" -pubout -out "${public_key}"
-  chmod 644 "${private_key}" "${public_key}"
+  chmod 600 "${private_key}"
+  chmod 644 "${public_key}"
   if command -v chown >/dev/null 2>&1; then
     chown 1001:1001 "${private_key}" "${public_key}" 2>/dev/null || true
   fi
-  echo "  ${private_key}"
-  echo "  ${public_key}"
+  echo "  ${private_key} (mode 600)"
+  echo "  ${public_key} (mode 644)"
 }
 
 echo "Nova Suite setup"
@@ -193,24 +194,27 @@ else
 fi
 set_env_var OIDC_REDIRECT_URI "http://${host}/api/auth/sso/callback"
 
-if confirm "Hide demo login quick-fill buttons on the login page?" "n"; then
+if confirm "Hide demo login quick-fill buttons on the login page?" "y"; then
   set_env_var VITE_HIDE_DEMO_LOGIN_CREDENTIALS true
+  set_env_var NOVA_SHOW_DEMO_LOGIN_CREDENTIALS false
 else
   set_env_var VITE_HIDE_DEMO_LOGIN_CREDENTIALS false
+  set_env_var NOVA_SHOW_DEMO_LOGIN_CREDENTIALS true
 fi
 
 # ─── Secrets ───
 echo
 if confirm "Generate random secrets (Postgres password, credential keys)?" "y"; then
   pg_pass="$(random_hex)"
+  pg_app_pass="$(random_hex)"
   cred_key="$(random_hex)"
   catalog_key="$(random_hex)"
   set_env_var POSTGRES_PASSWORD "${pg_pass}"
   set_env_var POSTGRES_APP_USER nova_runtime
-  set_env_var POSTGRES_APP_PASSWORD "${pg_pass}"
+  set_env_var POSTGRES_APP_PASSWORD "${pg_app_pass}"
   set_env_var CREDENTIALS_MASTER_KEY "${cred_key}"
   set_env_var CATALOG_AUTOMATION_SHARED_KEY "${catalog_key}"
-  echo "Generated POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD, CREDENTIALS_MASTER_KEY, CATALOG_AUTOMATION_SHARED_KEY"
+  echo "Generated POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD (distinct), CREDENTIALS_MASTER_KEY, CATALOG_AUTOMATION_SHARED_KEY"
 else
   echo "Skipped secret generation — edit ${ENV_FILE} manually."
 fi

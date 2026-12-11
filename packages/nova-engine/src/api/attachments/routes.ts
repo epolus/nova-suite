@@ -24,9 +24,46 @@ const upload = multer({
   limits: { fileSize: config.uploads.maxFileSize },
 });
 
-function contentDisposition(fileName: string): string {
+const BLOCKED_ATTACHMENT_EXTENSIONS = new Set([
+  '.html', '.htm', '.xhtml', '.shtml', '.svg', '.svgz',
+  '.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx',
+  '.xml', '.xsl', '.xslt', '.swf', '.mhtml', '.mht',
+]);
+
+const SAFE_INLINE_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'application/pdf',
+]);
+
+const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
+  ...SAFE_INLINE_MIME_TYPES,
+  'text/plain',
+  'text/csv',
+  'application/json',
+  'application/zip',
+  'application/gzip',
+  'application/x-gzip',
+  'application/msword',
+  'application/vnd.ms-excel',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/octet-stream',
+]);
+
+function normalizeAttachmentMime(rawMime: string): string {
+  const base = String(rawMime || '').split(';')[0].trim().toLowerCase();
+  return ALLOWED_ATTACHMENT_MIME_TYPES.has(base) ? base : 'application/octet-stream';
+}
+
+function contentDisposition(fileName: string, mimeType: string): string {
   const asciiFallback = fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
-  return `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+  const disposition = SAFE_INLINE_MIME_TYPES.has(mimeType) ? 'inline' : 'attachment';
+  return `${disposition}; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
 function ensureDir(dir: string) {
@@ -49,6 +86,24 @@ router.post('/upload', upload.single('file'), setTenantRLS, releaseTenantClient,
       const safeId = assertUuidParam(entityId);
       await assertAttachmentAccess(client, req, safeType, safeId, 'write');
       const ext = safeAttachmentExtension(file.originalname);
+      if (BLOCKED_ATTACHMENT_EXTENSIONS.has(ext)) {
+        res.status(400).json({ error: `File type "${ext}" is not allowed for security reasons` });
+        return;
+      }
+      const rawMime = String(file.mimetype || '').split(';')[0].trim().toLowerCase();
+      if (
+        rawMime === 'text/html'
+        || rawMime === 'application/xhtml+xml'
+        || rawMime === 'image/svg+xml'
+        || rawMime === 'application/javascript'
+        || rawMime === 'text/javascript'
+        || rawMime === 'text/xml'
+        || rawMime === 'application/xml'
+      ) {
+        res.status(400).json({ error: `MIME type "${rawMime}" is not allowed for security reasons` });
+        return;
+      }
+      const safeMime = normalizeAttachmentMime(rawMime);
       const storageKey = `${safeType}/${safeId}/${crypto.randomUUID()}${ext}`;
       const fullPath = resolveUploadPath(config.uploads.dir, storageKey);
 
@@ -58,7 +113,7 @@ router.post('/upload', upload.single('file'), setTenantRLS, releaseTenantClient,
       const result = await client.query(
         `INSERT INTO attachments (tenant_id, entity_type, entity_id, file_name, mime_type, size_bytes, storage_key, uploaded_by)
          VALUES (current_tenant_id(), $1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-        [safeType, safeId, file.originalname, file.mimetype, file.size, storageKey, req.user!.id],
+        [safeType, safeId, file.originalname, safeMime, file.size, storageKey, req.user!.id],
       );
 
       const att = result.rows[0];
@@ -151,8 +206,11 @@ router.get('/:id/download', setTenantRLS, releaseTenantClient,
 
       if (!fs.existsSync(fullPath)) { res.status(404).json({ error: 'File not found on disk' }); return; }
 
-      res.setHeader('Content-Type', att.mime_type as string);
-      res.setHeader('Content-Disposition', contentDisposition(att.file_name as string));
+      const safeMime = normalizeAttachmentMime(att.mime_type as string);
+      res.setHeader('Content-Type', safeMime);
+      res.setHeader('Content-Disposition', contentDisposition(att.file_name as string, safeMime));
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Length', String(att.size_bytes));
       fs.createReadStream(fullPath).pipe(res);
     } catch (err) {

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { query, withTenantContext } from '../db';
+import { listTenants, query, withTenantContext } from '../db';
 
 export async function snapshotDbSizeForAllTenants(): Promise<number> {
   const sizeRows = await query<{ total_bytes: string }>(
@@ -8,7 +8,7 @@ export async function snapshotDbSizeForAllTenants(): Promise<number> {
   const totalBytes = Number(sizeRows[0]?.total_bytes || 0);
   if (!Number.isFinite(totalBytes) || totalBytes < 0) return 0;
 
-  const tenants = await query<{ id: string }>('SELECT id FROM tenants');
+  const tenants = await listTenants();
   for (const tenant of tenants) {
     await withTenantContext(tenant.id, async (client) => {
       await client.query(

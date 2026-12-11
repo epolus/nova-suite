@@ -42,8 +42,13 @@ CREATE OR REPLACE FUNCTION current_user_roles() RETURNS text[] AS $$
 $$ LANGUAGE sql STABLE;
 
 -- Convenience: check if the current user has any of the given roles
+CREATE OR REPLACE FUNCTION is_system_worker() RETURNS boolean AS $$
+  SELECT COALESCE(current_setting('app.is_system_worker', true), '') = 'true';
+$$ LANGUAGE sql STABLE;
+
 CREATE OR REPLACE FUNCTION current_user_has_role(VARIADIC p_roles text[]) RETURNS boolean AS $$
-  SELECT current_user_roles() && p_roles;
+  SELECT (array_remove(current_user_roles(), 'system') && array_remove(p_roles, 'system'))
+      OR ('system' = ANY(p_roles) AND is_system_worker());
 $$ LANGUAGE sql STABLE;
 
 -- Helper to set tenant context (called before every request)
@@ -126,7 +131,7 @@ ALTER TABLE departments
 CREATE TABLE roles (
   id          uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
   tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  name        text NOT NULL,
+  name        text NOT NULL CHECK (lower(trim(name)) <> 'system'),
   description text,
   is_active   boolean NOT NULL DEFAULT true,
   created_at  timestamptz NOT NULL DEFAULT now(),
@@ -186,6 +191,7 @@ CREATE TABLE users (
   is_active           boolean NOT NULL DEFAULT true,
   locked_out          boolean NOT NULL DEFAULT false,
   locked_at           timestamptz,
+  locked_until        timestamptz,
   lock_reason         text,
   failed_login_count  integer NOT NULL DEFAULT 0,
   last_failed_login_at timestamptz,
@@ -1243,7 +1249,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.46', 'resumable_imports_and_migration_checksums'),
   ('v00.01.47', 'user_sessions'),
   ('v00.01.48', 'session_cookie_lookup'),
-  ('v00.01.49', 'ci_class_hierarchy');
+  ('v00.01.49', 'ci_class_hierarchy'),
+  ('v00.01.50', 'security_rls_hardening');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT

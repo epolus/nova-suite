@@ -155,4 +155,22 @@ describe('attachments object-level access', () => {
     const allowed = await as(fulfiller, `/${ATTACHMENT_ID}`, { method: 'DELETE' });
     expect(allowed.status).toBe(200);
   });
+
+  it('rejects HTML and SVG uploads to prevent stored XSS', async () => {
+    state.visibleIncidents.add(INCIDENT_ID);
+
+    for (const [name, mime, content] of [
+      ['xss.html', 'text/html', '<script>alert(1)</script>'],
+      ['xss.svg', 'image/svg+xml', '<svg onload=alert(1)/>'],
+      ['disguised.svg', 'text/plain', '<svg onload=alert(1)/>'],
+    ] as const) {
+      const form = new FormData();
+      form.set('entity_type', 'incident');
+      form.set('entity_id', INCIDENT_ID);
+      form.set('file', new Blob([content], { type: mime }), name);
+      const res = await as(fulfiller, '/upload', { method: 'POST', body: form });
+      expect(res.status).toBe(400);
+    }
+    expect(state.queries.some((q) => q.includes('INSERT INTO attachments'))).toBe(false);
+  });
 });

@@ -19,7 +19,7 @@ import {
 import type { PoolClient } from 'pg';
 import { config } from '../config';
 import { withTenantContext } from '../db';
-import { loadCredentialSecretsBySlugs } from '@nova-suite/shared/node';
+import { fetchPublicHttp, loadCredentialSecretsBySlugs } from '@nova-suite/shared/node';
 import { getEmailProvider } from './email-provider';
 
 export interface ExecuteAutomatedCatalogTaskInput {
@@ -537,8 +537,11 @@ export async function executeAutomatedCatalogTask(
     try {
       const slugList = collectCredSlugsFromAutomation(cfg);
       const rawCredMap = await loadCredentialSecretsBySlugs(client, config.credentials.masterKey, tenantId, slugList);
-      const credMap = await resolveCredentialTemplateValues(tenantId, rawCredMap, (msg, meta) =>
-        log.info(msg, meta),
+      const credMap = await resolveCredentialTemplateValues(
+        tenantId,
+        rawCredMap,
+        (msg, meta) => log.info(msg, meta),
+        fetchPublicHttp,
       );
 
       const emailProvider = getEmailProvider();
@@ -551,6 +554,7 @@ export async function executeAutomatedCatalogTask(
         tenantId,
         client,
         automationSharedKey: process.env.CATALOG_AUTOMATION_SHARED_KEY,
+        httpFetch: fetchPublicHttp,
         sendEmail: async (input) => {
           const sent = await emailProvider.send({ ...input, html: null });
           return { ok: sent.accepted, error: sent.error };

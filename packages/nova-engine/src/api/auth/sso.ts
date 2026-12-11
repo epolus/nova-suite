@@ -118,6 +118,44 @@ const pendingStates = new OneTimeStore<{ codeVerifier: string; nonce: string }>(
 const pendingSsoCodes = new OneTimeStore<{ sessionId: string; expiresAt: string; user: AuthUser }>('sso:code', 120_000);
 
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
+const SSO_STATE_COOKIE = 'nova_sso_state';
+const SSO_STATE_COOKIE_PATH = '/api/auth/sso';
+const SSO_STATE_TTL_MS = 600_000;
+
+function ssoStateCookieOptions(req: Request) {
+  const mode = config.session.cookieSecure;
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: mode === 'auto' ? req.secure : mode === 'true',
+    path: SSO_STATE_COOKIE_PATH,
+  };
+}
+
+function readCookie(req: Request, name: string): string | undefined {
+  const header = req.headers.cookie;
+  if (!header) return undefined;
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq === -1) continue;
+    if (part.slice(0, eq).trim() !== name) continue;
+    const value = part.slice(eq + 1).trim();
+    if (!value) return undefined;
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+function timingSafeEqualString(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 // ─── GET /sso/config ───
 router.get('/config', (_req: Request, res: ExpressResponse) => {
@@ -125,11 +163,12 @@ router.get('/config', (_req: Request, res: ExpressResponse) => {
     enabled: config.oidc.enabled,
     provider_name: config.oidc.providerName,
     local_login_enabled: config.auth.localLoginEnabled,
+    demo_login_enabled: config.auth.showDemoLoginCredentials,
   });
 });
 
 // ─── GET /sso/authorize ───
-router.get('/authorize', async (_req: Request, res: ExpressResponse, next: NextFunction) => {
+router.get('/authorize', async (req: Request, res: ExpressResponse, next: NextFunction) => {
   try {
     if (!config.oidc.enabled) {
       res.status(400).json({ error: 'SSO is not configured' });
@@ -143,6 +182,11 @@ router.get('/authorize', async (_req: Request, res: ExpressResponse, next: NextF
     const codeChallenge = await generateCodeChallenge(codeVerifier);
 
     await pendingStates.put(state, { codeVerifier, nonce });
+    // Bind OIDC state to this user-agent to prevent Login CSRF
+    res.cookie(SSO_STATE_COOKIE, state, {
+      ...ssoStateCookieOptions(req),
+      maxAge: SSO_STATE_TTL_MS,
+    });
 
     const params = new URLSearchParams({
       response_type: 'code',
@@ -175,7 +219,16 @@ router.get('/callback', async (req: Request, res: ExpressResponse, next: NextFun
     }
 
     if (!code || !state || typeof code !== 'string' || typeof state !== 'string') {
+      res.clearCookie(SSO_STATE_COOKIE, ssoStateCookieOptions(req));
       res.redirect('/login?sso_error=Missing+code+or+state');
+      return;
+    }
+
+    const stateCookie = readCookie(req, SSO_STATE_COOKIE);
+    res.clearCookie(SSO_STATE_COOKIE, ssoStateCookieOptions(req));
+    if (!stateCookie || !timingSafeEqualString(stateCookie, state)) {
+      logger.warn('OIDC callback state cookie mismatch (possible Login CSRF)');
+      res.redirect('/login?sso_error=Invalid+or+expired+state');
       return;
     }
 
@@ -231,7 +284,13 @@ router.get('/callback', async (req: Request, res: ExpressResponse, next: NextFun
       });
       if (userinfoResp.ok) {
         const userinfo = await userinfoResp.json() as OidcClaims;
-        claims = normalizeClaims({ ...claims, ...userinfo });
+        // OIDC Core §5.3.4: reject userinfo if its `sub` does not match the verified ID token `sub`
+        if (userinfo.sub && claims.sub && userinfo.sub !== claims.sub) {
+          logger.warn({ idTokenSub: claims.sub, userinfoSub: userinfo.sub }, 'OIDC userinfo sub mismatch');
+          res.redirect('/login?sso_error=SSO+identity+verification+failed');
+          return;
+        }
+        claims = normalizeClaims({ ...userinfo, ...claims, email: claims.email ?? userinfo.email, name: claims.name ?? userinfo.name });
       }
     }
 

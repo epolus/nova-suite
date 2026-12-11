@@ -47,7 +47,7 @@ export const config = {
     database: env('POSTGRES_DB', 'nova'),
     user: env('POSTGRES_APP_USER', 'nova_runtime'),
     password: env('POSTGRES_APP_PASSWORD', env('POSTGRES_PASSWORD', 'changeme')),
-    expectedSchemaVersion: env('DB_SCHEMA_VERSION', 'v00.01.49'),
+    expectedSchemaVersion: env('DB_SCHEMA_VERSION', 'v00.01.50'),
     poolMax: envInt('DB_POOL_MAX', 20),
     statementTimeoutMs: envInt('DB_STATEMENT_TIMEOUT_MS', 60_000),
     idleInTransactionTimeoutMs: envInt('DB_IDLE_IN_TRANSACTION_TIMEOUT_MS', 300_000),
@@ -65,6 +65,8 @@ export const config = {
   auth: {
     localLoginEnabled: process.env.AUTH_LOCAL_LOGIN_ENABLED !== 'false',
     bcryptRounds: envInt('BCRYPT_ROUNDS', 12),
+    /** Fail-closed: only show demo quick-fill credentials when explicitly enabled. */
+    showDemoLoginCredentials: process.env.NOVA_SHOW_DEMO_LOGIN_CREDENTIALS === 'true',
   },
 
   cors: {

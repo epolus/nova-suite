@@ -27,8 +27,6 @@ export function safeImageExtension(filename: string, fallback = '.jpg'): string 
       return '.gif';
     case '.webp':
       return '.webp';
-    case '.svg':
-      return '.svg';
     default:
       return fallback;
   }

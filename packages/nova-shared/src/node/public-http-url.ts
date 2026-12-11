@@ -74,6 +74,43 @@ export function isBlockedHostname(hostname: string): boolean {
   return false;
 }
 
+export type ResolvedHostAddress = { address: string; family: 4 | 6 };
+
+/**
+ * Validate a hostname or IP literal (for SFTP, IMAP, or HTTP) against private,
+ * loopback, link-local, multicast, and reserved ranges after DNS resolution.
+ * Returns the first validated address so callers can pin the connection target.
+ */
+export async function assertPublicHost(
+  rawHostname: string,
+  lookupFn: HostLookup = defaultLookup,
+): Promise<ResolvedHostAddress> {
+  const host = String(rawHostname || '').trim().replace(/^\[|\]$/g, '');
+  if (!host || /\s/.test(host)) {
+    throw new UnsafeHttpUrlError('Invalid host');
+  }
+  if (isBlockedHostname(host)) {
+    throw new UnsafeHttpUrlError('Host is not allowed');
+  }
+  const ipVersion = isIP(host);
+  if (ipVersion === 4 || ipVersion === 6) {
+    if (isBlockedIp(host, ipVersion)) {
+      throw new UnsafeHttpUrlError('Host is not allowed');
+    }
+    return { address: host, family: ipVersion };
+  }
+  let resolved: Array<{ address: string; family: 4 | 6 }>;
+  try {
+    resolved = await lookupFn(host);
+  } catch {
+    throw new UnsafeHttpUrlError('Host could not be resolved');
+  }
+  if (resolved.length === 0 || resolved.some((row) => isBlockedIp(row.address, row.family))) {
+    throw new UnsafeHttpUrlError('Host is not allowed');
+  }
+  return resolved[0];
+}
+
 /**
  * Restrict user-supplied importer URLs to public http(s) after DNS resolution.
  * Does not follow redirects; callers must pass `redirect: 'error'`.
@@ -136,12 +173,13 @@ export function toPublicHttpHref(url: URL): string {
 
 /**
  * Fetch a URL that has already passed assertPublicHttpUrl.
- * Re-checks protocol/host, disables redirects, then delegates to the
- * isolated fetch sink (see public-http-fetch.ts / CodeQL paths-ignore).
+ * Re-checks protocol/host, pins DNS resolution to a validated IP to prevent DNS
+ * rebinding TOCTOU, disables redirects, then delegates to the isolated sink.
  */
 export async function fetchValidatedPublicHttp(
   url: URL,
   init: RequestInit = {},
+  lookupFn: HostLookup = defaultLookup,
 ): Promise<Response> {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new UnsafeHttpUrlError('URL must use http or https');
@@ -149,16 +187,19 @@ export async function fetchValidatedPublicHttp(
   if (isBlockedHostname(url.hostname)) {
     throw new UnsafeHttpUrlError('URL host is not allowed');
   }
+  const pinned = await assertPublicHost(url.hostname, lookupFn);
   const href = toPublicHttpHref(url);
-  return publicHttpFetch(href, init);
+  return publicHttpFetch(href, init, pinned);
 }
 
-/** Validate a user-supplied URL, then fetch without following redirects. */
+/** Validate a user-supplied URL, pin resolved IP, and fetch without redirects. */
 export async function fetchPublicHttp(
   raw: string,
   init: RequestInit = {},
   lookupFn: HostLookup = defaultLookup,
 ): Promise<Response> {
   const url = await assertPublicHttpUrl(raw, lookupFn);
-  return fetchValidatedPublicHttp(url, init);
+  const pinned = await assertPublicHost(url.hostname, lookupFn);
+  const href = toPublicHttpHref(url);
+  return publicHttpFetch(href, init, pinned);
 }

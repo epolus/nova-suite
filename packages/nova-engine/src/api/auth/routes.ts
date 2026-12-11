@@ -21,8 +21,11 @@ import { getClientIp } from '../../middleware/client-ip';
 
 const router = Router();
 
-/** Consecutive bad passwords before the account is locked. */
+/** Consecutive bad passwords before the account is temporarily locked. */
 const MAX_FAILED_LOGINS = 5;
+const LOCKOUT_MINUTES = 15;
+/** Precomputed cost-12 bcrypt hash for constant-time comparison when user does not exist / is inactive / locked. */
+const DUMMY_BCRYPT_HASH = '$2b$12$C6UzMDM.H6dfI/f/IKcEeO7uX0z5hQ9kY1x8Z3wV2tN4mP6rS0a1W';
 
 // ─── POST /api/auth/login ───
 router.post(
@@ -53,6 +56,8 @@ router.post(
       );
 
       if (!user || !user.is_active || user.locked_out) {
+        // Equalize response timing to mitigate email/account-status enumeration
+        await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
         if (user?.tenant_id) {
           void db.withTenantContext(user.tenant_id, user.id, 'user', () => recordAuditEvent({
             tenantId: user.tenant_id,
@@ -81,13 +86,17 @@ router.post(
                  WHEN failed_login_count + 1 >= $2 THEN now()
                  ELSE locked_at
                END,
+               locked_until = CASE
+                 WHEN failed_login_count + 1 >= $2 THEN now() + ($3 * interval '1 minute')
+                 ELSE locked_until
+               END,
                lock_reason = CASE
                  WHEN failed_login_count + 1 >= $2 THEN 'failed_logins'
                  ELSE lock_reason
                END
            WHERE id = $1
            RETURNING locked_out, failed_login_count`,
-          [user.id, MAX_FAILED_LOGINS],
+          [user.id, MAX_FAILED_LOGINS, LOCKOUT_MINUTES],
         ));
         void db.withTenantContext(user.tenant_id, user.id, 'user', () => recordAuditEvent({
           tenantId: user.tenant_id,
@@ -112,6 +121,10 @@ router.post(
         `UPDATE users
          SET last_login_at = now(),
              failed_login_count = 0,
+             locked_out = false,
+             locked_at = NULL,
+             locked_until = NULL,
+             lock_reason = NULL,
              password_hash = COALESCE($2, password_hash)
          WHERE id = $1`,
         [user.id, upgradedHash],

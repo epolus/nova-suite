@@ -20,14 +20,16 @@ import {
   createChangeRiskQuestionSchema,
   createChangeSchema,
   createChangeTypeSchema,
+  createStandardTemplateSchema,
   paginationSchema,
   submitChangeRiskAssessmentSchema,
   updateBlackoutSchema,
   updateChangeRiskQuestionSchema,
   updateChangeSchema,
   updateChangeTypeSchema,
+  updateStandardTemplateSchema,
 } from '../../domain/schemas';
-import { AppError } from '../../middleware/errorHandler';
+import { AppError, NotFound } from '../../middleware/errorHandler';
 import { hasAnyRole, hasChangeRole, isAdminRole } from '../roles';
 import { enqueueNotificationDispatchStartJob } from '../../temporal/workflow-start-queue';
 import { listChangeAssignmentGroups } from './permissions';
@@ -124,20 +126,18 @@ router.get('/standard-templates', async (req: Request, res: Response, next: Next
   }
 });
 
-router.post('/standard-templates', async (req: Request, res: Response, next: NextFunction) => {
+router.post('/standard-templates', validateBody(createStandardTemplateSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!hasChangeRole(req)) throw new AppError(403, 'Insufficient permissions');
     const client = getRequestClient(req);
-    const b = req.body || {};
-    if (!b.change_type_id || !b.name) throw new AppError(400, 'change_type_id and name are required');
-    const created = await createStandardTemplate(client, b);
+    const created = await createStandardTemplate(client, req.body);
     res.status(201).json(created);
   } catch (err) {
     next(err);
   }
 });
 
-router.patch('/standard-templates/:id', async (req: Request, res: Response, next: NextFunction) => {
+router.patch('/standard-templates/:id', validateBody(updateStandardTemplateSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!hasChangeRole(req)) throw new AppError(403, 'Insufficient permissions');
     const client = getRequestClient(req);
@@ -277,6 +277,9 @@ router.delete('/risk-questions/:id', async (req: Request, res: Response, next: N
 
 router.get('/calendar', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    if (!hasAnyRole(req, ['admin', 'fulfiller', 'change_manager'])) {
+      throw new AppError(403, 'Insufficient permissions');
+    }
     const client = getRequestClient(req);
     const from = req.query.from ? String(req.query.from) : null;
     const to = req.query.to ? String(req.query.to) : null;
@@ -290,6 +293,8 @@ router.get('/calendar', async (req: Request, res: Response, next: NextFunction) 
 router.get('/conflicts/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
+    const parent = await client.query('SELECT 1 FROM changes WHERE id = $1', [req.params.id]);
+    if (parent.rows.length === 0) throw NotFound('Change not found');
     const conflicts = await listChangeConflicts(client, String(req.params.id));
     res.json({ conflicts });
   } catch (err) {
@@ -455,6 +460,8 @@ router.post('/:id/approvals/:approvalId/decision', validateBody(changeApprovalDe
 router.get('/:id/journal', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
+    const parent = await client.query('SELECT 1 FROM changes WHERE id = $1', [req.params.id]);
+    if (parent.rows.length === 0) throw NotFound('Change not found');
     const entries = await getJournal(client, String(req.params.id));
     res.json({ entries });
   } catch (err) {

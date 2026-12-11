@@ -63,11 +63,26 @@ const createBodySchema = z.object({
   link_type: linkTypeSchema.default('related'),
 });
 
+const RECORD_LINK_PARENT_TABLES: Record<string, string> = {
+  incident: 'incidents',
+  request: 'requests',
+  problem: 'problems',
+  change: 'changes',
+  major_incident: 'major_incidents',
+  ci: 'configuration_items',
+  asset: 'assets',
+  release: 'releases',
+  knowledge_article: 'knowledge_articles',
+};
+
 router.get(
   '/search',
   validateQuery(searchQuerySchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      if (!canManageRecordLinks(req)) {
+        throw new AppError(403, 'Only agents can search record link targets');
+      }
       const entityType = String(req.query.entity_type);
       const q = String(req.query.q);
       const limit = req.query.limit != null ? Number(req.query.limit) : 15;
@@ -94,6 +109,16 @@ router.get(
         throw new AppError(400, 'Invalid entity_type');
       }
       const client = getRequestClient(req);
+      const parentTable = RECORD_LINK_PARENT_TABLES[entityType];
+      if (!canManageRecordLinks(req)) {
+        if (entityType === 'asset' || entityType === 'configuration_item') {
+          throw new AppError(403, 'Insufficient permissions');
+        }
+        if (parentTable) {
+          const parent = await client.query(`SELECT 1 FROM ${parentTable} WHERE id = $1`, [entityId]);
+          if (parent.rows.length === 0) throw NotFound('Record not found');
+        }
+      }
       const links = await listRecordLinks(client, entityType, entityId);
       res.json({ links });
     } catch (err) {

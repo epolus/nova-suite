@@ -30,8 +30,20 @@ export const createProblemSchema = z.object({
 
 export const updateProblemSchema = createProblemSchema.partial();
 
+export const updateProblemTaskSchema = z.object({
+  title: z.string().min(1).max(500).optional(),
+  description: z.string().max(10000).nullable().optional(),
+  task_type: z.enum(['investigate', 'analyze', 'test', 'document']).nullable().optional(),
+  is_active: z.boolean().optional(),
+  status: z.enum(['pending', 'in_progress', 'completed', 'blocked']).optional(),
+  assigned_to: uuidSchema.nullable().optional(),
+  due_date: z.string().nullable().optional(),
+});
+
 export type CreateProblemInput = z.input<typeof createProblemSchema>;
 export type UpdateProblemInput = z.input<typeof updateProblemSchema>;
+export type UpdateProblemTaskInput = z.input<typeof updateProblemTaskSchema>;
 
 export type CreateProblem = z.output<typeof createProblemSchema>;
 export type UpdateProblem = z.output<typeof updateProblemSchema>;
+export type UpdateProblemTask = z.output<typeof updateProblemTaskSchema>;

@@ -23,14 +23,27 @@ router.get('/roles', async (req: Request, res: Response, next: NextFunction) => 
   } catch (err) { next(err); }
 });
 
+const RESERVED_ROLE_NAMES = new Set(['system']);
+
+function assertValidRoleName(raw: unknown): string {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    throw new AppError(400, 'name is required');
+  }
+  const trimmed = raw.trim();
+  if (RESERVED_ROLE_NAMES.has(trimmed.toLowerCase())) {
+    throw new AppError(400, `Role name '${trimmed}' is reserved`);
+  }
+  return trimmed;
+}
+
 router.post('/roles', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const tenantId = req.user!.tenant_id;
     const { name, description } = req.body;
-    if (!name) throw new AppError(400, 'name is required');
+    const validName = assertValidRoleName(name);
     const row = await db.getOne<{ id: string }>(
       'INSERT INTO roles (tenant_id, name, description) VALUES ($1, $2, $3) RETURNING id',
-      [tenantId, name, description || null],
+      [tenantId, validName, description || null],
     );
     res.status(201).json(row);
   } catch (err) { next(err); }
@@ -43,7 +56,11 @@ router.patch('/roles/:id', async (req: Request, res: Response, next: NextFunctio
     const sets: string[] = [];
     const vals: unknown[] = [];
     let i = 1;
-    if (name !== undefined) { sets.push(`name = $${i++}`); vals.push(name); }
+    if (name !== undefined) {
+      const validName = assertValidRoleName(name);
+      sets.push(`name = $${i++}`);
+      vals.push(validName);
+    }
     if (description !== undefined) { sets.push(`description = $${i++}`); vals.push(description || null); }
     if (is_active !== undefined) { sets.push(`is_active = $${i++}`); vals.push(is_active); }
     if (sets.length === 0) { res.json({ success: true }); return; }

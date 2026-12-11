@@ -92,11 +92,10 @@ async function withSystemClient<T>(fn: (queryable: Queryable) => Promise<T>): Pr
 async function withTenantSystemClient<T>(tenantId: string, fn: (queryable: Queryable) => Promise<T>): Promise<T> {
   const client = await db.getClient();
   try {
-    await db.setTenantContext(client, tenantId, SYSTEM_USER_ID, SYSTEM_ROLES);
+    await db.setTenantContext(client, tenantId, SYSTEM_USER_ID, SYSTEM_ROLES, { isSystemWorker: true });
     return await fn(client);
   } finally {
-    await db.clearTenantContext(client).catch(() => undefined);
-    client.release();
+    await db.releaseTenantClient(client);
   }
 }
 

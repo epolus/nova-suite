@@ -21,7 +21,7 @@ import {
   approveRequestSchema,
   paginationSchema,
 } from '../../domain/schemas';
-import { NotFound, BadRequest } from '../../middleware/errorHandler';
+import { AppError, NotFound, BadRequest } from '../../middleware/errorHandler';
 import { signalTaskCompleted } from '../../temporal/workflows';
 import {
   enqueueCatalogFulfillmentStartJob,
@@ -1081,8 +1081,12 @@ router.post('/:id/tasks/:taskId/assign',
       if (taskCheck.rows.length === 0) throw NotFound('Task not found or already completed');
       const task = taskCheck.rows[0];
 
-      // Only group members or admins can self-assign
+      // Only fulfillers or admins can self-assign fulfillment tasks
       const isAdmin = isAdminRole(req);
+      const isFulfiller = isFulfillerRole(req);
+      if (!isAdmin && !isFulfiller) {
+        throw new AppError(403, 'Only fulfillers or admins can claim fulfillment tasks');
+      }
       if (task.task_type === 'approval') {
         throw BadRequest('Approval tasks cannot be self-assigned');
       }

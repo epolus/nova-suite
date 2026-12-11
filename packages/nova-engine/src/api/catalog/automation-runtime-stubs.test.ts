@@ -26,7 +26,7 @@ function parseGraph(states: Array<Record<string, unknown>>, startAt = 'stub') {
 }
 
 describe('executeAutomationGraph library nodes', () => {
-  it('runs action.script and stores the return value', async () => {
+  it('rejects action.script execution for security reasons', async () => {
     const cfg = parseGraph([
       {
         id: 'stub',
@@ -43,8 +43,49 @@ describe('executeAutomationGraph library nodes', () => {
       persistFormData: false,
       dryRun: true,
     });
-    expect(result.ok).toBe(true);
-    expect(result.stateResults.stub).toMatchObject({ ok: true, body: { echo: 'REQ-1' } });
+    expect(result.ok).toBe(false);
+    expect(result.message).toMatch(/disabled for security/i);
+    expect(result.stateResults.stub).toMatchObject({ ok: false });
+  });
+
+  it('does not interpolate {{env.*}} secrets or prototype properties', async () => {
+    process.env.__NOVA_TEST_SECRET = 'super-secret-value';
+    try {
+      const cfg = parseGraph([
+        {
+          id: 'vars',
+          type: 'variables.set',
+          assignments: {
+            leakedEnv: '{{env.__NOVA_TEST_SECRET}}',
+            leakedEnvInline: 'secret={{env.__NOVA_TEST_SECRET}}',
+            leakedProto: '{{request.constructor.name}}',
+            leakedProtoInline: 'proto={{request.__proto__.constructor}}',
+            validVal: '{{request.number}}',
+          },
+          transitions: [{ to: 'done', when: 'success' }],
+        },
+      ], 'vars');
+      const result = await executeAutomationGraph({
+        cfg,
+        request: { number: 'REQ-42' },
+        credMap: {},
+        persistFormData: false,
+        dryRun: true,
+      });
+      expect(result.ok).toBe(true);
+      expect(result.stateResults.vars).toMatchObject({
+        ok: true,
+        body: {
+          leakedEnv: '',
+          leakedEnvInline: 'secret=',
+          leakedProto: undefined,
+          leakedProtoInline: 'proto=',
+          validVal: 'REQ-42',
+        },
+      });
+    } finally {
+      delete process.env.__NOVA_TEST_SECRET;
+    }
   });
 
   it('sends in-app notifications through the db client', async () => {
@@ -153,8 +194,8 @@ describe('executeAutomationGraph library nodes', () => {
       states: [
         {
           id: 'inner',
-          type: 'action.script',
-          code: 'return { nested: true };',
+          type: 'variables.set',
+          assignments: { nested: 'true' },
           transitions: [{ to: 'innerDone', when: 'success' }],
         },
         { id: 'innerDone', type: 'end', result: 'success' },

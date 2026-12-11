@@ -4,7 +4,7 @@ import {
   DEFAULT_TITLE_SIMILARITY,
   PROBLEM_RECURRENCE_CANDIDATE_SQL,
 } from '@nova-suite/shared';
-import { query, withTenantContext } from '../db';
+import { listTenants, withTenantContext } from '../db';
 
 type CandidateRow = {
   seed_id: string;
@@ -18,7 +18,7 @@ type CandidateRow = {
 };
 
 export async function scanProblemRecurrenceForAllTenants(): Promise<{ tenants: number; candidates: number }> {
-  const tenants = await query<{ id: string }>('SELECT id FROM tenants');
+  const tenants = await listTenants();
   let candidates = 0;
   for (const tenant of tenants) {
     candidates += await withTenantContext(tenant.id, async (client) => {

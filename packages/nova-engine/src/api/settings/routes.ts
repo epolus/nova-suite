@@ -109,9 +109,11 @@ router.get('/logo', async (_req: Request, res: Response, next: NextFunction) => 
     const ext = path.extname(fullPath).toLowerCase();
     const mimeMap: Record<string, string> = {
       '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
-      '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml',
+      '.gif': 'image/gif', '.webp': 'image/webp',
     };
     res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=3600');
     fs.createReadStream(fullPath).pipe(res);
   } catch (err) {
@@ -205,6 +207,11 @@ router.post(
       const tenantId = req.user!.tenant_id;
       const file = req.file;
       if (!file) { res.status(400).json({ error: 'No file uploaded' }); return; }
+      const rawExt = path.extname(path.basename(file.originalname)).toLowerCase();
+      if (rawExt === '.svg' || rawExt === '.svgz' || file.mimetype.toLowerCase().includes('svg')) {
+        res.status(400).json({ error: 'SVG uploads are not allowed for security reasons; use PNG, JPEG, GIF, or WebP' });
+        return;
+      }
 
       const ext = safeImageExtension(file.originalname, '.png');
       const storageKey = `branding/${crypto.randomUUID()}${ext}`;

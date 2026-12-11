@@ -9,7 +9,7 @@ import { db } from '../../data/db';
 import { authenticate, requireRole, getRequestClient, setTenantRLS, releaseTenantClient } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
 import { createCategorySchema, createServiceItemSchema, updateCategorySchema } from '../../domain/schemas';
-import { NotFound, BadRequest } from '../../middleware/errorHandler';
+import { NotFound, BadRequest, AppError } from '../../middleware/errorHandler';
 import { config } from '../../config';
 import {
   assertUuidParam,
@@ -29,10 +29,31 @@ import { requireAutomationSharedKey } from '../../middleware/automation-key';
 const router = Router();
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
 
+function verifyCallerTenantBinding(req: Request): string {
+  const sharedKey = config.catalogAutomation.sharedKey?.trim();
+  const claimedTenantId = String(req.headers['x-automation-tenant-id'] || '').trim();
+  const claimedSig = String(req.headers['x-automation-tenant-sig'] || '').trim();
+  if (!sharedKey || !claimedTenantId || !claimedSig) {
+    throw new AppError(403, 'Missing signed automation tenant binding');
+  }
+  const expectedSig = crypto
+    .createHmac('sha256', sharedKey)
+    .update(claimedTenantId)
+    .digest('hex');
+  const a = Buffer.from(claimedSig, 'utf-8');
+  const b = Buffer.from(expectedSig, 'utf-8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    throw new AppError(403, 'Invalid automation tenant signature');
+  }
+  return claimedTenantId;
+}
+
 async function withAutomationTenantClient<T>(
+  req: Request,
   requestId: string,
   fn: (client: Awaited<ReturnType<typeof db.getClient>>, tenantId: string) => Promise<T>,
 ): Promise<T> {
+  const callerTenantId = verifyCallerTenantBinding(req);
   const client = await db.getClient();
   try {
     const tenantRes = await client.query<{ tenant_id: string | null }>(
@@ -40,12 +61,11 @@ async function withAutomationTenantClient<T>(
       [requestId],
     );
     const tenantId = tenantRes.rows[0]?.tenant_id;
-    if (!tenantId) throw NotFound('Request not found');
-    await db.setTenantContext(client, tenantId, SYSTEM_USER_ID, 'system');
+    if (!tenantId || tenantId !== callerTenantId) throw NotFound('Request not found');
+    await db.setTenantContext(client, tenantId, SYSTEM_USER_ID, 'system', { isSystemWorker: true });
     return await fn(client, tenantId);
   } finally {
-    await db.clearTenantContext(client).catch(() => undefined);
-    client.release();
+    await db.releaseTenantClient(client);
   }
 }
 
@@ -64,7 +84,7 @@ router.post(
       if (!userId) throw BadRequest('user_id is required');
       if (!groupIdRaw && !groupNameRaw) throw BadRequest('group_id or group_name is required');
 
-      await withAutomationTenantClient(requestId, async (client, tenantId) => {
+      await withAutomationTenantClient(req, requestId, async (client, tenantId) => {
       const userResult = await client.query(
         `SELECT id, display_name
          FROM users
@@ -131,7 +151,7 @@ router.post(
       const vendorOrderId = typeof req.body?.vendor_order_id === 'string' ? req.body.vendor_order_id.trim() : '';
       if (!requestId) throw BadRequest('request_id is required');
 
-      await withAutomationTenantClient(requestId, async (client, tenantId) => {
+      await withAutomationTenantClient(req, requestId, async (client, tenantId) => {
       const requestRes = await client.query(
         `SELECT id, tenant_id, requester_id, requested_for, form_data
          FROM requests
@@ -231,7 +251,7 @@ router.post(
       if (!className) throw BadRequest('class_name is required');
       if (!name) throw BadRequest('name is required');
 
-      await withAutomationTenantClient(requestId, async (client, tenantId) => {
+      await withAutomationTenantClient(req, requestId, async (client, tenantId) => {
       const requestRes = await client.query(
         `SELECT tenant_id, requester_id, requested_for
          FROM requests
@@ -291,7 +311,7 @@ router.post(
           : null;
       if (!requestId) throw BadRequest('request_id is required');
 
-      await withAutomationTenantClient(requestId, async (client, tenantId) => {
+      await withAutomationTenantClient(req, requestId, async (client, tenantId) => {
 
       const params: unknown[] = [tenantId];
       const where: string[] = ['ci.tenant_id = $1'];
@@ -440,7 +460,7 @@ router.get('/items', async (req: Request, res: Response, next: NextFunction) => 
   try {
     const client = getRequestClient(req);
     const categoryId = req.query.category_id;
-    const includeInactive = req.query.include_inactive === 'true';
+    const includeInactive = req.query.include_inactive === 'true' && canManageCatalog(req);
 
     let sql = `
       SELECT si.*, sc.name AS category_name,
@@ -615,6 +635,11 @@ router.post(
       const client = getRequestClient(req);
       const file = req.file;
       if (!file) { res.status(400).json({ error: 'No file uploaded' }); return; }
+      const rawExt = path.extname(path.basename(file.originalname)).toLowerCase();
+      if (rawExt === '.svg' || rawExt === '.svgz' || file.mimetype.toLowerCase().includes('svg')) {
+        res.status(400).json({ error: 'SVG uploads are not allowed for security reasons; use PNG, JPEG, GIF, or WebP' });
+        return;
+      }
 
       const itemId = assertUuidParam(
         Array.isArray(req.params.id) ? req.params.id[0] : req.params.id,
@@ -667,8 +692,10 @@ router.get('/items/:id/picture', async (req: Request, res: Response, next: NextF
     if (!fs.existsSync(fullPath)) { res.status(204).end(); return; }
 
     const ext = path.extname(fullPath).toLowerCase();
-    const mimeMap: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+    const mimeMap: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp' };
     res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     fs.createReadStream(fullPath).pipe(res);
   } catch (err) {
@@ -778,7 +805,7 @@ router.delete('/items/:id', requireRole('admin', 'catalog_designer'),
 );
 
 // ─── GET /api/catalog/tasks ───
-router.get('/tasks', async (req: Request, res: Response, next: NextFunction) => {
+router.get('/tasks', requireRole('admin', 'catalog_designer', 'fulfiller'), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
     const result = await client.query(
@@ -791,14 +818,18 @@ router.get('/tasks', async (req: Request, res: Response, next: NextFunction) => 
        LEFT JOIN assignment_groups ag ON ag.id = ct.assigned_group_id
        ORDER BY ag.name NULLS LAST, si.name, ct.task_order, ct.created_at`,
     );
-    res.json({ tasks: result.rows });
+    const canSeeAutomationConfig = canManageCatalog(req);
+    const tasks = canSeeAutomationConfig
+      ? result.rows
+      : result.rows.map(({ automation_config: _hidden, ...rest }) => rest);
+    res.json({ tasks });
   } catch (err) {
     next(err);
   }
 });
 
 // ─── GET /api/catalog/items/:id/tasks ───
-router.get('/items/:id/tasks', async (req: Request, res: Response, next: NextFunction) => {
+router.get('/items/:id/tasks', requireRole('admin', 'catalog_designer', 'fulfiller'), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
     const result = await client.query(
@@ -809,7 +840,11 @@ router.get('/items/:id/tasks', async (req: Request, res: Response, next: NextFun
        ORDER BY ct.task_order, ct.created_at`,
       [req.params.id],
     );
-    res.json({ tasks: result.rows });
+    const canSeeAutomationConfig = canManageCatalog(req);
+    const tasks = canSeeAutomationConfig
+      ? result.rows
+      : result.rows.map(({ automation_config: _hidden, ...rest }) => rest);
+    res.json({ tasks });
   } catch (err) {
     next(err);
   }

@@ -48,6 +48,18 @@ export async function createChangeType(client: PoolClient, body: Row): Promise<R
   return created.rows[0];
 }
 
+const ALLOWED_CHANGE_TYPE_COLUMNS = new Set([
+  'name',
+  'description',
+  'requires_cab_approval',
+  'requires_manager_approval',
+  'auto_approve',
+  'default_risk_level',
+  'max_implementation_hours',
+  'approval_config',
+  'is_active',
+]);
+
 export async function updateChangeType(
   client: PoolClient,
   id: string,
@@ -57,6 +69,7 @@ export async function updateChangeType(
   const vals: unknown[] = [];
   let i = 1;
   for (const [k, v] of Object.entries(body || {})) {
+    if (!ALLOWED_CHANGE_TYPE_COLUMNS.has(k)) continue;
     if (k === 'default_risk_level') {
       sets.push(`${k} = $${i++}::change_risk_enum`);
     } else {
@@ -118,6 +131,22 @@ export async function createStandardTemplate(client: PoolClient, body: Row): Pro
   return created.rows[0];
 }
 
+const ALLOWED_STANDARD_TEMPLATE_COLUMNS = new Set([
+  'change_type_id',
+  'name',
+  'description',
+  'category',
+  'implementation_plan_template',
+  'backout_plan_template',
+  'test_plan_template',
+  'pre_assessed_risk',
+  'automated',
+  'automation_script',
+  'usage_count',
+  'success_rate',
+  'is_active',
+]);
+
 export async function updateStandardTemplate(
   client: PoolClient,
   id: string,
@@ -127,6 +156,7 @@ export async function updateStandardTemplate(
   const vals: unknown[] = [];
   let i = 1;
   for (const [k, v] of Object.entries(body || {})) {
+    if (!ALLOWED_STANDARD_TEMPLATE_COLUMNS.has(k)) continue;
     if (k === 'pre_assessed_risk') {
       sets.push(`${k} = $${i++}::change_risk_enum`);
     } else {
@@ -230,6 +260,13 @@ export async function createBlackout(client: PoolClient, body: Row): Promise<Row
   return created.rows[0];
 }
 
+const ALLOWED_BLACKOUT_COLUMNS = new Set([
+  'name',
+  'start_date',
+  'end_date',
+  'reason',
+]);
+
 export async function updateBlackout(
   client: PoolClient,
   id: string,
@@ -239,6 +276,7 @@ export async function updateBlackout(
   const vals: unknown[] = [];
   let i = 1;
   for (const [k, v] of Object.entries(body || {})) {
+    if (!ALLOWED_BLACKOUT_COLUMNS.has(k)) continue;
     sets.push(`${k} = $${i++}`);
     vals.push(v);
   }
