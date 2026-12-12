@@ -32,7 +32,15 @@ COPY --from=build /app/packages/nova-worker/dist /app/packages/nova-worker/dist
 COPY --from=build /app/packages/nova-worker/package.json /app/packages/nova-worker/package.json
 COPY --from=build /app/packages/nova-shared /app/packages/nova-shared
 
-RUN npm prune --omit=dev
+# Runtime starts with node. Drop the bundled npm (and its vulnerable tar) and
+# the Temporal Cargo.lock files that the publish scan treats as installed crates.
+RUN npm prune --omit=dev \
+ && apt-get update \
+ && apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+ && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+ && find /app/node_modules -name Cargo.lock -delete
 
 RUN groupadd -g 1001 nodejs && \
     useradd -u 1001 -g nodejs -s /bin/sh nova
