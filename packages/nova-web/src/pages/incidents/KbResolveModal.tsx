@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useState } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { knowledge as knowledgeApi } from '../../api/client';
 import type { KnowledgeSuggestion } from '../../api/client';
 import { useTranslations } from 'use-intl';
@@ -17,6 +18,7 @@ export function KbResolveModal({
 }) {
   const tIncidents = useTranslations('pages.incidents');
   const tActions = useTranslations('common.actions');
+  const dialogRef = useDialogFocus(true, onClose);
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<KnowledgeSuggestion[]>(kbSuggestions);
   const [searching, setSearching] = useState(false);
@@ -40,9 +42,9 @@ export function KbResolveModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-lg mx-4 p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="kb-resolve-title" className="bg-white rounded-xl shadow-xl w-full max-w-lg mx-4 p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-gray-900">{tIncidents('kbResolve.title')}</h2>
+          <h2 id="kb-resolve-title" className="text-base font-semibold text-gray-900">{tIncidents('kbResolve.title')}</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-lg leading-none">&times;</button>
         </div>
 

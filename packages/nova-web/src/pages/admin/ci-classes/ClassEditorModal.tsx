@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useTranslations } from 'use-intl';
+import { useDialogFocus } from '../../../hooks/useDialogFocus';
 import type { CIClass } from '../../../api/client';
 import { CiClassIcon } from '../../../components/CiClassIcon';
 import {
@@ -38,6 +39,7 @@ export default function ClassEditorModal({
   const t = useTranslations('pages.admin.ciClasses');
   const tFields = useTranslations('common.fields');
   const tActions = useTranslations('common.actions');
+  const dialogRef = useDialogFocus(true, onClose);
   const tStates = useTranslations('common.states');
   const tMaster = useTranslations('common.masterData');
 
@@ -68,9 +70,9 @@ export default function ClassEditorModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="class-editor-title" className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div className="p-6 border-b border-gray-100">
-          <h2 className="text-lg font-bold text-gray-900">
+          <h2 id="class-editor-title" className="text-lg font-bold text-gray-900">
             {editing.id ? t('editClass') : t('newClassTitle')}
           </h2>
         </div>

@@ -42,7 +42,8 @@ function notifyUnauthorized(path: string): void {
   if (unauthorizedHandler) {
     unauthorizedHandler();
   } else if (!window.location.pathname.startsWith('/login')) {
-    window.location.href = '/login';
+    const next = `${window.location.pathname}${window.location.search || ''}`;
+    window.location.href = next && next !== '/' ? `/login?next=${encodeURIComponent(next)}` : '/login';
   }
 }
 

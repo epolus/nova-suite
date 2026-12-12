@@ -61,6 +61,14 @@ export default function ProblemDetail() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState('');
+  const previewUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    previewUrlRef.current = previewUrl;
+  }, [previewUrl]);
+
+  useEffect(() => () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+  }, []);
 
   const [taskForm, setTaskForm] = useState<TaskFormState>({
     title: '',
@@ -294,11 +302,20 @@ export default function ProblemDetail() {
       return;
     }
     const url = await attachmentsApi.previewUrl(att.id);
-    setPreviewUrl(url);
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return url;
+    });
     setPreviewName(att.file_name);
   };
 
-  const closePreview = () => { setPreviewUrl(null); setPreviewName(''); };
+  const closePreview = () => {
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setPreviewName('');
+  };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();

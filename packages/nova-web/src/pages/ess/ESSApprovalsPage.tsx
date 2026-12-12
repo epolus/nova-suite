@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useState, useEffect, useCallback } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { useNavigate } from 'react-router';
 import { useTranslations, useMessages } from 'use-intl';
 import { approvals as approvalsApi, type PendingApproval } from '../../api/client';
@@ -28,6 +29,7 @@ function ConfirmModal({
 }) {
   const t = useTranslations('pages.ess.approvals');
   const tActions = useTranslations('common.actions');
+  const dialogRef = useDialogFocus(true, onCancel);
   const messages = useMessages();
   const [notes, setNotes] = useState('');
   const isReject = action === 'rejected';
@@ -38,8 +40,8 @@ function ConfirmModal({
 
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
-        <h3 className="text-base font-semibold text-gray-900 mb-1">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="ess-approval-title" className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+        <h3 id="ess-approval-title" className="text-base font-semibold text-gray-900 mb-1">
           {isReject ? t('rejectTitle', { type: typeLabel }) : t('approveTitle', { type: typeLabel })}
         </h3>
         <p className="text-sm text-gray-500 mb-4">

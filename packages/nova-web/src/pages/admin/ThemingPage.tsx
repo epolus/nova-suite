@@ -32,6 +32,21 @@ export default function ThemingPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [logoPreview, setLogoPreview] = useState<string>(DEFAULT_LOGO_SRC);
+  const logoPreviewRef = useRef(logoPreview);
+  useEffect(() => {
+    logoPreviewRef.current = logoPreview;
+  }, [logoPreview]);
+
+  const replaceLogoPreview = (next: string) => {
+    setLogoPreview((prev) => {
+      if (prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return next;
+    });
+  };
+
+  useEffect(() => () => {
+    if (logoPreviewRef.current.startsWith('blob:')) URL.revokeObjectURL(logoPreviewRef.current);
+  }, []);
   const [hasLogo, setHasLogo] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -44,8 +59,8 @@ export default function ThemingPage() {
     });
     // Load logo preview
     requestBlob('/settings/logo')
-      .then((blob) => setLogoPreview(URL.createObjectURL(blob)))
-      .catch(() => setLogoPreview(DEFAULT_LOGO_SRC));
+      .then((blob) => replaceLogoPreview(URL.createObjectURL(blob)))
+      .catch(() => replaceLogoPreview(DEFAULT_LOGO_SRC));
   }, []);
 
 
@@ -68,7 +83,7 @@ export default function ThemingPage() {
       await settingsApi.uploadLogo(file);
       setHasLogo(true);
       const blob = new Blob([file], { type: file.type });
-      setLogoPreview(URL.createObjectURL(blob));
+      replaceLogoPreview(URL.createObjectURL(blob));
       reload();
     } finally {
       setUploadingLogo(false);
@@ -80,7 +95,7 @@ export default function ThemingPage() {
     try {
       await settingsApi.deleteLogo();
       setHasLogo(false);
-      setLogoPreview(DEFAULT_LOGO_SRC);
+      replaceLogoPreview(DEFAULT_LOGO_SRC);
       reload();
     } finally {
       setUploadingLogo(false);

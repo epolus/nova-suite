@@ -17,6 +17,8 @@ const AGENT_ROLES = new Set([
   'checklist_admin',
   'on_call_admin',
   'on_call',
+  'problem',
+  'knowledge',
 ]);
 
 type RoleList = string[] | undefined;
@@ -33,8 +35,8 @@ export function hasRole(roles: RoleList, role: string): boolean {
   return safeRoles(roles).includes(normalizeRole(role));
 }
 
-export function isAgentRole(roles: string[] = []): boolean {
-  return roles.some((role) => AGENT_ROLES.has(role));
+export function isAgentRole(roles: RoleList = []): boolean {
+  return safeRoles(roles).some((role) => AGENT_ROLES.has(role));
 }
 
 export function isAdminRole(roles: RoleList): boolean {

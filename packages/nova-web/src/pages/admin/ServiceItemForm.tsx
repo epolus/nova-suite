@@ -61,6 +61,21 @@ export default function ServiceItemForm({
   const [fieldErrors, setFieldErrors] = useState<ServiceItemFieldErrors>({});
   const [pictureFile, setPictureFile] = useState<File | null>(null);
   const [picturePreview, setPicturePreview] = useState<string>('');
+  const picturePreviewRef = useRef(picturePreview);
+  useEffect(() => {
+    picturePreviewRef.current = picturePreview;
+  }, [picturePreview]);
+
+  const replacePicturePreview = (next: string) => {
+    setPicturePreview((prev) => {
+      if (prev.startsWith('blob:') && prev !== next) URL.revokeObjectURL(prev);
+      return next;
+    });
+  };
+
+  useEffect(() => () => {
+    if (picturePreviewRef.current.startsWith('blob:')) URL.revokeObjectURL(picturePreviewRef.current);
+  }, []);
   const fileRef = useRef<HTMLInputElement>(null);
   const [ciClasses, setCiClasses] = useState<CIClass[]>([]);
   const [fulfillmentModels, setFulfillmentModels] = useState<FulfillmentModel[]>([]);
@@ -85,7 +100,7 @@ export default function ServiceItemForm({
       requestBlob(`/catalog/items/${item.id}/picture`)
         .then((blob) => {
           objectUrl = URL.createObjectURL(blob);
-          if (objectUrl.startsWith('blob:')) setPicturePreview(objectUrl);
+          if (objectUrl.startsWith('blob:')) replacePicturePreview(objectUrl);
         })
         .catch(() => {});
     }
@@ -123,7 +138,7 @@ export default function ServiceItemForm({
     }
     markDirty();
     setPictureFile(f);
-    setPicturePreview(previewUrl);
+    replacePicturePreview(previewUrl);
   };
 
   const addAttr = () => { markDirty(); setCustomAttrs([...customAttrs, ['', '']]); };

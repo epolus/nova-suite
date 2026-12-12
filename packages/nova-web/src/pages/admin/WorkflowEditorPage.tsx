@@ -2,9 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import PageHeader from '../../components/PageHeader';
-import UnifiedAutomationDesigner, {
-  type UnifiedAutomationDesignerHandle,
-} from '../../components/workflow/UnifiedAutomationDesigner';
+import type { UnifiedAutomationDesignerHandle } from '../../components/workflow/UnifiedAutomationDesigner';
+import { WorkflowEditorCanvas } from './WorkflowEditorCanvas';
 import UnsavedChangesDialog from '../../components/ui/UnsavedChangesDialog';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { useLatestRef } from '../../hooks/useLatestRef';
@@ -48,20 +47,28 @@ export default function WorkflowEditorPage() {
       .then((result) => {
         setDefinitions(result.workflow_definitions);
       })
-      .finally(() => {
-        setLoadingDefinitions(false);
-      });
-  }, []);
-
-  useEffect(() => {
-    admin.workflowDefinitions()
-      .then((result) => {
-        setDefinitions(result.workflow_definitions);
+      .catch((err: unknown) => {
+        setMessage(err instanceof Error ? err.message : t('loadFailed'));
       })
       .finally(() => {
         setLoadingDefinitions(false);
       });
-  }, []);
+  }, [t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    admin.workflowDefinitions()
+      .then((result) => {
+        if (!cancelled) setDefinitions(result.workflow_definitions);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setMessage(err instanceof Error ? err.message : t('loadFailed'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingDefinitions(false);
+      });
+    return () => { cancelled = true; };
+  }, [t]);
 
   const parsedAutomationConfig = useMemo(() => {
     try {
@@ -258,12 +265,15 @@ export default function WorkflowEditorPage() {
     setMessage(t('startedNewDraft'));
   };
 
+  const loadSeq = useRef(0);
   const loadDefinition = async (id: string) => {
+    const seq = ++loadSeq.current;
     setBusy(true);
     loadingDefinitionRef.current = true;
     setDesignerMounted(false);
     try {
       const result = await admin.workflowDefinition(id);
+      if (seq !== loadSeq.current) return;
       const def = result.workflow_definition;
       const normalized = normalizeLoadedDefinition(def.draft_definition, def.workflow_type);
       absorbNextConfigRef.current = true;
@@ -283,12 +293,18 @@ export default function WorkflowEditorPage() {
       setDesignerEpoch((n) => n + 1);
       setDesignerMounted(true);
       setMessage(t('loaded', { name: def.name }));
+    } catch (err: unknown) {
+      if (seq !== loadSeq.current) return;
+      setDesignerMounted(true);
+      setMessage(err instanceof Error ? err.message : t('loadFailed'));
     } finally {
-      setBusy(false);
-      // Allow applies only after the remount commit has been scheduled.
-      queueMicrotask(() => {
-        loadingDefinitionRef.current = false;
-      });
+      if (seq === loadSeq.current) {
+        setBusy(false);
+        // Allow applies only after the remount commit has been scheduled.
+        queueMicrotask(() => {
+          loadingDefinitionRef.current = false;
+        });
+      }
     }
   };
 
@@ -319,6 +335,8 @@ export default function WorkflowEditorPage() {
       setLoadedPublishedAt(new Date().toISOString());
       await refreshDefinitions();
       setMessage(t('published'));
+    } catch (err: unknown) {
+      setMessage(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       setBusy(false);
     }
@@ -335,6 +353,8 @@ export default function WorkflowEditorPage() {
       await refreshDefinitions();
       await loadDefinition(result.id);
       setMessage(t('duplicated'));
+    } catch (err: unknown) {
+      setMessage(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       setBusy(false);
     }
@@ -392,18 +412,14 @@ export default function WorkflowEditorPage() {
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(280px,380px)] gap-4 xl:flex-1 xl:min-h-0">
-        <div className="min-h-[420px] xl:min-h-0 xl:h-full">
-          {designerMounted ? (
-            <UnifiedAutomationDesigner
-              key={`designer-${definitionId ?? 'new'}-${designerEpoch}`}
-              ref={designerRef}
-              fillAvailableSpace
-              initialConfigJson={automationConfigJson}
-              onApply={handleDesignerApply}
-              onPersist={persistFromDesigner}
-            />
-          ) : null}
-        </div>
+        <WorkflowEditorCanvas
+          mounted={designerMounted}
+          designerKey={`designer-${definitionId ?? 'new'}-${designerEpoch}`}
+          designerRef={designerRef}
+          initialConfigJson={automationConfigJson}
+          onApply={handleDesignerApply}
+          onPersist={persistFromDesigner}
+        />
         <WorkflowEditorSidePanel
           automationConfigJson={automationConfigJson}
           onAutomationConfigJson={setAutomationConfigJson}

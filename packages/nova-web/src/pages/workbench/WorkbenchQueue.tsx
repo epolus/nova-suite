@@ -21,13 +21,8 @@ type Props = {
   onOpen: (item: WorkbenchQueueItem) => void;
 };
 
-function SlaBadge({ dueAt, breached }: { dueAt: string | null; breached: boolean }) {
+function SlaBadge({ dueAt, breached, now }: { dueAt: string | null; breached: boolean; now: number }) {
   const t = useTranslations('pages.workbench');
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
   const countdown = slaCountdown(dueAt, breached, now);
   if (countdown.tone === 'none') return null;
   if (countdown.tone === 'breached') {
@@ -50,6 +45,11 @@ export default function WorkbenchQueue({
   onOpen,
 }: Props) {
   const t = useTranslations('pages.workbench');
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -96,7 +96,7 @@ export default function WorkbenchQueue({
                     <Badge variant="outline">P{item.priority}</Badge>
                   )}
                   {item.vip && <Badge>{t('vip')}</Badge>}
-                  <SlaBadge dueAt={item.sla_due_at} breached={item.sla_breached} />
+                  <SlaBadge dueAt={item.sla_due_at} breached={item.sla_breached} now={now} />
                 </span>
                 <span className="truncate text-xs text-muted-foreground">{item.title}</span>
                 <span className="truncate text-[11px] text-muted-foreground">

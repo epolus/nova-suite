@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useEffect, useState } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { useNavigate } from 'react-router';
 import { useTranslations } from 'use-intl';
 import { problems as problemsApi } from '@/api/client';
@@ -11,6 +12,7 @@ export function RecurrenceCandidatesModal({ onClose }: { onClose: () => void }) 
   const tProblems = useTranslations('pages.problems');
   const tActions = useTranslations('common.actions');
   const navigate = useNavigate();
+  const dialogRef = useDialogFocus(true, onClose);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,11 +74,15 @@ export function RecurrenceCandidatesModal({ onClose }: { onClose: () => void }) 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="recurrence-candidates-title"
         className="bg-white rounded-xl shadow-xl w-full max-w-2xl mx-4 p-5 space-y-4 max-h-[85vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-gray-900">{tProblems('createFromRecurring')}</h2>
+          <h2 id="recurrence-candidates-title" className="text-base font-semibold text-gray-900">{tProblems('createFromRecurring')}</h2>
           <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600 text-lg leading-none">&times;</button>
         </div>
         <p className="text-sm text-gray-500">{tProblems('recurrenceDescription')}</p>

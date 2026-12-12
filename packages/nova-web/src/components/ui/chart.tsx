@@ -70,6 +70,19 @@ const ChartContainer = React.forwardRef<
 })
 ChartContainer.displayName = "Chart"
 
+function safeChartToken(value: string): string {
+  return value.replace(/[^a-zA-Z0-9_-]/g, "")
+}
+
+function safeChartColor(value: string): string | null {
+  const color = value.trim()
+  if (/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(color)) return color
+  if (/^(?:rgb|rgba|hsl|hsla)\(\s*[0-9.%\s,/]+\)$/.test(color)) return color
+  if (/^var\(--[a-zA-Z0-9_-]+\)$/.test(color)) return color
+  if (/^[a-zA-Z]+$/.test(color)) return color
+  return null
+}
+
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   const colorConfig = Object.entries(config).filter(
     ([, config]) => config.theme || config.color
@@ -85,13 +98,15 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
         __html: Object.entries(THEMES)
           .map(
             ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
+${prefix} [data-chart=${safeChartToken(id)}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
     const color =
       itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
       itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
+    const safeKey = safeChartToken(key)
+    const safeColor = color ? safeChartColor(color) : null
+    return safeKey && safeColor ? `  --color-${safeKey}: ${safeColor};` : null
   })
   .join("\n")}
 }

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useState, useEffect, useCallback } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { useTranslations } from 'use-intl';
 import { useParams, useNavigate } from 'react-router';
 import { temporal as temporalApi } from '../../api/client';
@@ -71,6 +72,7 @@ export default function WorkflowDetailPage() {
   const [expandedEvents, setExpandedEvents] = useState<Set<number>>(new Set());
 
   const [confirmAction, setConfirmAction] = useState<'terminate' | 'cancel' | null>(null);
+  const dialogRef = useDialogFocus(confirmAction !== null, () => setConfirmAction(null));
   const [actionReason, setActionReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -319,9 +321,9 @@ export default function WorkflowDetailPage() {
       {confirmAction && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="absolute inset-0 bg-black/40" onClick={() => setConfirmAction(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4">
+          <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="workflow-confirm-title" className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4">
             <div className="px-6 py-5">
-              <h2 className="text-lg font-bold text-gray-900 mb-2">
+              <h2 id="workflow-confirm-title" className="text-lg font-bold text-gray-900 mb-2">
                 {confirmAction === 'terminate' ? t('terminateTitle') : t('cancelTitle')}
               </h2>
               <p className="text-sm text-gray-600 mb-4">

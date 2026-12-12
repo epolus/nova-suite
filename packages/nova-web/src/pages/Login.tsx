@@ -8,6 +8,15 @@ import { auth as authApi } from '../api/client';
 import { useTranslations } from 'use-intl';
 import { hideDemoLoginCredentials } from '../config/env';
 import { useApiObjectUrl } from '../hooks/useApiObjectUrl';
+import { rememberReturnPath, safeReturnPath, takeRememberedReturnPath } from '../utils/returnPath';
+
+function readSsoError(params: URLSearchParams): string {
+  try {
+    return params.get('sso_error') ?? '';
+  } catch {
+    return '';
+  }
+}
 
 const DEFAULT_LOGO_SRC = '/default-logo.svg';
 
@@ -18,10 +27,10 @@ export default function Login() {
   const { theme } = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const ssoErrorParam = searchParams.get('sso_error');
+  const ssoErrorParam = readSsoError(searchParams);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState(() => ssoErrorParam ?? '');
+  const [error, setError] = useState(() => ssoErrorParam);
   const [seenSsoError, setSeenSsoError] = useState(ssoErrorParam);
   const [loading, setLoading] = useState(false);
   const [ssoEnabled, setSsoEnabled] = useState(false);
@@ -34,9 +43,15 @@ export default function Login() {
     setError(ssoErrorParam);
   }
 
+  const destinationAfterLogin = () => safeReturnPath(
+    searchParams.get('next') || takeRememberedReturnPath(),
+  );
+
   // If user is already logged in (e.g. from sso_token), redirect
   useEffect(() => {
-    if (user) navigate('/', { replace: true });
+    if (user) navigate(destinationAfterLogin(), { replace: true });
+    // destination is read once the session is present
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, navigate]);
 
   useEffect(() => {
@@ -73,7 +88,7 @@ export default function Login() {
     setLoading(true);
     try {
       await login(email, password);
-      navigate('/');
+      navigate(destinationAfterLogin(), { replace: true });
     } catch (err: unknown) {
       const rawMessage = (err instanceof Error ? err.message : String(err || '')).trim();
       const isAuthFailure = rawMessage === 'Unauthorized' || rawMessage.toLowerCase().includes('401');
@@ -84,6 +99,7 @@ export default function Login() {
   };
 
   const handleSsoLogin = () => {
+    rememberReturnPath(searchParams.get('next') || '/');
     window.location.href = '/api/auth/sso/authorize';
   };
 
@@ -150,8 +166,11 @@ export default function Login() {
             <>
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">{tAuth('email')}</label>
+                  <label htmlFor="login-email" className="block text-sm font-medium text-gray-700 mb-1.5">{tAuth('email')}</label>
                   <input
+                    id="login-email"
+                    name="email"
+                    autoComplete="username"
                     type="email"
                     required
                     value={email}
@@ -162,8 +181,11 @@ export default function Login() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">{tAuth('password')}</label>
+                  <label htmlFor="login-password" className="block text-sm font-medium text-gray-700 mb-1.5">{tAuth('password')}</label>
                   <input
+                    id="login-password"
+                    name="password"
+                    autoComplete="current-password"
                     type="password"
                     required
                     value={password}

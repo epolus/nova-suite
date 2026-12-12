@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'use-intl';
 import { admin, type IncidentCategory, type IncidentResolutionCode } from '../../api/client';
+import { queryKeys } from '../../hooks/queries/keys';
 import MasterDataPage, { type ColumnDef, type FieldDef } from './MasterDataPage';
 
 const ADMIN_INCIDENT_CATEGORIES_KEY = ['admin', 'incident-categories'] as const;
@@ -155,7 +156,10 @@ export default function IncidentClassificationPage() {
             || (item.description?.toLowerCase().includes(q) ?? false)
             || (item.parent_name?.toLowerCase().includes(q) ?? false)
           }
-          onAfterMutate={() => { void categoriesQuery.refetch(); }}
+          onAfterMutate={() => {
+            void categoriesQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: queryKeys.reference.incidentCategories() });
+          }}
         />
       ) : (
         <MasterDataPage<IncidentResolutionCode>
@@ -183,6 +187,9 @@ export default function IncidentClassificationPage() {
             item.code.toLowerCase().includes(q)
             || item.label.toLowerCase().includes(q)
           }
+          onAfterMutate={() => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.reference.incidentResolutionCodes() });
+          }}
         />
       )}
     </div>

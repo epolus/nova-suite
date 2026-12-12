@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { useDialogFocus } from '../../../hooks/useDialogFocus';
 import type { FieldDef } from './types';
 
 interface FormModalProps<T extends { id: string; is_active: boolean }> {
@@ -36,6 +37,7 @@ export default function MasterDataFormModal<T extends { id: string; is_active: b
   const tActions = useTranslations('common.actions');
   const tFields = useTranslations('common.fields');
   const tErrors = useTranslations('errors');
+  const dialogRef = useDialogFocus(true, onClose);
   const isNew = !item;
   const [form, setForm] = useState<Record<string, string>>(() => getDefaults(item));
   const [isActive, setIsActive] = useState(item?.is_active ?? true);
@@ -75,11 +77,11 @@ export default function MasterDataFormModal<T extends { id: string; is_active: b
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto mx-4">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="master-data-form-title" className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto mx-4">
         <form onSubmit={handleSubmit}>
           <div className="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 rounded-t-2xl flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-gray-900">
+              <h2 id="master-data-form-title" className="text-lg font-bold text-gray-900">
                 {isNew ? tMaster('createItem', { entity: entityLabel }) : tMaster('editItem', { entity: entityLabel })}
               </h2>
               {!isNew && (prevItemId || nextItemId) && (

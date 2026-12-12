@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router';
+import { Routes, Route, Navigate, useLocation } from 'react-router';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { useAuth } from '@/context/AuthContext';
 import Layout from '@/components/Layout';
 import ESSLayout from '@/components/ESSLayout';
@@ -9,7 +10,7 @@ import Login from '@/pages/Login';
 import AdminAccessGuard from '@/components/AdminAccessGuard';
 import { RequireAuth, RoleGate } from '@/components/RouteGuards';
 import {
-  canAccessImprovements, canViewAlerts, canViewOnCallRota, hasReportingCreateRole, hasReportingViewRole, isAgentRole,
+  canAccessImprovements, canViewAlerts, canViewOnCallRota, hasConfigurationRole, hasReportingCreateRole, hasReportingViewRole, isAgentRole,
 } from '@/utils/roles';
 import * as Pages from './lazyPages';
 
@@ -26,7 +27,12 @@ function SmartHome() {
 const isAgent = (roles: string[] | undefined) => isAgentRole(roles);
 
 function Lazy({ children }: { children: React.ReactNode }) {
-  return <Suspense fallback={<Spinner />}>{children}</Suspense>;
+  const location = useLocation();
+  return (
+    <ErrorBoundary resetKey={location.pathname}>
+      <Suspense fallback={<Spinner />}>{children}</Suspense>
+    </ErrorBoundary>
+  );
 }
 
 export default function AppRoutes() {
@@ -101,9 +107,11 @@ export default function AppRoutes() {
           <Route path="/reports/:reportId/builder" element={<Lazy><Pages.ReportBuilderPage /></Lazy>} />
         </Route>
         <Route path="/cmdb" element={<Lazy><Pages.CMDBPage /></Lazy>} />
-        <Route path="/cmdb/new" element={<Lazy><Pages.CIForm /></Lazy>} />
         <Route path="/cmdb/:id" element={<Lazy><Pages.CIDetail /></Lazy>} />
-        <Route path="/cmdb/:id/edit" element={<Lazy><Pages.CIForm /></Lazy>} />
+        <Route element={<RoleGate allow={hasConfigurationRole} />}>
+          <Route path="/cmdb/new" element={<Lazy><Pages.CIForm /></Lazy>} />
+          <Route path="/cmdb/:id/edit" element={<Lazy><Pages.CIForm /></Lazy>} />
+        </Route>
         <Route path="/admin" element={<AdminAccessGuard />}>
           <Route path="ci-classes" element={<Lazy><Pages.CIClassesPage /></Lazy>} />
           <Route path="users" element={<Lazy><Pages.UsersPage /></Lazy>} />

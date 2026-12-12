@@ -14,6 +14,9 @@ describe('role helpers used by route gates', () => {
   it('treats fulfillers and specialized IT roles as agents', () => {
     expect(isAgentRole(['fulfiller'])).toBe(true);
     expect(isAgentRole(['change_manager'])).toBe(true);
+    expect(isAgentRole(['problem'])).toBe(true);
+    expect(isAgentRole(['knowledge'])).toBe(true);
+    expect(isAgentRole([' Fulfiller '])).toBe(true);
     expect(isAgentRole(['user'])).toBe(false);
     expect(isAgentRole([])).toBe(false);
   });

@@ -48,8 +48,15 @@ export default function NotificationBell() {
         setOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [open]);
 
   const getNotificationPath = (n: AppNotification): string | null => {
@@ -117,7 +124,11 @@ export default function NotificationBell() {
   return (
     <div className="relative" ref={panelRef}>
       <button
+        type="button"
         onClick={handleOpen}
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-label={t('title')}
         className="relative p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-md transition-colors"
         title={t('title')}
       >
