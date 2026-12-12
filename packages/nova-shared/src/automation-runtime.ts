@@ -38,6 +38,38 @@ interface OAuth2ClientCredentialsSecret {
   grant_type?: string;
 }
 
+export type AutomationHttpFetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+const FORBIDDEN_PATH_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
+const STRIPPED_AUTOMATION_HEADERS = new Set([
+  'x-automation-key',
+  'x-automation-tenant-id',
+  'x-automation-tenant-sig',
+]);
+
+async function signAutomationTenant(tenantId: string, secret: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await globalThis.crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sig = await globalThis.crypto.subtle.sign('HMAC', key, enc.encode(tenantId));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function defaultSafeExternalFetch(url: string, init?: RequestInit): Promise<Response> {
+  // Dynamically load Node SSRF-hardened fetcher when running on the server;
+  // refuse raw unvalidated fetch in non-Node runtimes.
+  if (typeof process !== 'undefined' && process.versions?.node) {
+    const mod = await import('./node/public-http-url');
+    return mod.fetchPublicHttp(url, init);
+  }
+  throw new Error('External HTTP requests require a server-side public HTTP fetcher');
+}
+
 export type ExecuteAutomationGraphParams = {
   cfg: AutomationConfig;
   request: Record<string, unknown>;
@@ -48,6 +80,7 @@ export type ExecuteAutomationGraphParams = {
   persistFormData?: boolean; // default true when client+requestId present, false for dry-run
   maxDelayMs?: number; // cap each delay step (dry-run can pass 2000)
   automationSharedKey?: string; // for X-Automation-Key; fall back to process.env.CATALOG_AUTOMATION_SHARED_KEY
+  httpFetch?: AutomationHttpFetch; // SSRF-validated fetcher for external HTTP steps
   onLog?: (msg: string, meta?: object) => void;
   dryRun?: boolean;
   tenantId?: string;
@@ -132,8 +165,10 @@ function getByPath(obj: unknown, path: string): unknown {
   const parts = path.split('.').filter(Boolean);
   let cur: unknown = obj;
   for (const p of parts) {
+    if (FORBIDDEN_PATH_SEGMENTS.has(p)) return undefined;
     if (cur === null || cur === undefined) return undefined;
     if (typeof cur !== 'object') return undefined;
+    if (!Object.prototype.hasOwnProperty.call(cur, p)) return undefined;
     cur = (cur as Record<string, unknown>)[p];
   }
   return cur;
@@ -187,8 +222,10 @@ function buildTemplateContext(params: {
 /** Like interpolateString, but a template that is exactly one placeholder keeps the raw (non-string) value. */
 export function resolveTemplateValue(template: string, ctx: Record<string, unknown>): unknown {
   const inner = singlePlaceholder(template);
-  if (inner !== null && !inner.trim().startsWith('env.')) {
-    return getByPath(ctx, inner.trim().replace(/\[(\w+)\]/g, '.$1'));
+  if (inner !== null) {
+    const trimmed = inner.trim();
+    if (!trimmed || trimmed.startsWith('env.')) return '';
+    return getByPath(ctx, trimmed.replace(/\[(\w+)\]/g, '.$1'));
   }
   return interpolateString(template, ctx);
 }
@@ -216,11 +253,7 @@ export function resolveLoopItems(itemsExpr: string, ctx: Record<string, unknown>
 function interpolateString(template: string, ctx: Record<string, unknown>): string {
   return replacePlaceholders(template, (rawKey) => {
     const key = rawKey.trim();
-    const envMatch = /^env\.([A-Za-z_][A-Za-z0-9_]*)$/.exec(key);
-    if (envMatch) {
-      const v = process.env[envMatch[1]];
-      return v !== undefined ? v : '';
-    }
+    if (!key || key.startsWith('env.')) return '';
     const v = getByPath(ctx, key.replace(/\[(\w+)\]/g, '.$1'));
     if (v === null || v === undefined) return '';
     if (typeof v === 'object') return JSON.stringify(v);
@@ -285,6 +318,7 @@ async function fetchOAuth2AccessToken(
   slug: string,
   oauth: OAuth2ClientCredentialsSecret,
   onLog?: (msg: string, meta?: object) => void,
+  httpFetch?: AutomationHttpFetch,
 ): Promise<{ accessToken: string; expiresInSec: number }> {
   if (!oauth.token_url || !oauth.client_id || !oauth.client_secret) {
     throw new Error(
@@ -299,10 +333,12 @@ async function fetchOAuth2AccessToken(
   });
   if (oauth.scope) body.set('scope', oauth.scope);
   if (oauth.audience) body.set('audience', oauth.audience);
-  const res = await fetch(oauth.token_url, {
+  const fetcher = httpFetch ?? defaultSafeExternalFetch;
+  const res = await fetcher(oauth.token_url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),
+    redirect: 'error',
   });
   if (!res.ok) {
     const text = await res.text();
@@ -336,6 +372,7 @@ async function getOAuth2AccessTokenCached(
   slug: string,
   oauth: OAuth2ClientCredentialsSecret,
   onLog?: (msg: string, meta?: object) => void,
+  httpFetch?: AutomationHttpFetch,
 ): Promise<string> {
   const now = Date.now();
   const key = oauthCacheKey(tenantId, slug, oauth);
@@ -343,7 +380,7 @@ async function getOAuth2AccessTokenCached(
   if (existing && existing.expiresAtMs - OAUTH_TOKEN_SAFETY_MS > now) {
     return existing.accessToken;
   }
-  const fresh = await fetchOAuth2AccessToken(tenantId, slug, oauth, onLog);
+  const fresh = await fetchOAuth2AccessToken(tenantId, slug, oauth, onLog, httpFetch);
   oauthTokenCache.set(key, {
     accessToken: fresh.accessToken,
     expiresAtMs: now + fresh.expiresInSec * 1000,
@@ -355,6 +392,7 @@ export async function resolveCredentialTemplateValues(
   tenantId: string,
   rawCredMap: Record<string, string>,
   onLog?: (msg: string, meta?: object) => void,
+  httpFetch?: AutomationHttpFetch,
 ): Promise<Record<string, CredentialTemplateValue>> {
   const out: Record<string, CredentialTemplateValue> = {};
   for (const [slug, secret] of Object.entries(rawCredMap)) {
@@ -363,11 +401,12 @@ export async function resolveCredentialTemplateValues(
       out[slug] = secret;
       continue;
     }
-    const accessToken = await getOAuth2AccessTokenCached(tenantId, slug, oauth, onLog);
+    const accessToken = await getOAuth2AccessTokenCached(tenantId, slug, oauth, onLog, httpFetch);
     out[slug] = {
-      ...oauth,
       access_token: accessToken,
       token_type: 'Bearer',
+      ...(oauth.scope ? { scope: oauth.scope } : {}),
+      ...(oauth.audience ? { audience: oauth.audience } : {}),
     };
   }
   return out;
@@ -455,10 +494,18 @@ async function runHttpStep(
   state: AutomationActivityState,
   ctxBeforeRequest: Record<string, unknown>,
   automationSharedKey?: string,
+  tenantId?: string,
+  httpFetch?: AutomationHttpFetch,
 ): Promise<{ ok: boolean; status: number; bodyText: string; bodyJson: unknown }> {
   const method = (state.method || 'GET').toUpperCase();
   const url = interpolateString(state.url, ctxBeforeRequest);
-  const headers = interpolateRecord(state.headers, ctxBeforeRequest) || {};
+  const rawHeaders = interpolateRecord(state.headers, ctxBeforeRequest) || {};
+  const headers: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rawHeaders)) {
+    if (!STRIPPED_AUTOMATION_HEADERS.has(k.toLowerCase())) {
+      headers[k] = v;
+    }
+  }
   const body =
     state.body === undefined || state.body === null
       ? undefined
@@ -470,16 +517,35 @@ async function runHttpStep(
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
   try {
-    const res = await fetch(url, {
+    const internalAuthHeaders: Record<string, string> = {};
+    if (injectAutomationKey && automationKey) {
+      const normalizedTenant = tenantId?.trim();
+      if (!normalizedTenant) {
+        throw new Error('Internal catalog automation call requires tenantId binding');
+      }
+      internalAuthHeaders['X-Automation-Key'] = automationKey;
+      internalAuthHeaders['X-Automation-Tenant-Id'] = normalizedTenant;
+      internalAuthHeaders['X-Automation-Tenant-Sig'] = await signAutomationTenant(normalizedTenant, automationKey);
+    }
+
+    const requestInit: RequestInit = {
       method,
       headers: {
         ...headers,
-        ...(injectAutomationKey && automationKey ? { 'X-Automation-Key': automationKey } : {}),
-        ...(body !== undefined && !headers['Content-Type'] ? { 'Content-Type': 'application/json' } : {}),
+        ...internalAuthHeaders,
+        ...(body !== undefined && !Object.keys(headers).some((k) => k.toLowerCase() === 'content-type')
+          ? { 'Content-Type': 'application/json' }
+          : {}),
       },
       body: method === 'GET' || method === 'HEAD' ? undefined : body,
+      redirect: 'error',
       signal: ac.signal,
-    });
+    };
+
+    const res = injectAutomationKey
+      ? await fetch(url, requestInit)
+      : await (httpFetch ?? defaultSafeExternalFetch)(url, requestInit);
+
     const bodyText = await res.text();
     let bodyJson: unknown = undefined;
     try {
@@ -558,6 +624,15 @@ function selectTransition(
   const unlabeled = list.find((t) => !t.when);
   if (unlabeled) return unlabeled.to;
   return list[0]?.to || null;
+}
+
+function selectExplicitTransition(
+  transitions: AutomationTransition[] | undefined,
+  when: string,
+): string | null {
+  const list = transitions || [];
+  const match = list.find((t) => (t.when || '').toLowerCase() === when.toLowerCase());
+  return match?.to || null;
 }
 
 function applyBranchEffects(
@@ -668,6 +743,8 @@ export async function executeAutomationGraph(
     client,
     maxDelayMs,
     automationSharedKey,
+    httpFetch,
+    tenantId,
     requestTaskId,
     sendEmail,
     resume,
@@ -923,7 +1000,7 @@ export async function executeAutomationGraph(
           continue;
         }
 
-        current = selectTransition(state.transitions, 'failure');
+        current = selectExplicitTransition(state.transitions, 'failure');
         if (!current) return term(false, native.message);
         continue;
       }
@@ -948,7 +1025,7 @@ export async function executeAutomationGraph(
         const ctx = ctxNow();
         const resolvedActivity = toHttpActivityState(activity, ctx);
         try {
-          http = await runHttpStep(resolvedActivity, ctx, automationSharedKey);
+          http = await runHttpStep(resolvedActivity, ctx, automationSharedKey, tenantId, httpFetch);
           if (http.ok) break;
           lastErr = `HTTP ${http.status}`;
         } catch (err) {
@@ -994,7 +1071,7 @@ export async function executeAutomationGraph(
         continue;
       }
 
-      current = fxFailure.nextStateId || selectTransition(activity.transitions, 'failure');
+      current = fxFailure.nextStateId || selectExplicitTransition(activity.transitions, 'failure');
       if (!current) {
         return term(
           false,

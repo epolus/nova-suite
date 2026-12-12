@@ -646,11 +646,29 @@ router.patch(
         updates.attributes = JSON.stringify(updates.attributes);
       }
 
+      const ALLOWED_CI_COLUMNS = new Set([
+        'class_id',
+        'name',
+        'display_name',
+        'status',
+        'environment',
+        'attributes',
+        'managed_by',
+        'assigned_to',
+        'supported_by',
+        'location_id',
+        'notes',
+        'external_id_1',
+        'external_id_2',
+        'is_active',
+      ]);
+
       const setClauses: string[] = [];
       const params: unknown[] = [];
       let idx = 0;
 
       for (const [key, value] of Object.entries(updates)) {
+        if (!ALLOWED_CI_COLUMNS.has(key)) continue;
         idx++;
         setClauses.push(`${key} = $${idx}`);
         params.push(value);

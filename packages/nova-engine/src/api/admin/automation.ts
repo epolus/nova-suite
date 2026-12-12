@@ -14,7 +14,7 @@ import {
 } from '@nova-suite/shared';
 import { logger } from '../../logger';
 import { sendAutomationEmail } from './automation-send-email';
-import { loadCredentialSecretsBySlugs } from '@nova-suite/shared/node';
+import { fetchPublicHttp, loadCredentialSecretsBySlugs } from '@nova-suite/shared/node';
 
 const router = Router();
 
@@ -66,10 +66,12 @@ router.post('/automation/dry-run', async (req: Request, res: Response, next: Nex
 
     const slugList = collectCredSlugsFromAutomation(cfg);
     const client = await db.getClient();
+    let timedOut = false;
+    let timeoutHandle: NodeJS.Timeout | undefined;
     try {
       await db.setTenantContext(client, tenantId, userId, userRoles);
       const rawCredMap = await loadCredentialSecretsBySlugs(client, config.credentials.masterKey, tenantId, slugList);
-      const credMap = await resolveCredentialTemplateValues(tenantId, rawCredMap);
+      const credMap = await resolveCredentialTemplateValues(tenantId, rawCredMap, undefined, fetchPublicHttp);
 
       const runPromise = executeAutomationGraph({
         cfg,
@@ -81,6 +83,7 @@ router.post('/automation/dry-run', async (req: Request, res: Response, next: Nex
         dryRun: true,
         maxDelayMs: DRY_RUN_MAX_DELAY_MS,
         automationSharedKey: config.catalogAutomation.sharedKey || undefined,
+        httpFetch: fetchPublicHttp,
         sendEmail: sendAutomationEmail,
         onLog: (msg, meta) => logger.info({ ...meta, tenantId }, `[automation-dry-run] ${msg}`),
       });
@@ -88,7 +91,10 @@ router.post('/automation/dry-run', async (req: Request, res: Response, next: Nex
       const result = await Promise.race([
         runPromise,
         new Promise<never>((_, reject) => {
-          setTimeout(() => reject(new AppError(408, `Dry-run timed out after ${DRY_RUN_TIMEOUT_MS / 1000}s`)), DRY_RUN_TIMEOUT_MS);
+          timeoutHandle = setTimeout(() => {
+            timedOut = true;
+            reject(new AppError(408, `Dry-run timed out after ${DRY_RUN_TIMEOUT_MS / 1000}s`));
+          }, DRY_RUN_TIMEOUT_MS);
         }),
       ]);
 
@@ -104,8 +110,13 @@ router.post('/automation/dry-run', async (req: Request, res: Response, next: Nex
         request_context: request,
       });
     } finally {
-      await db.clearTenantContext(client).catch(() => undefined);
-      client.release();
+      if (timeoutHandle) clearTimeout(timeoutHandle);
+      if (timedOut) {
+        // Destroy the connection rather than returning an in-use client to the pool.
+        client.release(new Error('Automation dry-run timed out'));
+      } else {
+        await db.releaseTenantClient(client);
+      }
     }
   } catch (err) { next(err); }
 });

@@ -32,7 +32,12 @@ export const auth = {
     }),
   users: () => request<{ users: UserListItem[] }>('/auth/users'),
   ssoConfig: () =>
-    request<{ enabled: boolean; provider_name: string; local_login_enabled?: boolean }>('/auth/sso/config'),
+    request<{
+      enabled: boolean;
+      provider_name: string;
+      local_login_enabled?: boolean;
+      demo_login_enabled?: boolean;
+    }>('/auth/sso/config'),
   exchangeSsoCode: (code: string) =>
     request<{ user: User }>('/auth/sso/exchange', {
       method: 'POST',

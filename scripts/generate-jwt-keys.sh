@@ -34,13 +34,14 @@ fi
 
 openssl genrsa -out "${PRIVATE_KEY}" 2048
 openssl rsa -in "${PRIVATE_KEY}" -pubout -out "${PUBLIC_KEY}"
-# Readable by the non-root container user (uid 1001) when mounted into Docker
-chmod 644 "${PRIVATE_KEY}" "${PUBLIC_KEY}"
+# Owner-only permissions on the private signing key; public key may be world-readable.
+chmod 600 "${PRIVATE_KEY}"
+chmod 644 "${PUBLIC_KEY}"
 if command -v chown >/dev/null 2>&1; then
   chown 1001:1001 "${PRIVATE_KEY}" "${PUBLIC_KEY}" 2>/dev/null || true
 fi
 
 echo "Created:"
-echo "  ${PRIVATE_KEY}"
-echo "  ${PUBLIC_KEY}"
-echo "Note: private key mode is 644 so the Docker engine user (nova/1001) can read it."
+echo "  ${PRIVATE_KEY} (mode 600)"
+echo "  ${PUBLIC_KEY} (mode 644)"
+echo "Note: ensure uid 1001 (nova) owns ${PRIVATE_KEY} when mounting into Docker (sudo chown 1001:1001 ${PRIVATE_KEY})."

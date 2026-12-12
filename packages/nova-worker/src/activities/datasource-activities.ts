@@ -11,6 +11,7 @@ import {
 } from './activity-context';
 import SftpClient from 'ssh2-sftp-client';
 import {
+  assertPublicHost,
   assertPublicHttpUrl,
   fetchPublicHttp,
   fetchValidatedPublicHttp,
@@ -520,12 +521,13 @@ async function fetchViaSftp(cfg: SourceConfig): Promise<Record<string, string>[]
     throw new Error('SFTP configuration incomplete: host, username, and path required');
   }
 
+  const pinned = await assertPublicHost(cfg.sftp_host);
   const sftp = new SftpClient();
   try {
     log.info('Connecting to SFTP', { host: cfg.sftp_host, port: cfg.sftp_port || 22, user: cfg.sftp_username });
 
     const connectOpts: Record<string, unknown> = {
-      host: cfg.sftp_host,
+      host: pinned.address,
       port: cfg.sftp_port || 22,
       username: cfg.sftp_username,
     };

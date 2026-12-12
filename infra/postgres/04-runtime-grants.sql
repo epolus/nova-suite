@@ -18,6 +18,9 @@ $$;
 GRANT USAGE ON SCHEMA public TO nova_runtime;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO nova_runtime;
+REVOKE INSERT, UPDATE, DELETE ON TABLE tenants FROM nova_runtime;
+REVOKE INSERT, UPDATE, DELETE ON TABLE schema_migrations FROM nova_runtime;
+REVOKE UPDATE ON TABLE audit_events FROM nova_runtime;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO nova_runtime;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO nova_runtime;
 
@@ -42,55 +45,6 @@ $$;
 
 -- Pre-auth lookups must bypass RLS: the caller has no tenant context yet.
 -- Owned by the bootstrap superuser so SECURITY DEFINER actually bypasses RLS.
-CREATE OR REPLACE FUNCTION lookup_user_for_login(p_email text)
-RETURNS TABLE (
-  id uuid,
-  tenant_id uuid,
-  email text,
-  password_hash text,
-  display_name text,
-  time_format text,
-  date_format text,
-  is_active boolean,
-  locked_out boolean
-)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT u.id, u.tenant_id, u.email, u.password_hash, u.display_name,
-         u.time_format, u.date_format, u.is_active, u.locked_out
-  FROM users u
-  WHERE lower(u.email) = lower(p_email)
-  ORDER BY u.created_at
-  LIMIT 1;
-$$;
-
-CREATE OR REPLACE FUNCTION lookup_user_for_sso(p_subject text)
-RETURNS TABLE (
-  id uuid,
-  tenant_id uuid,
-  email text,
-  display_name text,
-  time_format text,
-  date_format text,
-  is_active boolean,
-  locked_out boolean
-)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT u.id, u.tenant_id, u.email, u.display_name,
-         u.time_format, u.date_format, u.is_active, u.locked_out
-  FROM users u
-  WHERE u.sso_provider_id = p_subject
-  ORDER BY u.created_at
-  LIMIT 1;
-$$;
-
 CREATE OR REPLACE FUNCTION lookup_user_for_login(p_email text, p_tenant_id uuid)
 RETURNS TABLE (
   id uuid,
@@ -109,7 +63,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT u.id, u.tenant_id, u.email, u.password_hash, u.display_name,
-         u.time_format, u.date_format, u.is_active, u.locked_out
+         u.time_format, u.date_format, u.is_active,
+         (u.locked_out AND (u.locked_until IS NULL OR u.locked_until > now())) AS locked_out
   FROM users u
   WHERE lower(u.email) = lower(p_email)
     AND u.tenant_id = p_tenant_id
@@ -271,15 +226,11 @@ $$;
 
 REVOKE ALL ON FUNCTION lookup_session_user(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION lookup_session_user(uuid) TO nova_runtime;
-REVOKE ALL ON FUNCTION lookup_user_for_login(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION lookup_user_for_sso(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION lookup_user_for_login(text, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION lookup_user_for_sso(text, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION lookup_user_for_login(text, uuid) TO nova_runtime;
 GRANT EXECUTE ON FUNCTION lookup_user_for_sso(text, uuid) TO nova_runtime;
 REVOKE ALL ON FUNCTION lookup_request_tenant(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION lookup_satisfaction_by_token(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION lookup_user_for_login(text) TO nova_runtime;
-GRANT EXECUTE ON FUNCTION lookup_user_for_sso(text) TO nova_runtime;
 GRANT EXECUTE ON FUNCTION lookup_request_tenant(uuid) TO nova_runtime;
 GRANT EXECUTE ON FUNCTION lookup_satisfaction_by_token(text) TO nova_runtime;

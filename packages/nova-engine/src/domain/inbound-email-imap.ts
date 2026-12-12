@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { ImapFlow } from 'imapflow';
+import { assertPublicHost, UnsafeHttpUrlError } from '@nova-suite/shared/node';
 
 export type ImapAuth = { user: string; pass: string };
 
@@ -67,6 +68,17 @@ export async function probeImapLogin(opts: {
   folder: string;
   auth: ImapAuth;
 }): Promise<ImapLoginProbe> {
+  try {
+    await assertPublicHost(opts.host);
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof UnsafeHttpUrlError ? `IMAP host rejected: ${err.message}` : 'IMAP host rejected',
+      host: opts.host,
+      port: opts.port,
+      folder: opts.folder,
+    };
+  }
   const client = new ImapFlow({
     host: opts.host,
     port: opts.port,

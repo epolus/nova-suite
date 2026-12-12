@@ -8,7 +8,7 @@ import {
   setTenantRLS,
 } from '../../middleware/auth';
 import { validateBody, validateQuery } from '../../middleware/validate';
-import { createProblemSchema, paginationSchema, updateProblemSchema } from '../../domain/schemas';
+import { createProblemSchema, paginationSchema, updateProblemSchema, updateProblemTaskSchema } from '../../domain/schemas';
 import { AppError, NotFound } from '../../middleware/errorHandler';
 import { isAdminRole, hasProblemRole } from '../roles';
 import { enqueueNotificationDispatchStartJob } from '../../temporal/workflow-start-queue';
@@ -652,10 +652,28 @@ router.patch('/:id', validateBody(updateProblemSchema), async (req: Request, res
       }
     }
 
+    const ALLOWED_PROBLEM_COLUMNS = new Set([
+      'title',
+      'description',
+      'priority',
+      'impact',
+      'category',
+      'status',
+      'root_cause',
+      'symptoms',
+      'workaround',
+      'permanent_fix',
+      'reported_by',
+      'assigned_to',
+      'assignment_group_id',
+      'affected_ci',
+      'resolution_notes',
+    ]);
     const sets: string[] = [];
     const vals: unknown[] = [];
     let i = 1;
     for (const [k, v] of Object.entries(updates)) {
+      if (!ALLOWED_PROBLEM_COLUMNS.has(k)) continue;
       sets.push(`${k} = $${i++}`);
       vals.push(v);
     }
@@ -741,6 +759,11 @@ router.patch('/:id', validateBody(updateProblemSchema), async (req: Request, res
 router.get('/:id/incidents', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
+    const parent = await client.query(
+      'SELECT 1 FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()',
+      [req.params.id],
+    );
+    if (parent.rows.length === 0) throw NotFound('Problem not found');
     const rows = await client.query(
       `SELECT pi.problem_id, pi.incident_id, pi.relationship_type, pi.created_at,
               i.number AS incident_number, i.title AS incident_title, i.status AS incident_status
@@ -760,6 +783,11 @@ router.get('/:id/incidents', async (req: Request, res: Response, next: NextFunct
 router.get('/:id/tasks', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
+    const parent = await client.query(
+      'SELECT 1 FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()',
+      [req.params.id],
+    );
+    if (parent.rows.length === 0) throw NotFound('Problem not found');
     const rows = await client.query(
       `SELECT t.*, u.display_name AS assigned_to_name
        FROM problem_tasks t
@@ -806,7 +834,17 @@ router.post('/:id/tasks', async (req: Request, res: Response, next: NextFunction
   }
 });
 
-router.patch('/:id/tasks/:taskId', async (req: Request, res: Response, next: NextFunction) => {
+const ALLOWED_PROBLEM_TASK_COLUMNS = new Set([
+  'title',
+  'description',
+  'task_type',
+  'is_active',
+  'status',
+  'assigned_to',
+  'due_date',
+]);
+
+router.patch('/:id/tasks/:taskId', validateBody(updateProblemTaskSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
     const problemRes = await client.query(
@@ -821,6 +859,7 @@ router.patch('/:id/tasks/:taskId', async (req: Request, res: Response, next: Nex
     const vals: unknown[] = [];
     let i = 1;
     for (const [k, v] of Object.entries(req.body || {})) {
+      if (!ALLOWED_PROBLEM_TASK_COLUMNS.has(k)) continue;
       sets.push(`${k} = $${i++}`);
       vals.push(v);
     }
@@ -890,6 +929,11 @@ LEFT JOIN knowledge_articles ka ON ka.id = ke.kb_article_id AND ka.tenant_id = c
 router.get('/:id/known-errors', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
+    const parent = await client.query(
+      'SELECT 1 FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()',
+      [req.params.id],
+    );
+    if (parent.rows.length === 0) throw NotFound('Problem not found');
     const rows = await client.query(
       `${KNOWN_ERROR_SELECT}
        WHERE ke.tenant_id = current_tenant_id()

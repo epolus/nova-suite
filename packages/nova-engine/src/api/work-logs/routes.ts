@@ -2,7 +2,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { authenticate, getRequestClient, releaseTenantClient, setTenantRLS } from '../../middleware/auth';
-import { AppError } from '../../middleware/errorHandler';
+import { AppError, NotFound } from '../../middleware/errorHandler';
 import { validateBody, validateQuery } from '../../middleware/validate';
 import { uuidSchema } from '../../domain/schemas';
 import {
@@ -58,6 +58,14 @@ function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+const WORK_LOG_PARENT_TABLES: Record<string, string> = {
+  incident: 'incidents',
+  request: 'requests',
+  problem: 'problems',
+  change: 'changes',
+  major_incident: 'major_incidents',
+};
+
 router.get(
   '/',
   validateQuery(listQuerySchema),
@@ -67,6 +75,10 @@ router.get(
       const entityId = String(req.query.entity_id);
       if (!isWorkLogEntityType(entityType)) throw new AppError(400, 'Invalid entity_type');
       const client = getRequestClient(req);
+      const parentTable = WORK_LOG_PARENT_TABLES[entityType];
+      if (!parentTable) throw new AppError(400, 'Invalid entity_type');
+      const parentCheck = await client.query(`SELECT 1 FROM ${parentTable} WHERE id = $1`, [entityId]);
+      if (parentCheck.rows.length === 0) throw NotFound('Record not found');
       const customerVisibleOnly = !canManageWorkLogs(req);
       const work_logs = await listWorkLogs(client, entityType, entityId, { customerVisibleOnly });
       res.json({

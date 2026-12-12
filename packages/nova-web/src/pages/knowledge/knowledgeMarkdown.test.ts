@@ -77,4 +77,11 @@ describe('renderMarkdown', () => {
       expect(link?.getAttribute('href') ?? '').not.toMatch(/^(vbscript|file):/i);
     }
   });
+
+  it('blocks protocol-relative // URLs in links and images', () => {
+    const link = parse(renderMarkdown('[phish](//evil.example/steal)')).querySelector('a');
+    expect(link?.getAttribute('href') ?? '').not.toMatch(/^\/\//);
+    const img = parse(renderMarkdown('![x](//evil.example/pixel.png)')).querySelector('img');
+    expect(img).toBeNull();
+  });
 });

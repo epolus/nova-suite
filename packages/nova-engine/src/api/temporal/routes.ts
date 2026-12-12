@@ -1,13 +1,63 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { Router, Request, Response, NextFunction } from 'express';
 import type { Client } from '@temporalio/client';
-import { authenticate, requireRole } from '../../middleware/auth';
+import { authenticate, getRequestClient, releaseTenantClient, requireRole, setTenantRLS } from '../../middleware/auth';
+import { AppError, BadRequest, NotFound } from '../../middleware/errorHandler';
 import { config } from '../../config';
 import { getTemporalClient } from '../../temporal/workflows';
 
 const router = Router();
 
-router.use(authenticate, requireRole('admin'));
+router.use(authenticate, requireRole('admin', 'platform_admin'), setTenantRLS, releaseTenantClient);
+
+const SAFE_WORKFLOW_TYPE_RE = /^[A-Za-z0-9_.-]{1,128}$/;
+const SAFE_WORKFLOW_ID_RE = /^[A-Za-z0-9_:.-]{1,256}$/;
+const UUID_SUFFIX_RE = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+function isPlatformOperator(req: Request): boolean {
+  const roles = req.user?.roles ?? [];
+  return roles.includes('platform_admin') || req.user?.tenant_id === config.tenancy.primaryTenantId;
+}
+
+const WORKFLOW_PREFIX_TABLE_MAP: Array<{ prefix: string; table: string }> = [
+  { prefix: 'incident-escalation-', table: 'incidents' },
+  { prefix: 'incident-auto-close-', table: 'incidents' },
+  { prefix: 'catalog-fulfillment-', table: 'requests' },
+  { prefix: 'knowledge-approval-', table: 'knowledge_articles' },
+  { prefix: 'major-incident-', table: 'major_incidents' },
+  { prefix: 'postmortem-', table: 'postmortems' },
+  { prefix: 'datasource-sync-', table: 'data_sources' },
+  { prefix: 'data-management-', table: 'data_management_runs' },
+];
+
+async function assertWorkflowTenantAccess(req: Request, workflowId: string): Promise<void> {
+  if (!SAFE_WORKFLOW_ID_RE.test(workflowId)) {
+    throw BadRequest('Invalid workflowId');
+  }
+  const roles = req.user?.roles ?? [];
+  if (roles.includes('platform_admin')) return;
+
+  const client = getRequestClient(req);
+  for (const { prefix, table } of WORKFLOW_PREFIX_TABLE_MAP) {
+    if (workflowId.startsWith(prefix)) {
+      const match = UUID_SUFFIX_RE.exec(workflowId.slice(prefix.length));
+      if (!match) throw NotFound('Workflow not found');
+      const entityRes = await client.query(
+        `SELECT 1 FROM ${table} WHERE id = $1::uuid AND tenant_id = current_tenant_id() LIMIT 1`,
+        [match[1]],
+      );
+      if (entityRes.rows.length === 0) {
+        throw NotFound('Workflow not found');
+      }
+      return;
+    }
+  }
+
+  // Cluster-wide / global system workflows are only accessible to platform operators.
+  if (!isPlatformOperator(req)) {
+    throw new AppError(403, 'Insufficient permissions to access cluster-level Temporal workflows');
+  }
+}
 
 async function getTemporal(): Promise<{ connection: Client['connection']; client: Client }> {
   const client = await getTemporalClient();
@@ -54,8 +104,11 @@ function mapWorkflowInfo(info: {
 }
 
 // ─── GET /api/temporal/overview ───
-router.get('/overview', async (_req: Request, res: Response, next: NextFunction) => {
+router.get('/overview', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    if (!isPlatformOperator(req)) {
+      throw new AppError(403, 'Temporal namespace overview requires platform operator access');
+    }
     const { connection: conn, client: cl } = await getTemporal();
     const namespace = config.temporal.namespace;
 
@@ -98,32 +151,45 @@ router.get('/overview', async (_req: Request, res: Response, next: NextFunction)
 // ─── GET /api/temporal/workflows ───
 router.get('/workflows', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    if (!isPlatformOperator(req)) {
+      throw new AppError(403, 'Listing cluster-wide Temporal workflows requires platform operator access');
+    }
     const { client: cl } = await getTemporal();
-    const status = req.query.status as string | undefined;
-    const type = req.query.type as string | undefined;
-    const search = req.query.search as string | undefined;
+    const status = typeof req.query.status === 'string' ? req.query.status.trim() : undefined;
+    const type = typeof req.query.type === 'string' ? req.query.type.trim() : undefined;
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : undefined;
     const pageSize = Math.min(parseInt(req.query.limit as string, 10) || 20, 100);
     const pageToken = req.query.pageToken as string | undefined;
 
     const TEMPORAL_STATUS_MAP: Record<string, string> = {
-      Running: 'Running',
-      Completed: 'Completed',
-      Failed: 'Failed',
-      Cancelled: 'Canceled',
-      Terminated: 'Terminated',
-      TimedOut: 'TimedOut',
-      ContinuedAsNew: 'ContinuedAsNew',
+      running: 'Running',
+      completed: 'Completed',
+      failed: 'Failed',
+      cancelled: 'Canceled',
+      canceled: 'Canceled',
+      terminated: 'Terminated',
+      timedout: 'TimedOut',
+      continuedasnew: 'ContinuedAsNew',
     };
 
     const queryParts: string[] = [];
-    if (status && status !== 'all') {
-      const mappedStatus = TEMPORAL_STATUS_MAP[status] || status;
+    if (status && status.toLowerCase() !== 'all') {
+      const mappedStatus = TEMPORAL_STATUS_MAP[status.toLowerCase()];
+      if (!mappedStatus) {
+        throw BadRequest('Invalid workflow status filter');
+      }
       queryParts.push(`ExecutionStatus = "${mappedStatus}"`);
     }
     if (type) {
+      if (!SAFE_WORKFLOW_TYPE_RE.test(type)) {
+        throw BadRequest('Invalid workflow type filter');
+      }
       queryParts.push(`WorkflowType = "${type}"`);
     }
     if (search) {
+      if (!SAFE_WORKFLOW_ID_RE.test(search)) {
+        throw BadRequest('Invalid workflow search filter');
+      }
       queryParts.push(`WorkflowId = "${search}"`);
     }
 
@@ -177,8 +243,10 @@ router.get('/workflows', async (req: Request, res: Response, next: NextFunction)
 // ─── GET /api/temporal/workflows/:workflowId/:runId ───
 router.get('/workflows/:workflowId/:runId', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const workflowId = String(req.params.workflowId || '');
+    await assertWorkflowTenantAccess(req, workflowId);
     const { client: cl } = await getTemporal();
-    const handle = cl.workflow.getHandle(req.params.workflowId as string, req.params.runId as string);
+    const handle = cl.workflow.getHandle(workflowId, req.params.runId as string);
     const desc = await handle.describe();
 
     res.json({
@@ -194,6 +262,8 @@ router.get('/workflows/:workflowId/:runId', async (req: Request, res: Response, 
 // ─── GET /api/temporal/workflows/:workflowId/:runId/history ───
 router.get('/workflows/:workflowId/:runId/history', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const workflowId = String(req.params.workflowId || '');
+    await assertWorkflowTenantAccess(req, workflowId);
     const { connection: conn } = await getTemporal();
     const pageSize = Math.min(parseInt(req.query.limit as string, 10) || 50, 200);
     const pageToken = req.query.pageToken as string | undefined;
@@ -201,7 +271,7 @@ router.get('/workflows/:workflowId/:runId/history', async (req: Request, res: Re
     const response: Record<string, unknown> = await (conn.workflowService.getWorkflowExecutionHistory({
       namespace: config.temporal.namespace,
       execution: {
-        workflowId: req.params.workflowId as string,
+        workflowId,
         runId: req.params.runId as string,
       },
       maximumPageSize: pageSize,
@@ -242,8 +312,10 @@ router.get('/workflows/:workflowId/:runId/history', async (req: Request, res: Re
 // ─── POST /api/temporal/workflows/:workflowId/:runId/terminate ───
 router.post('/workflows/:workflowId/:runId/terminate', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const workflowId = String(req.params.workflowId || '');
+    await assertWorkflowTenantAccess(req, workflowId);
     const { client: cl } = await getTemporal();
-    const handle = cl.workflow.getHandle(req.params.workflowId as string, req.params.runId as string);
+    const handle = cl.workflow.getHandle(workflowId, req.params.runId as string);
     await handle.terminate(req.body?.reason || 'Terminated via Nova admin');
     res.json({ success: true });
   } catch (err) {
@@ -254,8 +326,10 @@ router.post('/workflows/:workflowId/:runId/terminate', async (req: Request, res:
 // ─── POST /api/temporal/workflows/:workflowId/:runId/cancel ───
 router.post('/workflows/:workflowId/:runId/cancel', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const workflowId = String(req.params.workflowId || '');
+    await assertWorkflowTenantAccess(req, workflowId);
     const { client: cl } = await getTemporal();
-    const handle = cl.workflow.getHandle(req.params.workflowId as string, req.params.runId as string);
+    const handle = cl.workflow.getHandle(workflowId, req.params.runId as string);
     await handle.cancel();
     res.json({ success: true });
   } catch (err) {

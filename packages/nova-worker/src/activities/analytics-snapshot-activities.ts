@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { SNAPSHOT_TREND_METRICS } from '@nova-suite/shared';
-import { query, withTenantContext } from '../db';
+import { listTenants, withTenantContext } from '../db';
 
 export async function snapshotTrendMetricsForAllTenants(): Promise<number> {
   if (SNAPSHOT_TREND_METRICS.length === 0) return 0;
 
-  const tenants = await query<{ id: string }>('SELECT id FROM tenants');
+  const tenants = await listTenants();
   for (const tenant of tenants) {
     await withTenantContext(tenant.id, async (client) => {
       for (const metric of SNAPSHOT_TREND_METRICS) {

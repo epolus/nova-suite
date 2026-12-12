@@ -69,8 +69,16 @@ router.get('/runtime-health', async (_req: Request, res: Response) => {
   });
 });
 
-router.get('/system-metrics', async (req: Request, res: Response) => {
-  const nowIso = new Date().toISOString();
+router.get('/system-metrics', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const roles = req.user?.roles ?? [];
+    const isPlatformOperator =
+      roles.includes('platform_admin') || req.user?.tenant_id === config.tenancy.primaryTenantId;
+    if (!isPlatformOperator) {
+      res.status(403).json({ error: 'System metrics require platform operator access' });
+      return;
+    }
+    const nowIso = new Date().toISOString();
   const tenantId = req.user!.tenant_id;
   const dbOk = await db.healthCheck();
   const schema = await db.checkSchemaCompatibility(config.db.expectedSchemaVersion);
@@ -295,7 +303,10 @@ router.get('/system-metrics', async (req: Request, res: Response) => {
     },
   };
 
-  res.json(response);
+    res.json(response);
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

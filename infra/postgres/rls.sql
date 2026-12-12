@@ -5,6 +5,12 @@
 -- ============================================================
 
 -- Enable RLS on all tenant-scoped tables
+ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tenants FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_tenants_select ON tenants
+  FOR SELECT
+  USING (id = current_tenant_id() OR is_system_worker());
+
 ALTER TABLE departments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cost_centers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE roles ENABLE ROW LEVEL SECURITY;
@@ -132,12 +138,28 @@ CREATE POLICY tenant_isolation_roles ON roles
   FOR ALL USING (tenant_id = current_tenant_id());
 
 -- ─── Users ───
-CREATE POLICY tenant_isolation_users ON users
-  FOR ALL USING (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_users_select ON users
+  FOR SELECT USING (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_users_insert ON users
+  FOR INSERT WITH CHECK (tenant_id = current_tenant_id() AND current_user_has_role('admin', 'system'));
+CREATE POLICY tenant_isolation_users_update ON users
+  FOR UPDATE
+  USING (tenant_id = current_tenant_id() AND (id = current_user_id() OR current_user_has_role('admin', 'system')))
+  WITH CHECK (tenant_id = current_tenant_id() AND (id = current_user_id() OR current_user_has_role('admin', 'system')));
+CREATE POLICY tenant_isolation_users_delete ON users
+  FOR DELETE USING (tenant_id = current_tenant_id() AND current_user_has_role('admin', 'system'));
 
 -- ─── User Sessions ───
 CREATE POLICY tenant_isolation_user_sessions ON user_sessions
-  FOR ALL USING (tenant_id = current_tenant_id());
+  FOR ALL
+  USING (
+    tenant_id = current_tenant_id()
+    AND (user_id = current_user_id() OR current_user_has_role('admin', 'system'))
+  )
+  WITH CHECK (
+    tenant_id = current_tenant_id()
+    AND (user_id = current_user_id() OR current_user_has_role('admin', 'system'))
+  );
 
 -- ─── User Preferences ───
 CREATE POLICY tenant_isolation_user_preferences ON user_preferences
@@ -518,15 +540,19 @@ CREATE POLICY tenant_isolation_ai_audit_log ON ai_audit_log
   WITH CHECK (tenant_id = current_tenant_id() AND user_id = current_user_id());
 
 -- ─── Workflow Start Jobs ───
--- Tenant-scoped access in normal request context, plus system role for dispatcher.
+-- Tenant-scoped access in normal request context, plus dedicated system-worker GUC for dispatcher.
 CREATE POLICY workflow_start_jobs_tenant_or_system_policy ON workflow_start_jobs
   FOR ALL
-  USING (tenant_id = current_tenant_id() OR current_user_has_role('system'))
-  WITH CHECK (tenant_id = current_tenant_id() OR current_user_has_role('system'));
+  USING (tenant_id = current_tenant_id() OR is_system_worker())
+  WITH CHECK (tenant_id = current_tenant_id() OR is_system_worker());
 
 -- ─── Audit Events ───
-CREATE POLICY tenant_isolation_audit_events ON audit_events
-  FOR ALL USING (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_audit_events_select ON audit_events
+  FOR SELECT USING (tenant_id = current_tenant_id() AND current_user_has_role('admin', 'system'));
+CREATE POLICY tenant_isolation_audit_events_insert ON audit_events
+  FOR INSERT WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_audit_events_delete ON audit_events
+  FOR DELETE USING (tenant_id = current_tenant_id() AND is_system_worker());
 
 -- ─── System Metrics DB Size Snapshots ───
 CREATE POLICY tenant_isolation_system_metrics_db_size_snapshots ON system_metrics_db_size_snapshots

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { config } from '../config';
-import { query, withTenantContext } from '../db';
+import { listTenants, withTenantContext } from '../db';
 import { activityHeartbeat, throwIfActivityCancelled } from './activity-context';
 
 /** Rows deleted per statement; keeps each DELETE under the statement timeout. */
@@ -93,7 +93,7 @@ export async function purgeAuditEventsWithDeps(deps: AuditRetentionDeps): Promis
 export async function purgeAuditEventsForAllTenants(): Promise<AuditRetentionResult> {
   return purgeAuditEventsWithDeps({
     retentionDays: config.audit.retentionDays,
-    listTenants: () => query<{ id: string }>('SELECT id FROM tenants'),
+    listTenants,
     withTenant: withTenantContext,
   });
 }
