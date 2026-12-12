@@ -77,4 +77,12 @@ describe('requireSameOrigin', () => {
     expect(res.status).toHaveBeenCalledWith(403);
     expect(next).not.toHaveBeenCalled();
   });
+
+  it('allows an HTTPS same-host origin when TLS is terminated before the app', () => {
+    const { next } = call('POST', '/auth/login', {
+      host: 'nova.example.com',
+      origin: 'https://nova.example.com',
+    }, 'http');
+    expect(next).toHaveBeenCalled();
+  });
 });
