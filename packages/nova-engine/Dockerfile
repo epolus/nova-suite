@@ -32,7 +32,13 @@ COPY --from=build /app/packages/nova-engine/package.json /app/packages/nova-engi
 COPY --from=build /app/packages/nova-shared /app/packages/nova-shared
 COPY infra/postgres/migrations /app/infra/postgres/migrations
 
-RUN npm prune --omit=dev
+# Runtime starts with node. Drop the bundled npm (and its vulnerable tar) and
+# the Temporal Cargo.lock files that the publish scan treats as installed crates.
+RUN npm prune --omit=dev \
+ && apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+ && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+ && find /app/node_modules -name Cargo.lock -delete
 
 # Non-root user for security. /secrets is created here so that an empty named
 # volume mounted over it inherits nova's ownership and the key generator can write.
