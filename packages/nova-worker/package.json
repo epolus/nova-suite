@@ -16,13 +16,13 @@
     "@temporalio/worker": "^1.27.0",
     "@temporalio/workflow": "^1.19.0",
     "imapflow": "^2.12.2",
-    "mailparser": "^3.15.1",
-    "nodemailer": "^10.6.2",
+    "mailparser": "^3.15.2",
+    "nodemailer": "^10.6.4",
     "pg": "^8.23.1",
     "ssh2-sftp-client": "^13.0.1"
   },
   "devDependencies": {
-    "@types/mailparser": "^3.9.0",
+    "@types/mailparser": "^3.10.0",
     "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
