@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
-  attachments,
   knowledge,
   type AssignmentGroupItem,
   type KnowledgeArticle,
@@ -10,6 +9,7 @@ import {
   type KnowledgeCategory,
 } from '../../api/client';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
+import { useAttachmentObjectUrls } from '../../hooks/useAttachmentObjectUrls';
 import { useKnowledgeEditorInsertHandlers } from './knowledgeEditorInsert';
 import type { StatusFilter } from './knowledgeSections';
 
@@ -42,7 +42,7 @@ export function useKnowledgePage(
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
-  const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
+  const attachmentUrls = useAttachmentObjectUrls(form.content);
   const [switchDialogOpen, setSwitchDialogOpen] = useState(false);
   const pendingArticleAction = useRef<(() => void) | null>(null);
 
@@ -189,12 +189,15 @@ export function useKnowledgePage(
     });
   };
 
+  const openSeq = useRef(0);
   const openArticle = useCallback(async (id: string) => {
     requestArticleSwitch(async () => {
+      const seq = ++openSeq.current;
       setError('');
       setSelectedId(id);
       try {
         const detail = await knowledge.article(id);
+        if (seq !== openSeq.current) return;
         setSelected(detail);
         const nextForm = {
           title: detail.title,
@@ -206,6 +209,7 @@ export function useKnowledgePage(
         setForm(nextForm);
         setBaseline(nextForm);
       } catch (err: unknown) {
+        if (seq !== openSeq.current) return;
         setSelected(null);
         setError(err instanceof Error ? err.message : t('loadArticleFailed'));
       }
@@ -309,41 +313,6 @@ export function useKnowledgePage(
   };
 
   const isPublished = selected?.status === 'published';
-
-  const [prevContent, setPrevContent] = useState(form.content);
-  if (form.content !== prevContent) {
-    setPrevContent(form.content);
-    const imageMatches = Array.from(form.content.matchAll(/!\[[^\]]*]\(attachment:([^)]+)\)/g));
-    const linkMatches = Array.from(form.content.matchAll(/\[[^\]]+]\(attachment:([^)]+)\)/g));
-    const ids = Array.from(new Set(
-      [...imageMatches, ...linkMatches]
-        .map((m) => m[1])
-        .filter((id): id is string => typeof id === 'string' && id.length > 0),
-    ));
-    if (ids.length === 0) setAttachmentUrls({});
-  }
-
-  useEffect(() => {
-    let cancelled = false;
-    const imageMatches = Array.from(form.content.matchAll(/!\[[^\]]*]\(attachment:([^)]+)\)/g));
-    const linkMatches = Array.from(form.content.matchAll(/\[[^\]]+]\(attachment:([^)]+)\)/g));
-    const allMatches = [...imageMatches, ...linkMatches];
-    const ids = Array.from(new Set(
-      allMatches
-        .map((m) => m[1])
-        .filter((id): id is string => typeof id === 'string' && id.length > 0),
-    ));
-    if (ids.length === 0) return;
-    Promise.all(ids.map(async (id) => ({ id, url: await attachments.previewUrl(id) })))
-      .then((pairs) => {
-        if (cancelled) return;
-        const map: Record<string, string> = {};
-        for (const p of pairs) map[p.id] = p.url;
-        setAttachmentUrls(map);
-      })
-      .catch(() => { if (!cancelled) setAttachmentUrls({}); });
-    return () => { cancelled = true; };
-  }, [form.content]);
 
   const {
     insertAtLineStart,

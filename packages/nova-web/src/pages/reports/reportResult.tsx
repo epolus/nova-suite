@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { GripVertical } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import { cn } from '@/components/ui/utils';
@@ -266,9 +266,42 @@ export function ReportResultCard({
   }
 
   if (result.type !== 'table') return null;
+  return (
+    <ReportTableResult
+      component={component}
+      result={result}
+      title={title}
+      arranging={arranging}
+      onOpenPath={onOpenPath}
+    />
+  );
+}
+
+const REPORT_TABLE_PAGE_SIZE = 50;
+
+function ReportTableResult({
+  component,
+  result,
+  title,
+  arranging,
+  onOpenPath,
+}: {
+  component: ReportComponentConfig;
+  result: Extract<ReportComponentResult, { type: 'table' }>;
+  title: string;
+  arranging: boolean;
+  onOpenPath: (path: string) => void;
+}) {
+  const t = useTranslations('pages.reports');
+  const tTable = useTranslations('common.table');
+  const [page, setPage] = useState(1);
   const columns = result.rows.length > 0
     ? Object.keys(result.rows[0] || {}).filter((column) => column !== '_row_id')
     : component.type === 'table' ? component.columns : [];
+  const pages = Math.max(1, Math.ceil(result.rows.length / REPORT_TABLE_PAGE_SIZE));
+  const safePage = Math.min(page, pages);
+  const start = (safePage - 1) * REPORT_TABLE_PAGE_SIZE;
+  const visibleRows = result.rows.slice(start, start + REPORT_TABLE_PAGE_SIZE);
 
   return (
     <ReportWidgetFrame
@@ -288,12 +321,19 @@ export function ReportResultCard({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {result.rows.map((row, index) => {
+            {visibleRows.map((row, index) => {
               const path = rowDetailPath(result.dataset, row);
               return (
                 <TableRow
-                  key={index}
+                  key={start + index}
                   className={path && !arranging ? 'cursor-pointer' : undefined}
+                  tabIndex={path && !arranging ? 0 : undefined}
+                  onKeyDown={(event) => {
+                    if ((event.key === 'Enter' || event.key === ' ') && path && !arranging) {
+                      event.preventDefault();
+                      onOpenPath(path);
+                    }
+                  }}
                   onClick={() => {
                     if (path && !arranging) onOpenPath(path);
                   }}
@@ -313,6 +353,27 @@ export function ReportResultCard({
             )}
           </TableBody>
         </Table>
+        {pages > 1 && (
+          <div className="flex items-center justify-end gap-2 border-t px-3 py-2">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage(safePage - 1)}
+              className="px-3 py-1 text-sm border border-gray-200 rounded-md hover:bg-gray-50 disabled:opacity-40"
+            >
+              {tTable('prev')}
+            </button>
+            <span className="px-2 py-1 text-sm text-gray-500">{safePage} / {pages}</span>
+            <button
+              type="button"
+              disabled={safePage >= pages}
+              onClick={() => setPage(safePage + 1)}
+              className="px-3 py-1 text-sm border border-gray-200 rounded-md hover:bg-gray-50 disabled:opacity-40"
+            >
+              {tTable('next')}
+            </button>
+          </div>
+        )}
     </ReportWidgetFrame>
   );
 }

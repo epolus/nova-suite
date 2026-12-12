@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useEffect, useState } from 'react';
-import { attachments as attachmentsApi, knowledge as knowledgeApi } from '../../api/client';
+import { useRef, useState } from 'react';
+import { knowledge as knowledgeApi } from '../../api/client';
+import { useAttachmentObjectUrls } from '../../hooks/useAttachmentObjectUrls';
 import type { KnowledgeArticleDetail } from '../../api/client';
 import { Card as UiCard, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { SimilarIncidentsSection, KbSuggestionsSection, KnownErrorsSection, CorrelationHintsSection } from '../../components/IncidentSidebarSections';
@@ -15,52 +16,25 @@ export function IncidentIntelligenceSidebar({ d }: { d: IncidentDetailState }) {
   const [previewArticle, setPreviewArticle] = useState<KnowledgeArticleDetail | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
-  const [previewAttachmentUrls, setPreviewAttachmentUrls] = useState<Record<string, string>>({});
+  const previewAttachmentUrls = useAttachmentObjectUrls(previewArticle?.content || '');
+  const previewSeq = useRef(0);
 
   const openKnowledgePreview = async (articleId: string) => {
+    const seq = ++previewSeq.current;
     setPreviewError('');
     setPreviewLoading(true);
     try {
       const article = await knowledgeApi.article(articleId);
+      if (seq !== previewSeq.current) return;
       setPreviewArticle(article);
     } catch (err: unknown) {
+      if (seq !== previewSeq.current) return;
       setPreviewArticle(null);
       setPreviewError(err instanceof Error ? err.message : tIncidents('articlePreviewFailed'));
     } finally {
-      setPreviewLoading(false);
+      if (seq === previewSeq.current) setPreviewLoading(false);
     }
   };
-
-  const previewContent = previewArticle?.content || '';
-  const previewIdsKey = (() => {
-    const imageMatches = Array.from(previewContent.matchAll(/!\[[^\]]*]\(attachment:([^)]+)\)/g));
-    const linkMatches = Array.from(previewContent.matchAll(/\[[^\]]+]\(attachment:([^)]+)\)/g));
-    return Array.from(new Set(
-      [...imageMatches, ...linkMatches]
-        .map((m) => m[1])
-        .filter((id): id is string => typeof id === 'string' && id.length > 0),
-    )).join(',');
-  })();
-  const [prevPreviewIdsKey, setPrevPreviewIdsKey] = useState(previewIdsKey);
-  if (previewIdsKey !== prevPreviewIdsKey) {
-    setPrevPreviewIdsKey(previewIdsKey);
-    if (!previewIdsKey) setPreviewAttachmentUrls({});
-  }
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!previewIdsKey) return;
-    const ids = previewIdsKey.split(',');
-    Promise.all(ids.map(async (id) => ({ id, url: await attachmentsApi.previewUrl(id) })))
-      .then((pairs) => {
-        if (cancelled) return;
-        const map: Record<string, string> = {};
-        for (const p of pairs) map[p.id] = p.url;
-        setPreviewAttachmentUrls(map);
-      })
-      .catch(() => { if (!cancelled) setPreviewAttachmentUrls({}); });
-    return () => { cancelled = true; };
-  }, [previewIdsKey]);
 
   return (
     <div className="mt-6 xl:mt-0 xl:w-[320px] xl:shrink-0">

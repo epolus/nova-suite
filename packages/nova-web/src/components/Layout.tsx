@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -206,6 +206,25 @@ export default function Layout() {
     false,
     'nova_sidebar_collapsed',
   );
+  const [mobileNavPath, setMobileNavPath] = useState<string | null>(null);
+  const mobileNavOpen = mobileNavPath === location.pathname;
+  const setMobileNavOpen = (open: boolean | ((current: boolean) => boolean)) => {
+    setMobileNavPath((path) => {
+      const current = path === location.pathname;
+      const next = typeof open === 'function' ? open(current) : open;
+      return next ? location.pathname : null;
+    });
+  };
+  const navCollapsed = sidebarCollapsed && !mobileNavOpen;
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileNavPath(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileNavOpen]);
 
   const activeSectionKey = activeSection?.key;
   const [prevActiveSectionKey, setPrevActiveSectionKey] = useState(activeSectionKey);
@@ -234,6 +253,18 @@ export default function Layout() {
     <div className="flex flex-col h-full">
       {/* ── Top header ── */}
       <header className="shrink-0 h-14 flex items-center justify-between px-4 border-b border-white/10 z-10" style={{ backgroundColor: 'var(--color-sidebar-bg)' }}>
+        <button
+          type="button"
+          className="md:hidden p-2 -ml-1 text-slate-300 hover:text-white hover:bg-white/10 rounded-md"
+          aria-expanded={mobileNavOpen}
+          aria-controls="agent-mobile-nav"
+          aria-label={mobileNavOpen ? tCommon('sidebar.collapseNavigation') : tCommon('sidebar.expandNavigation')}
+          onClick={() => setMobileNavOpen((open) => !open)}
+        >
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d={mobileNavOpen ? 'M6 18L18 6M6 6l12 12' : 'M4 6h16M4 12h16M4 18h16'} />
+          </svg>
+        </button>
         {/* Logo + name */}
         <button onClick={() => navigate('/')} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
           {logoSrc && <img src={logoSrc} alt="" className="w-7 h-7 object-contain rounded-sm" />}
@@ -298,44 +329,56 @@ export default function Layout() {
       </header>
 
       <div className="flex flex-1 overflow-hidden">
+      {mobileNavOpen && (
+        <button
+          type="button"
+          className="md:hidden fixed inset-0 z-30 bg-black/40"
+          aria-label={tCommon('sidebar.collapseNavigation')}
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
       {/* Sidebar */}
       <aside
-        className={`text-white flex flex-col shrink-0 transition-all duration-200 ${
-          sidebarCollapsed ? 'w-14' : 'w-64'
-        }`}
+        id="agent-mobile-nav"
+        className={`text-white flex-col shrink-0 transition-all duration-200 ${
+          mobileNavOpen ? 'flex fixed inset-y-0 left-0 z-40 w-64 md:static' : 'hidden md:flex'
+        } ${navCollapsed ? 'md:w-14' : 'md:w-64'}`}
         style={{ backgroundColor: 'var(--color-sidebar-bg)' }}
       >
         {/* Collapse toggle */}
-        <div className={`flex ${sidebarCollapsed ? 'justify-center' : 'justify-end'} px-2 pt-3 pb-1`}>
+        <div className={`hidden md:flex ${navCollapsed ? 'justify-center' : 'justify-end'} px-2 pt-3 pb-1`}>
           <button
+            type="button"
             onClick={() => setSidebarCollapsed((v) => !v)}
+            aria-expanded={!navCollapsed}
+            aria-label={navCollapsed ? tCommon('sidebar.expandNavigation') : tCommon('sidebar.collapseNavigation')}
             className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-md transition-colors"
-            title={sidebarCollapsed ? tCommon('sidebar.expandNavigation') : tCommon('sidebar.collapseNavigation')}
+            title={navCollapsed ? tCommon('sidebar.expandNavigation') : tCommon('sidebar.collapseNavigation')}
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d={sidebarCollapsed ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7'} />
+              <path strokeLinecap="round" strokeLinejoin="round" d={navCollapsed ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7'} />
             </svg>
           </button>
         </div>
 
-        <nav className={`flex-1 py-2 space-y-1 overflow-y-auto ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
-          {localizedNav.map((item) => <CollapsibleNavItem key={item.to} item={item} collapsed={sidebarCollapsed} currentPath={location.pathname} />)}
+        <nav className={`flex-1 py-2 space-y-1 overflow-y-auto ${navCollapsed ? 'px-2' : 'px-3'}`}>
+          {localizedNav.map((item) => <CollapsibleNavItem key={item.to} item={item} collapsed={navCollapsed} currentPath={location.pathname} />)}
 
           {/* Catalog Designer section (only when NOT admin, since admin already shows these) */}
           {filteredCatalogDesignerNav.length > 0 && !isAdmin && (
             <>
-              {!sidebarCollapsed && (
+              {!navCollapsed && (
                 <div className="pt-4 pb-1 px-3">
                   <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">{tNavigation('agent.catalogDesigner')}</p>
                 </div>
               )}
-              {filteredCatalogDesignerNav.map((item) => <CollapsibleNavItem key={item.to} item={item} collapsed={sidebarCollapsed} />)}
+              {filteredCatalogDesignerNav.map((item) => <CollapsibleNavItem key={item.to} item={item} collapsed={navCollapsed} />)}
             </>
           )}
 
           {hasAdministrationNav && (
             <>
-              {!sidebarCollapsed && (
+              {!navCollapsed && (
                 <div className="pt-5 pb-1 px-3">
                   <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">{tNavigation('adminSections.administration')}</p>
                 </div>
@@ -346,7 +389,7 @@ export default function Layout() {
                     key={section.key}
                     section={section}
                     expanded={expandedSections.has(section.key)}
-                    collapsed={sidebarCollapsed}
+                    collapsed={navCollapsed}
                     currentPath={location.pathname}
                     onToggle={() => toggleSection(section.key)}
                   />

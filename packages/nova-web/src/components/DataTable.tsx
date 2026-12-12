@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useState, useRef, useEffect, type ReactNode } from 'react';
+import { useState, useRef, useEffect, useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import Card from './Card';
 import EmptyState from './EmptyState';
@@ -75,8 +75,9 @@ export default function DataTable<T extends { id: string }>({
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
   const selectAllRef = useRef<HTMLInputElement>(null);
-  const allSelected = selectable && data.length > 0 && data.every((item) => selectedIds.includes(item.id));
-  const someSelected = selectable && !allSelected && data.some((item) => selectedIds.includes(item.id));
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const allSelected = selectable && data.length > 0 && data.every((item) => selectedSet.has(item.id));
+  const someSelected = selectable && !allSelected && data.some((item) => selectedSet.has(item.id));
   useEffect(() => {
     if (selectAllRef.current) selectAllRef.current.indeterminate = !!someSelected;
   }, [someSelected]);
@@ -87,7 +88,7 @@ export default function DataTable<T extends { id: string }>({
   };
   const toggleRow = (id: string) => {
     if (!onSelectionChange) return;
-    if (selectedIds.includes(id)) onSelectionChange(selectedIds.filter((x) => x !== id));
+    if (selectedSet.has(id)) onSelectionChange(selectedIds.filter((x) => x !== id));
     else onSelectionChange([...selectedIds, id]);
   };
 
@@ -158,6 +159,13 @@ export default function DataTable<T extends { id: string }>({
                     } ${dragOverIdx === idx && dragIdx !== idx ? 'bg-indigo-50' : ''} ${
                       dragIdx === idx ? 'opacity-40' : ''
                     } ${col.className || ''}`}
+                    tabIndex={col.sortable ? 0 : undefined}
+                    onKeyDown={col.sortable ? (event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onSort(col.key);
+                      }
+                    } : undefined}
                     onClick={col.sortable ? () => onSort(col.key) : undefined}
                   >
                     <span className="inline-flex items-center gap-1">
@@ -215,7 +223,14 @@ export default function DataTable<T extends { id: string }>({
                 data.map((item) => (
                   <tr
                     key={item.id}
-                    className={`hover:bg-gray-50 transition-colors ${onRowClick ? 'cursor-pointer' : ''} ${selectable && selectedIds.includes(item.id) ? 'bg-indigo-50/50' : ''}`}
+                    className={`hover:bg-gray-50 transition-colors ${onRowClick ? 'cursor-pointer' : ''} ${selectable && selectedSet.has(item.id) ? 'bg-indigo-50/50' : ''}`}
+                    tabIndex={onRowClick ? 0 : undefined}
+                    onKeyDown={onRowClick ? (event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onRowClick(item);
+                      }
+                    } : undefined}
                     onClick={onRowClick ? () => onRowClick(item) : undefined}
                   >
                     {selectable && (
@@ -224,7 +239,7 @@ export default function DataTable<T extends { id: string }>({
                           type="checkbox"
                           name={`datatable-select-${item.id}`}
                           aria-label={tTable('selectRow')}
-                          checked={selectedIds.includes(item.id)}
+                          checked={selectedSet.has(item.id)}
                           onChange={() => toggleRow(item.id)}
                           className="rounded-sm border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
                         />
