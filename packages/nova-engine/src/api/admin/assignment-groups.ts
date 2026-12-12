@@ -3,7 +3,7 @@
 
 import { Router, Request, Response, NextFunction } from 'express';
 import { db } from '../../data/db';
-import { authenticate, requireRole, setTenantRLS, releaseTenantClient } from '../../middleware/auth';
+import { authenticate, getRequestClient, requireRole, setTenantRLS, releaseTenantClient } from '../../middleware/auth';
 import { AppError } from '../../middleware/errorHandler';
 
 const readRouter = Router();
@@ -87,43 +87,47 @@ router.post('/assignment-groups', async (req: Request, res: Response, next: Next
     const olaResponseHours = parseOlaHours(req.body.ola_response_hours);
     const olaResolutionHours = parseOlaHours(req.body.ola_resolution_hours);
 
-    const row = await db.getOne<{ id: string }>(
-      `INSERT INTO assignment_groups (
-         tenant_id, name, description, manager_id, cost_center_id, parent_group_id,
-         ola_response_hours, ola_resolution_hours
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-      [tenantId, name, description || null, manager_id || null, cost_center_id || null, parent_group_id || null, olaResponseHours, olaResolutionHours],
-    );
+    const groupId = await db.withTransaction(getRequestClient(req), async (tx) => {
+      const inserted = await tx.query<{ id: string }>(
+        `INSERT INTO assignment_groups (
+           tenant_id, name, description, manager_id, cost_center_id, parent_group_id,
+           ola_response_hours, ola_resolution_hours
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [tenantId, name, description || null, manager_id || null, cost_center_id || null, parent_group_id || null, olaResponseHours, olaResolutionHours],
+      );
 
-    const groupId = row!.id;
+      const createdId = inserted.rows[0]!.id;
 
-    if (Array.isArray(member_ids)) {
-      for (const uid of member_ids) {
-        await db.query(
-          'INSERT INTO assignment_group_members (tenant_id, group_id, user_id) VALUES ($1, $2, $3)',
-          [tenantId, groupId, uid],
-        );
+      if (Array.isArray(member_ids)) {
+        for (const uid of member_ids) {
+          await tx.query(
+            'INSERT INTO assignment_group_members (tenant_id, group_id, user_id) VALUES ($1, $2, $3)',
+            [tenantId, createdId, uid],
+          );
+        }
       }
-    }
 
-    if (Array.isArray(process_ids)) {
-      for (const pid of process_ids) {
-        await db.query(
-          'INSERT INTO assignment_group_processes (tenant_id, group_id, process_id) VALUES ($1, $2, $3)',
-          [tenantId, groupId, pid],
-        );
+      if (Array.isArray(process_ids)) {
+        for (const pid of process_ids) {
+          await tx.query(
+            'INSERT INTO assignment_group_processes (tenant_id, group_id, process_id) VALUES ($1, $2, $3)',
+            [tenantId, createdId, pid],
+          );
+        }
       }
-    }
 
-    if (Array.isArray(role_ids)) {
-      for (const rid of role_ids) {
-        await db.query(
-          'INSERT INTO assignment_group_roles (tenant_id, group_id, role_id) VALUES ($1, $2, $3)',
-          [tenantId, groupId, rid],
-        );
+      if (Array.isArray(role_ids)) {
+        for (const rid of role_ids) {
+          await tx.query(
+            'INSERT INTO assignment_group_roles (tenant_id, group_id, role_id) VALUES ($1, $2, $3)',
+            [tenantId, createdId, rid],
+          );
+        }
       }
-    }
+
+      return createdId;
+    });
 
     res.status(201).json({ id: groupId });
   } catch (err) { next(err); }
@@ -161,40 +165,42 @@ router.patch('/assignment-groups/:id', async (req: Request, res: Response, next:
       vals.push(parseOlaHours(req.body.ola_resolution_hours));
     }
 
-    if (sets.length > 0) {
-      vals.push(groupId);
-      await db.query(`UPDATE assignment_groups SET ${sets.join(', ')} WHERE id = $${i}`, vals);
-    }
-
-    if (Array.isArray(member_ids)) {
-      await db.query('DELETE FROM assignment_group_members WHERE group_id = $1 AND tenant_id = $2', [groupId, tenantId]);
-      for (const uid of member_ids) {
-        await db.query(
-          'INSERT INTO assignment_group_members (tenant_id, group_id, user_id) VALUES ($1, $2, $3)',
-          [tenantId, groupId, uid],
-        );
+    await db.withTransaction(getRequestClient(req), async (tx) => {
+      if (sets.length > 0) {
+        vals.push(groupId);
+        await tx.query(`UPDATE assignment_groups SET ${sets.join(', ')} WHERE id = $${i}`, vals);
       }
-    }
 
-    if (Array.isArray(process_ids)) {
-      await db.query('DELETE FROM assignment_group_processes WHERE group_id = $1 AND tenant_id = $2', [groupId, tenantId]);
-      for (const pid of process_ids) {
-        await db.query(
-          'INSERT INTO assignment_group_processes (tenant_id, group_id, process_id) VALUES ($1, $2, $3)',
-          [tenantId, groupId, pid],
-        );
+      if (Array.isArray(member_ids)) {
+        await tx.query('DELETE FROM assignment_group_members WHERE group_id = $1 AND tenant_id = $2', [groupId, tenantId]);
+        for (const uid of member_ids) {
+          await tx.query(
+            'INSERT INTO assignment_group_members (tenant_id, group_id, user_id) VALUES ($1, $2, $3)',
+            [tenantId, groupId, uid],
+          );
+        }
       }
-    }
 
-    if (Array.isArray(role_ids)) {
-      await db.query('DELETE FROM assignment_group_roles WHERE group_id = $1 AND tenant_id = $2', [groupId, tenantId]);
-      for (const rid of role_ids) {
-        await db.query(
-          'INSERT INTO assignment_group_roles (tenant_id, group_id, role_id) VALUES ($1, $2, $3)',
-          [tenantId, groupId, rid],
-        );
+      if (Array.isArray(process_ids)) {
+        await tx.query('DELETE FROM assignment_group_processes WHERE group_id = $1 AND tenant_id = $2', [groupId, tenantId]);
+        for (const pid of process_ids) {
+          await tx.query(
+            'INSERT INTO assignment_group_processes (tenant_id, group_id, process_id) VALUES ($1, $2, $3)',
+            [tenantId, groupId, pid],
+          );
+        }
       }
-    }
+
+      if (Array.isArray(role_ids)) {
+        await tx.query('DELETE FROM assignment_group_roles WHERE group_id = $1 AND tenant_id = $2', [groupId, tenantId]);
+        for (const rid of role_ids) {
+          await tx.query(
+            'INSERT INTO assignment_group_roles (tenant_id, group_id, role_id) VALUES ($1, $2, $3)',
+            [tenantId, groupId, rid],
+          );
+        }
+      }
+    });
 
     res.json({ success: true });
   } catch (err) { next(err); }

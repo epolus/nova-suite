@@ -2,6 +2,7 @@
 import {
   CancellationScope,
   condition,
+  continueAsNew,
   defineQuery,
   defineSignal,
   isCancellation,
@@ -73,12 +74,17 @@ export async function majorIncidentWorkflow(input: MajorIncidentWorkflowInput): 
 
   await majorIncidentOnDeclared(input.tenantId, input.majorIncidentId, input.title, workflowInfo().workflowId);
 
+  let shouldContinueAsNew = false;
   const scope = new CancellationScope();
   const background = scope.run(async () => {
     const commanderBranch = (async () => {
       await sleep('10 minutes');
       if (phase !== 'active') return;
       const snap = await majorIncidentGetSnapshot(input.tenantId, input.majorIncidentId);
+      if (['resolved', 'cancelled'].includes(snap.status)) {
+        phase = 'done';
+        return;
+      }
       if (!snap.hasCommander) {
         await majorIncidentNudgeNoCommander(input.tenantId, input.majorIncidentId);
       }
@@ -88,14 +94,23 @@ export async function majorIncidentWorkflow(input: MajorIncidentWorkflowInput): 
       while (phase === 'active') {
         await sleep('30 minutes');
         if (phase !== 'active') break;
+        const snap = await majorIncidentGetSnapshot(input.tenantId, input.majorIncidentId);
+        if (['resolved', 'cancelled'].includes(snap.status)) {
+          phase = 'done';
+          break;
+        }
         await majorIncidentMaybeNudgeStakeholderComms(input.tenantId, input.majorIncidentId);
+        if (workflowInfo().continueAsNewSuggested) {
+          shouldContinueAsNew = true;
+          break;
+        }
       }
     })();
 
     await Promise.all([commanderBranch, commsBranch]);
   });
 
-  await condition(() => phase !== 'active');
+  await condition(() => phase !== 'active' || shouldContinueAsNew);
   scope.cancel();
   try {
     await background;
@@ -103,7 +118,12 @@ export async function majorIncidentWorkflow(input: MajorIncidentWorkflowInput): 
     if (!isCancellation(err)) throw err;
   }
 
-  if (phase !== 'active') {
+  const getPhase = (): MajorIncidentPhase => phase;
+  if (shouldContinueAsNew && getPhase() === 'active') {
+    await continueAsNew<typeof majorIncidentWorkflow>(input);
+  }
+
+  if (getPhase() === 'monitoring') {
     await majorIncidentSetMonitoring(input.tenantId, input.majorIncidentId);
     await sleep('5 minutes');
     const { postmortemId } = await majorIncidentFinalizeResolved(input.tenantId, input.majorIncidentId);

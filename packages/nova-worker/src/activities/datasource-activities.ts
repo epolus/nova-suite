@@ -174,45 +174,57 @@ export async function runDataSourceImport(
   let notice: DataSourceSyncNotice | null = null;
 
   try {
-  await withTenantContext(tenantId, async (client) => {
-    const dsRes = await client.query<DataSourceRow>(
-      `SELECT * FROM data_sources WHERE id = $1`,
-      [dataSourceId],
-    );
-    if (dsRes.rows.length === 0) throw new Error(`Data source ${dataSourceId} not found`);
-    const row = dsRes.rows[0];
-    const source_config = await resolveSourceConfigSecrets(
-      client,
-      tenantId,
-      row.source_config as SourceConfig,
-    );
-    const ds: DataSourceRow = { ...row, source_config };
-    const sourceName = typeof row.name === 'string' && row.name.trim() ? row.name : 'Data source';
+    // Phase 1: load config + claim run, then immediately release the DB connection before network I/O.
+    const prepared = await withTenantContext(tenantId, async (client) => {
+      const dsRes = await client.query<DataSourceRow>(
+        `SELECT * FROM data_sources WHERE id = $1`,
+        [dataSourceId],
+      );
+      if (dsRes.rows.length === 0) throw new Error(`Data source ${dataSourceId} not found`);
+      const row = dsRes.rows[0];
+      const source_config = await resolveSourceConfigSecrets(
+        client,
+        tenantId,
+        row.source_config as SourceConfig,
+      );
+      const ds: DataSourceRow = { ...row, source_config };
+      const sourceName = typeof row.name === 'string' && row.name.trim() ? row.name : 'Data source';
 
-    const run = await claimRun(client, dataSourceId, tenantId, triggerType);
-    if (!run) {
-      log.info('Data source run already completed by an earlier attempt', { dataSourceId });
-      return;
-    }
+      const run = await claimRun(client, dataSourceId, tenantId, triggerType);
+      if (!run) {
+        log.info('Data source run already completed by an earlier attempt', { dataSourceId });
+        return null;
+      }
+      return { ds, sourceName, run };
+    });
+
+    if (!prepared) return;
+    const { ds, sourceName, run } = prepared;
     const runId = run.id;
 
     try {
+      // Phase 2: external HTTP / SFTP I/O runs WITHOUT holding a PostgreSQL connection.
       const rawData = await withActivityHeartbeat(() => fetchData(ds));
+      if (rawData.length > MAX_SOURCE_ROWS) {
+        throw new Error(`Data source returned ${rawData.length} rows, exceeding maximum limit of ${MAX_SOURCE_ROWS}`);
+      }
       log.info('Fetched data', { rows: rawData.length, dataSourceId });
 
-      if (rawData.length === 0) {
-        await inFencedTransaction(client, run, () => completeRun(client, runId, 'completed', 0, 0, 0, 0));
-        await client.query(
-          `UPDATE data_sources SET last_run_at = now(), last_run_status = 'completed' WHERE id = $1`,
-          [dataSourceId],
-        );
-        if (triggerType === 'scheduled' && await hasOpenDataSourceAlert(client, dataSourceId)) {
-          notice = { dataSourceId, runId, name: sourceName, entityType: ds.entity_type, status: 'resolved' };
+      // Phase 3: persist rows on a fresh DB connection.
+      await withTenantContext(tenantId, async (client) => {
+        if (rawData.length === 0) {
+          await inFencedTransaction(client, run, () => completeRun(client, runId, 'completed', 0, 0, 0, 0));
+          await client.query(
+            `UPDATE data_sources SET last_run_at = now(), last_run_status = 'completed' WHERE id = $1`,
+            [dataSourceId],
+          );
+          if (triggerType === 'scheduled' && await hasOpenDataSourceAlert(client, dataSourceId)) {
+            notice = { dataSourceId, runId, name: sourceName, entityType: ds.entity_type, status: 'resolved' };
+          }
+          return;
         }
-        return;
-      }
 
-      const mapping = ds.column_mapping || {};
+        const mapping = ds.column_mapping || {};
       const invertedMap: Record<string, string> = {};
       for (const [srcCol, targetFields] of Object.entries(mapping)) {
         if (typeof targetFields === 'string' && targetFields) {
@@ -329,6 +341,7 @@ export async function runDataSourceImport(
       }
 
       log.info('Data source import completed', { dataSourceId, total: rawData.length, committed, errors, skipped });
+      });
     } catch (err) {
       if (err instanceof SupersededAttemptError) {
         log.warn('Data source import attempt superseded by a retry', { dataSourceId, runId, attempt: run.attempt });
@@ -336,17 +349,18 @@ export async function runDataSourceImport(
       }
       const msg = err instanceof Error ? err.message : String(err);
       log.error('Data source import failed', { dataSourceId, error: msg });
-      await failRun(client, run, msg);
-      await client.query(
-        `UPDATE data_sources SET last_run_at = now(), last_run_status = 'failed' WHERE id = $1`,
-        [dataSourceId],
-      );
+      await withTenantContext(tenantId, async (client) => {
+        await failRun(client, run, msg);
+        await client.query(
+          `UPDATE data_sources SET last_run_at = now(), last_run_status = 'failed' WHERE id = $1`,
+          [dataSourceId],
+        );
+      });
       if (triggerType === 'scheduled') {
         notice = { dataSourceId, runId, name: sourceName, entityType: ds.entity_type, status: 'firing', error: msg };
       }
       throw err;
     }
-  });
   } finally {
     if (notice) {
       try {
@@ -510,11 +524,17 @@ async function fetchRestWithPagination(
 
     const pageRows = parseJsonResponse(bodyText, cfg.json_path);
     rows.push(...pageRows);
+    if (rows.length > MAX_SOURCE_ROWS) {
+      throw new Error(`Paginated data source exceeded maximum row limit of ${MAX_SOURCE_ROWS}`);
+    }
     if (pageRows.length === 0 || pageRows.length < pageSize) break;
   }
 
   return rows;
 }
+
+const MAX_SOURCE_BYTES = 50 * 1024 * 1024; // 50 MiB cap for remote SFTP/HTTP imports
+const MAX_SOURCE_ROWS = 100_000;
 
 async function fetchViaSftp(cfg: SourceConfig): Promise<Record<string, string>[]> {
   if (!cfg.sftp_host || !cfg.sftp_username || !cfg.sftp_path) {
@@ -540,7 +560,15 @@ async function fetchViaSftp(cfg: SourceConfig): Promise<Record<string, string>[]
     await sftp.connect(connectOpts);
     log.info('SFTP connected, downloading file', { path: cfg.sftp_path });
 
+    const stat = await sftp.stat(cfg.sftp_path).catch(() => null);
+    if (stat && typeof stat.size === 'number' && stat.size > MAX_SOURCE_BYTES) {
+      throw new Error(`SFTP file size (${stat.size} bytes) exceeds maximum limit of ${MAX_SOURCE_BYTES} bytes`);
+    }
+
     const buffer = await sftp.get(cfg.sftp_path) as Buffer;
+    if (buffer.byteLength > MAX_SOURCE_BYTES) {
+      throw new Error(`Downloaded SFTP file (${buffer.byteLength} bytes) exceeds maximum limit of ${MAX_SOURCE_BYTES} bytes`);
+    }
     const text = buffer.toString('utf-8');
 
     const fileType = cfg.sftp_file_type || inferFileType(cfg.sftp_path);
@@ -813,7 +841,14 @@ const DEFAULT_UPSERT_KEYS: Record<string, string> = {
   cmdb: 'name',
 };
 
-const SAFE_COL_RE = /^[a-z_][a-z0-9_]*$/;
+const ALLOWED_UPSERT_KEYS: Record<string, Set<string>> = {
+  departments: new Set(['name', 'external_id']),
+  cost_centers: new Set(['code', 'name']),
+  users: new Set(['email', 'user_id', 'employee_number']),
+  assignment_groups: new Set(['name']),
+  cmdb: new Set(['name', 'external_id_1', 'external_id_2']),
+  incidents: new Set(['number']),
+};
 
 async function upsertRow(
   client: { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> },
@@ -834,8 +869,9 @@ async function upsertRow(
     return true;
   }
 
-  if (!SAFE_COL_RE.test(matchCol)) {
-    throw new Error(`Invalid upsert key column name: "${matchCol}"`);
+  const allowedKeys = ALLOWED_UPSERT_KEYS[entityType];
+  if (!allowedKeys || !allowedKeys.has(matchCol)) {
+    throw new Error(`Invalid upsert key column name "${matchCol}" for entity "${entityType}"`);
   }
 
   const matchVal = data[matchCol];
@@ -844,9 +880,10 @@ async function upsertRow(
     return true;
   }
 
+  // Exact case-insensitive match (avoids ILIKE wildcard `%`/`_` collisions)
   const existing = await client.query(
-    `SELECT id FROM ${table} WHERE ${matchCol} ILIKE $1`,
-    [matchVal],
+    `SELECT id FROM ${table} WHERE lower(${matchCol}) = lower($1)`,
+    [String(matchVal)],
   );
 
   if (existing.rows.length > 0) {

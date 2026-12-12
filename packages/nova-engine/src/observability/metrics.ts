@@ -20,14 +20,20 @@ const httpRequestDuration = new client.Histogram({
   registers: [registry],
 });
 
+export function resolveMetricRoute(req: Pick<Request, 'route' | 'baseUrl'>): string {
+  if (req.route?.path) {
+    return `${req.baseUrl || ''}${String(req.route.path)}`;
+  }
+  return 'unmatched';
+}
+
 export function metricsMiddleware(req: Request, res: Response, next: NextFunction): void {
   const startedAt = process.hrtime.bigint();
   res.on('finish', () => {
     const durationSeconds = Number(process.hrtime.bigint() - startedAt) / 1_000_000_000;
-    const route = req.route?.path ? `${req.baseUrl || ''}${String(req.route.path)}` : req.path;
     const labels = {
       method: req.method.toUpperCase(),
-      route: route || 'unknown',
+      route: resolveMetricRoute(req),
       status_code: String(res.statusCode),
     };
     httpRequestsTotal.inc(labels, 1);

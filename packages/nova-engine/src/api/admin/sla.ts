@@ -3,6 +3,7 @@
 
 import { Router, Request, Response, NextFunction } from 'express';
 import { db } from '../../data/db';
+import { getRequestClient } from '../../middleware/auth';
 import { AppError } from '../../middleware/errorHandler';
 
 const router = Router();
@@ -161,39 +162,43 @@ router.post('/business-calendars', async (req: Request, res: Response, next: Nex
     const { name, timezone, is_default, hours, holidays } = req.body || {};
     if (!name || !String(name).trim()) throw new AppError(400, 'name is required');
 
-    if (is_default) {
-      await db.query(
-        `UPDATE business_calendars SET is_default = false WHERE tenant_id = $1 AND is_default = true`,
-        [tenantId],
+    const calendarId = await db.withTransaction(getRequestClient(req), async (tx) => {
+      if (is_default) {
+        await tx.query(
+          `UPDATE business_calendars SET is_default = false WHERE tenant_id = $1 AND is_default = true`,
+          [tenantId],
+        );
+      }
+
+      const row = await tx.query<{ id: string }>(
+        `INSERT INTO business_calendars (tenant_id, name, timezone, is_default)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id`,
+        [tenantId, String(name).trim(), timezone || 'UTC', Boolean(is_default)],
       );
-    }
+      const createdId = row.rows[0]!.id;
 
-    const row = await db.getOne<{ id: string }>(
-      `INSERT INTO business_calendars (tenant_id, name, timezone, is_default)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id`,
-      [tenantId, String(name).trim(), timezone || 'UTC', Boolean(is_default)],
-    );
-    const calendarId = row!.id;
+      if (Array.isArray(hours)) {
+        for (const h of hours) {
+          await tx.query(
+            `INSERT INTO business_hours (calendar_id, day_of_week, start_time, end_time)
+             VALUES ($1, $2, $3::time, $4::time)`,
+            [createdId, h.day_of_week, h.start_time, h.end_time],
+          );
+        }
+      }
+      if (Array.isArray(holidays)) {
+        for (const hol of holidays) {
+          await tx.query(
+            `INSERT INTO holidays (calendar_id, holiday_date, name)
+             VALUES ($1, $2::date, $3)`,
+            [createdId, hol.holiday_date, hol.name || 'Holiday'],
+          );
+        }
+      }
 
-    if (Array.isArray(hours)) {
-      for (const h of hours) {
-        await db.query(
-          `INSERT INTO business_hours (calendar_id, day_of_week, start_time, end_time)
-           VALUES ($1, $2, $3::time, $4::time)`,
-          [calendarId, h.day_of_week, h.start_time, h.end_time],
-        );
-      }
-    }
-    if (Array.isArray(holidays)) {
-      for (const hol of holidays) {
-        await db.query(
-          `INSERT INTO holidays (calendar_id, holiday_date, name)
-           VALUES ($1, $2::date, $3)`,
-          [calendarId, hol.holiday_date, hol.name || 'Holiday'],
-        );
-      }
-    }
+      return createdId;
+    });
 
     res.status(201).json({ id: calendarId });
   } catch (err) { next(err); }
@@ -215,45 +220,44 @@ router.patch('/business-calendars/:id', async (req: Request, res: Response, next
 
     if (name !== undefined) { sets.push(`name = $${i++}`); vals.push(String(name).trim()); }
     if (timezone !== undefined) { sets.push(`timezone = $${i++}`); vals.push(timezone || 'UTC'); }
-    if (is_default !== undefined) {
-      if (is_default) {
-        await db.query(
+    if (is_default !== undefined) { sets.push(`is_default = $${i++}`); vals.push(Boolean(is_default)); }
+    await db.withTransaction(getRequestClient(req), async (tx) => {
+      if (is_default === true) {
+        await tx.query(
           `UPDATE business_calendars SET is_default = false WHERE tenant_id = $1 AND is_default = true AND id <> $2`,
           [tenantId, req.params.id],
         );
       }
-      sets.push(`is_default = $${i++}`);
-      vals.push(Boolean(is_default));
-    }
 
-    if (sets.length) {
-      vals.push(req.params.id, tenantId);
-      await db.query(
-        `UPDATE business_calendars SET ${sets.join(', ')} WHERE id = $${i++} AND tenant_id = $${i}`,
-        vals,
-      );
-    }
-
-    if (Array.isArray(hours)) {
-      await db.query('DELETE FROM business_hours WHERE calendar_id = $1', [req.params.id]);
-      for (const h of hours) {
-        await db.query(
-          `INSERT INTO business_hours (calendar_id, day_of_week, start_time, end_time)
-           VALUES ($1, $2, $3::time, $4::time)`,
-          [req.params.id, h.day_of_week, h.start_time, h.end_time],
+      if (sets.length) {
+        vals.push(req.params.id, tenantId);
+        await tx.query(
+          `UPDATE business_calendars SET ${sets.join(', ')} WHERE id = $${i++} AND tenant_id = $${i}`,
+          vals,
         );
       }
-    }
-    if (Array.isArray(holidays)) {
-      await db.query('DELETE FROM holidays WHERE calendar_id = $1', [req.params.id]);
-      for (const hol of holidays) {
-        await db.query(
-          `INSERT INTO holidays (calendar_id, holiday_date, name)
-           VALUES ($1, $2::date, $3)`,
-          [req.params.id, hol.holiday_date, hol.name || 'Holiday'],
-        );
+
+      if (Array.isArray(hours)) {
+        await tx.query('DELETE FROM business_hours WHERE calendar_id = $1', [req.params.id]);
+        for (const h of hours) {
+          await tx.query(
+            `INSERT INTO business_hours (calendar_id, day_of_week, start_time, end_time)
+             VALUES ($1, $2, $3::time, $4::time)`,
+            [req.params.id, h.day_of_week, h.start_time, h.end_time],
+          );
+        }
       }
-    }
+      if (Array.isArray(holidays)) {
+        await tx.query('DELETE FROM holidays WHERE calendar_id = $1', [req.params.id]);
+        for (const hol of holidays) {
+          await tx.query(
+            `INSERT INTO holidays (calendar_id, holiday_date, name)
+             VALUES ($1, $2::date, $3)`,
+            [req.params.id, hol.holiday_date, hol.name || 'Holiday'],
+          );
+        }
+      }
+    });
 
     res.json({ success: true });
   } catch (err) { next(err); }

@@ -137,8 +137,42 @@ export async function createRequestTasks(
     const requestFormData = (requestResult.rows[0]?.form_data as Record<string, unknown> | null | undefined) || {};
     const groupManagerCache = new Map<string, string | null>();
 
+    // Idempotency guard: if a previous attempt already created tasks for this request, reuse them
+    // instead of inserting duplicate request_tasks rows on Temporal activity retry.
+    const existingTasksRes = await client.query<{
+      id: string;
+      task_order: number;
+      task_type: string;
+      status: string;
+      catalog_task_id: string | null;
+      name: string;
+    }>(
+      `SELECT id, task_order, task_type, status, catalog_task_id, name
+       FROM request_tasks
+       WHERE request_id = $1
+       ORDER BY task_order, created_at`,
+      [requestId],
+    );
+    const existingByKey = new Map<string, (typeof existingTasksRes.rows)[number]>();
+    for (const row of existingTasksRes.rows) {
+      const key = `${row.task_order}:${row.catalog_task_id ?? row.name}`;
+      if (!existingByKey.has(key)) existingByKey.set(key, row);
+    }
+
     const created: { id: string; taskOrder: number; taskType: string; requiresUserCompletion: boolean }[] = [];
     for (const task of tasks) {
+      const idempotencyKey = `${task.taskOrder}:${task.id ?? task.name}`;
+      const existingTask = existingByKey.get(idempotencyKey);
+      if (existingTask) {
+        const runsAuto = existingTask.status === 'pending' && automatedRunsWithoutUserSignal(task);
+        created.push({
+          id: existingTask.id,
+          taskOrder: existingTask.task_order,
+          taskType: existingTask.task_type,
+          requiresUserCompletion: existingTask.status === 'pending' && !runsAuto,
+        });
+        continue;
+      }
       const seqResult = await client.query("SELECT nextval('task_number_seq')");
       const number = `TASK${seqResult.rows[0].nextval.toString().padStart(7, '0')}`;
       const isManagerApproval = task.taskType === 'approval' && !task.assignedGroupId;

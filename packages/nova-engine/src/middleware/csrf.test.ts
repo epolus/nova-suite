@@ -11,11 +11,12 @@ vi.mock('../auth/jwt', () => ({ signAccessToken: vi.fn() }));
 
 import { requireSameOrigin } from './csrf';
 
-function call(method: string, path: string, headers: Record<string, string>) {
+function call(method: string, path: string, headers: Record<string, string>, protocol = 'https') {
   const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
   const req = {
     method,
     path,
+    protocol,
     headers: lower,
     get: (name: string) => lower[name.toLowerCase()],
   } as unknown as Request;
@@ -69,5 +70,11 @@ describe('requireSameOrigin', () => {
     expect(call('POST', '/auth/login', { host: 'nova.example.com', origin: 'https://evil.example' }).res.status)
       .toHaveBeenCalledWith(403);
     expect(call('POST', '/auth/login', { host: 'nova.example.com' }).next).toHaveBeenCalled();
+  });
+
+  it('rejects same-host origin with mismatched protocol (http vs https)', () => {
+    const { res, next } = call('POST', '/incidents', { ...COOKIE, origin: 'http://nova.example.com' }, 'https');
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(next).not.toHaveBeenCalled();
   });
 });

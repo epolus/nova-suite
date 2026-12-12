@@ -24,35 +24,53 @@ function markError(err: unknown): void {
   lastErrorMessage = err instanceof Error ? err.message : String(err);
 }
 
+export function redactRedisUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.password) parsed.password = '***';
+    if (parsed.username) parsed.username = '***';
+    return parsed.toString();
+  } catch {
+    return rawUrl.replace(/\/\/[^@/]+@/g, '//***@');
+  }
+}
+
 function isRedisEnabled(): boolean {
   return config.redis.enabled;
 }
 
 async function getClient(): Promise<RedisClientType | null> {
   if (!isRedisEnabled()) return null;
-  if (client) return client;
+  if (client && connected) return client;
+  if (connectPromise) {
+    await connectPromise;
+    return connected ? client : null;
+  }
 
-  client = createClient({ url: config.redis.url });
-  client.on('error', (err) => {
+  const nextClient: RedisClientType = createClient({ url: config.redis.url });
+  client = nextClient;
+  const safeUrl = redactRedisUrl(config.redis.url);
+
+  nextClient.on('error', (err) => {
     connected = false;
     markError(err);
-    logger.warn({ err }, 'Redis client error');
+    logger.warn({ err, url: safeUrl }, 'Redis client error');
   });
 
-  connectPromise = client.connect().then(() => {
+  connectPromise = nextClient.connect().then(() => {
     connected = true;
-    logger.info({ url: config.redis.url }, 'Redis connected');
+    logger.info({ url: safeUrl }, 'Redis connected');
   }).catch((err) => {
     connected = false;
     markError(err);
-    logger.warn({ err, url: config.redis.url }, 'Redis connection failed; continuing without cache');
-    client = null;
+    logger.warn({ err, url: safeUrl }, 'Redis connection failed; continuing without cache');
+    if (client === nextClient) client = null;
   }).finally(() => {
     connectPromise = null;
   });
 
   await connectPromise;
-  return client;
+  return connected ? client : null;
 }
 
 export async function cacheGetJson<T>(key: string): Promise<T | null> {

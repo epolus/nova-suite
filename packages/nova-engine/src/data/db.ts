@@ -81,7 +81,7 @@ export async function setTenantContext(
   tenantId: string,
   userId: string,
   userRoles: string,
-  options?: { isSystemWorker?: boolean },
+  options?: { isSystemWorker?: boolean; local?: boolean },
 ): Promise<void> {
   const isSystemWorker =
     options?.isSystemWorker ?? (userId === SYSTEM_USER_ID && userRoles.trim() === 'system');
@@ -92,14 +92,13 @@ export async function setTenantContext(
         .map((r) => r.trim())
         .filter((r) => r.length > 0 && r.toLowerCase() !== 'system')
         .join(',');
-  // Use set_config with false = session-level (persists on this connection).
-  // Using true would be transaction-local and get discarded without BEGIN/COMMIT.
+  const isLocal = options?.local === true;
   await client.query(
-    `SELECT set_config('app.current_tenant_id', $1, false),
-            set_config('app.current_user_id', $2, false),
-            set_config('app.current_user_roles', $3, false),
-            set_config('app.is_system_worker', $4, false)`,
-    [tenantId, userId, sanitizedRoles, isSystemWorker ? 'true' : 'false'],
+    `SELECT set_config('app.current_tenant_id', $1, $5),
+            set_config('app.current_user_id', $2, $5),
+            set_config('app.current_user_roles', $3, $5),
+            set_config('app.is_system_worker', $4, $5)`,
+    [tenantId, userId, sanitizedRoles, isSystemWorker ? 'true' : 'false', isLocal],
   );
 }
 
@@ -175,6 +174,27 @@ export function bindRequestClient(client: PoolClient, next: () => void): void {
   tenantAls.run({ client }, next);
 }
 
+/** Run a callback inside an explicit transaction on an already-scoped client. */
+export async function withTransaction<T>(
+  client: PoolClient,
+  fn: (client: PoolClient) => Promise<T>,
+  options?: { readOnly?: boolean },
+): Promise<T> {
+  await client.query(options?.readOnly ? 'BEGIN READ ONLY' : 'BEGIN');
+  try {
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // ignore rollback failures on a dead connection
+    }
+    throw err;
+  }
+}
+
 async function withScopedClient<T>(
   tenantId: string,
   userId: string,
@@ -185,7 +205,7 @@ async function withScopedClient<T>(
   const client = await pool.connect();
   try {
     if (beginTransaction) await client.query('BEGIN');
-    await setTenantContext(client, tenantId, userId, userRoles);
+    await setTenantContext(client, tenantId, userId, userRoles, { local: beginTransaction });
     const result = await tenantAls.run({ client }, () => fn(client));
     if (beginTransaction) await client.query('COMMIT');
     return result;
@@ -266,6 +286,7 @@ export const db = {
   resolveSessionAccess,
   lookupSessionUser,
   bindRequestClient,
+  withTransaction,
   withTenantContext,
   withTenantTransaction,
   healthCheck,

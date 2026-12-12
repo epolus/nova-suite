@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 // ─── Nova Suite – Main Entry Point ───
 
+import crypto from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
+import { authenticate, requireRole } from './middleware/auth';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import rateLimit from 'express-rate-limit';
@@ -106,7 +108,27 @@ app.use((req, _res, next) => {
   next();
 });
 
-// ─── Health Check ───
+// ─── Liveness & Readiness Probes ───
+// /livez: fast process liveness (zero external dependency checks; safe for k8s livenessProbe).
+app.get('/livez', (_req, res) => {
+  res.status(200).json({ status: 'alive', version: '0.1.6', timestamp: new Date().toISOString() });
+});
+
+// /readyz: traffic readiness (DB reachable and schema version compatible).
+app.get('/readyz', async (_req, res) => {
+  const dbOk = await db.healthCheck();
+  const schemaCompatible = schemaRuntimeStatus.compatible;
+  const ready = dbOk && schemaCompatible;
+  res.status(ready ? 200 : 503).json({
+    status: ready ? 'ready' : 'not_ready',
+    checks: {
+      database: dbOk ? 'connected' : 'disconnected',
+      schema: schemaCompatible ? 'compatible' : 'mismatch',
+    },
+  });
+});
+
+// ─── Health Check (Detailed Diagnostics) ───
 app.get('/health', async (_req, res) => {
   const dbOk = await db.healthCheck();
   const redis = cacheMetrics() as { connected?: boolean; enabled?: boolean };
@@ -142,7 +164,45 @@ app.get('/health', async (_req, res) => {
   });
 });
 
-app.get('/metrics', metricsHandler);
+function isLoopbackIp(ip: string | undefined): boolean {
+  if (!ip) return false;
+  const normalized = ip.startsWith('::ffff:') ? ip.slice(7) : ip;
+  return normalized === '127.0.0.1' || normalized === '::1';
+}
+
+function hasValidMetricsToken(req: express.Request): boolean {
+  const expected = config.metrics.token;
+  if (!expected) return false;
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith('Bearer ')) return false;
+  const provided = auth.slice(7).trim();
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+app.get('/metrics', (req, res, next) => {
+  if (config.metrics.token) {
+    if (hasValidMetricsToken(req)) {
+      void metricsHandler(req, res);
+      return;
+    }
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  if (isLoopbackIp(req.socket.remoteAddress)) {
+    void metricsHandler(req, res);
+    return;
+  }
+  // Non-loopback scrapes without METRICS_TOKEN require an authenticated admin session.
+  void authenticate(req, res, (authErr?: unknown) => {
+    if (authErr) { next(authErr); return; }
+    requireRole('admin')(req, res, (roleErr?: unknown) => {
+      if (roleErr) { next(roleErr); return; }
+      void metricsHandler(req, res);
+    });
+  });
+});
 
 // ─── OpenAPI / Swagger UI ───
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec, {
@@ -312,7 +372,7 @@ async function shutdown(reason: string, exitCode = 0): Promise<void> {
     clearInterval(snapshotScheduleRetryTimer);
     snapshotScheduleRetryTimer = null;
   }
-  if (workflowDispatcherStarted) stopWorkflowStartQueueDispatcher();
+  if (workflowDispatcherStarted) await stopWorkflowStartQueueDispatcher();
   if (server) {
     const closing = server;
     // Stop accepting connections and finish in-flight requests; idle keep-alive sockets would block close().

@@ -34,7 +34,10 @@ export function isTrustedOrigin(req: Request, origin: string): boolean {
   }
   if (parsed.origin === 'null') return false;
   const host = req.get('host')?.toLowerCase();
-  if (host && parsed.host.toLowerCase() === host) return true;
+  const expectedProtocol = `${(req.protocol || 'http').toLowerCase()}:`;
+  if (host && parsed.host.toLowerCase() === host && parsed.protocol.toLowerCase() === expectedProtocol) {
+    return true;
+  }
   return config.session.trustedOrigins.includes(parsed.origin.toLowerCase());
 }
 

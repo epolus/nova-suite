@@ -191,6 +191,10 @@ async function pollOneMailbox(tenantId: string, mailbox: MailboxPollRow): Promis
       // Third arg { uid: true } makes the range a UID set. Putting uid in the query
       // only requests the UID field and still FETCHes by sequence number — which
       // fails with "Invalid messageset" when N exceeds the message count.
+      // Track whether any earlier UID failed in this poll cycle. We only advance
+      // the persisted high-water mark (`maxUid`) through a contiguous prefix of
+      // successfully ingested UIDs so a transient failure is retried rather than lost.
+      let encounteredError = false;
       for await (const msg of client.fetch(`${sinceUid}:*`, {
         source: true,
         envelope: true,
@@ -199,7 +203,10 @@ async function pollOneMailbox(tenantId: string, mailbox: MailboxPollRow): Promis
         if (!Number.isFinite(uid) || uid <= maxUid) continue;
         try {
           const source = msg.source;
-          if (!source) continue;
+          if (!source) {
+            if (!encounteredError && uid > maxUid) maxUid = uid;
+            continue;
+          }
           const parsed = await simpleParser(source);
           const fromAddress = addressesToString(parsed.from) || addressesToString(msg.envelope?.from) || 'unknown@unknown';
           const toAddresses =
@@ -218,11 +225,12 @@ async function pollOneMailbox(tenantId: string, mailbox: MailboxPollRow): Promis
             body_html: typeof parsed.html === 'string' ? parsed.html : null,
           });
           fetched += 1;
+          if (!encounteredError && uid > maxUid) maxUid = uid;
         } catch (err) {
           errors += 1;
-          console.warn(`[inbound-email] failed message uid=${uid} mailbox=${mailbox.id}:`, err);
+          encounteredError = true;
+          console.warn(`[inbound-email] failed message uid=${uid} mailbox=${mailbox.id} (will retry on next poll):`, err);
         }
-        if (uid > maxUid) maxUid = uid;
       }
     } finally {
       lock.release();

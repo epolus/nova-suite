@@ -20,8 +20,14 @@ const router = Router();
 // ─── GET /api/admin/users ───
 router.get('/users', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const client = getRequestClient(req);
     const tenantId = req.user!.tenant_id;
-    const rows = await db.getMany(
+    const rawPage = Number(req.query.page ?? 1);
+    const rawLimit = Number(req.query.limit ?? 500);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.trunc(rawPage) : 1;
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(Math.trunc(rawLimit), 1000) : 500;
+    const offset = (page - 1) * limit;
+    const { rows } = await client.query(
       `SELECT
          u.id, u.user_id, u.email, u.first_name, u.last_name, u.display_name,
          u.title, u.phone, u.mobile, u.location, u.timezone, u.time_format, u.date_format,
@@ -77,10 +83,24 @@ router.get('/users', async (req: Request, res: Response, next: NextFunction) => 
       LEFT JOIN cost_centers cc ON cc.id = u.cost_center_id
       LEFT JOIN companies c ON c.id = u.company
        WHERE u.tenant_id = $1
-       ORDER BY u.display_name`,
+       ORDER BY u.display_name
+       LIMIT $2 OFFSET $3`,
+      [tenantId, limit, offset],
+    );
+    const countRes = await client.query<{ total: number }>(
+      'SELECT COUNT(*)::int AS total FROM users WHERE tenant_id = $1',
       [tenantId],
     );
-    res.json({ users: rows });
+    const total = countRes.rows[0]?.total ?? rows.length;
+    res.json({
+      users: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        total_pages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -155,29 +175,31 @@ router.patch('/users/:id', validateBody(adminUpdateUserSchema), async (req: Requ
       values.push(hash);
     }
 
-    if (sets.length > 0) {
-      values.push(userId);
-      await db.query(
-        `UPDATE users SET ${sets.join(', ')} WHERE id = $${idx}`,
-        values,
-      );
-    }
-
-    if (is_active === false || locked_out === true || password) {
-      const keepSession = userId === req.user!.id ? req.user!.sid : undefined;
-      await revokeUserSessions(getRequestClient(req), String(userId), keepSession);
-    }
-
-    // Update roles if provided
-    if (Array.isArray(role_ids)) {
-      await db.query('DELETE FROM user_roles WHERE user_id = $1 AND tenant_id = $2', [userId, tenantId]);
-      for (const roleId of role_ids) {
-        await db.query(
-          'INSERT INTO user_roles (tenant_id, user_id, role_id, granted_by) VALUES ($1, $2, $3, $4)',
-          [tenantId, userId, roleId, req.user!.id],
+    await db.withTransaction(getRequestClient(req), async (tx) => {
+      if (sets.length > 0) {
+        values.push(userId);
+        await tx.query(
+          `UPDATE users SET ${sets.join(', ')} WHERE id = $${idx}`,
+          values,
         );
       }
-    }
+
+      if (is_active === false || locked_out === true || password) {
+        const keepSession = userId === req.user!.id ? req.user!.sid : undefined;
+        await revokeUserSessions(tx, String(userId), keepSession);
+      }
+
+      // Update roles if provided
+      if (Array.isArray(role_ids)) {
+        await tx.query('DELETE FROM user_roles WHERE user_id = $1 AND tenant_id = $2', [userId, tenantId]);
+        for (const roleId of role_ids) {
+          await tx.query(
+            'INSERT INTO user_roles (tenant_id, user_id, role_id, granted_by) VALUES ($1, $2, $3, $4)',
+            [tenantId, userId, roleId, req.user!.id],
+          );
+        }
+      }
+    });
 
     res.json({ success: true });
   } catch (err) {
@@ -206,48 +228,53 @@ router.post('/users', validateBody(adminCreateUserSchema), async (req: Request, 
 
     const passwordHash = await bcrypt.hash(password, config.auth.bcryptRounds);
 
-    const newUser = await db.getOne<{ id: string }>(
-      `INSERT INTO users (
-        tenant_id, user_id, email, password_hash,
-        first_name, last_name, display_name, title,
-          phone, mobile, location, timezone, time_format, date_format,
-        employee_type, company, preferred_language,
-        start_date, last_working_date,
-        manager_id, department_id, cost_center_id,
-        vip, employee_number, locked_out, locked_at, lock_reason, source
-      ) VALUES (
-        $1, $2, $3, $4,
-        $5, $6, $7, $8,
-          $9, $10, $11, $12, $13, $14,
-          $15, $16, $17,
-          $18, $19,
-          $20, $21, $22,
-          $23, $24, $25, CASE WHEN $25 THEN now() ELSE NULL END, $26, 'manual'
-      ) RETURNING id`,
-      [
-        tenantId, user_id || null, email, passwordHash,
-        first_name || null, last_name || null, display_name, jobTitle || null,
-        phone || null, mobile || '', location || 'Zurich', timezone || 'UTC', time_format || '24h', date_format || 'YYYY-MM-DD',
-        employee_type || 'employee', company || null, preferred_language || 'en',
-        start_date || null, last_working_date || null,
-        manager_id || null, department_id || null, cost_center_id || null,
-        vip === true,
-        employee_number || null,
-        locked_out === true,
-        locked_out === true ? ((typeof lock_reason === 'string' && lock_reason.trim()) ? lock_reason.trim() : 'admin') : null,
-      ],
-    );
+    const newUserId = await db.withTransaction(getRequestClient(req), async (tx) => {
+      const inserted = await tx.query<{ id: string }>(
+        `INSERT INTO users (
+          tenant_id, user_id, email, password_hash,
+          first_name, last_name, display_name, title,
+            phone, mobile, location, timezone, time_format, date_format,
+          employee_type, company, preferred_language,
+          start_date, last_working_date,
+          manager_id, department_id, cost_center_id,
+          vip, employee_number, locked_out, locked_at, lock_reason, source
+        ) VALUES (
+          $1, $2, $3, $4,
+          $5, $6, $7, $8,
+            $9, $10, $11, $12, $13, $14,
+            $15, $16, $17,
+            $18, $19,
+            $20, $21, $22,
+            $23, $24, $25, CASE WHEN $25 THEN now() ELSE NULL END, $26, 'manual'
+        ) RETURNING id`,
+        [
+          tenantId, user_id || null, email, passwordHash,
+          first_name || null, last_name || null, display_name, jobTitle || null,
+          phone || null, mobile || '', location || 'Zurich', timezone || 'UTC', time_format || '24h', date_format || 'YYYY-MM-DD',
+          employee_type || 'employee', company || null, preferred_language || 'en',
+          start_date || null, last_working_date || null,
+          manager_id || null, department_id || null, cost_center_id || null,
+          vip === true,
+          employee_number || null,
+          locked_out === true,
+          locked_out === true ? ((typeof lock_reason === 'string' && lock_reason.trim()) ? lock_reason.trim() : 'admin') : null,
+        ],
+      );
+      const createdId = inserted.rows[0]!.id;
 
-    if (Array.isArray(role_ids)) {
-      for (const roleId of role_ids) {
-        await db.query(
-          'INSERT INTO user_roles (tenant_id, user_id, role_id, granted_by) VALUES ($1, $2, $3, $4)',
-          [tenantId, newUser!.id, roleId, req.user!.id],
-        );
+      if (Array.isArray(role_ids)) {
+        for (const roleId of role_ids) {
+          await tx.query(
+            'INSERT INTO user_roles (tenant_id, user_id, role_id, granted_by) VALUES ($1, $2, $3, $4)',
+            [tenantId, createdId, roleId, req.user!.id],
+          );
+        }
       }
-    }
 
-    res.status(201).json({ id: newUser!.id });
+      return createdId;
+    });
+
+    res.status(201).json({ id: newUserId });
   } catch (err) {
     next(err);
   }
@@ -275,8 +302,10 @@ router.delete('/users/:id', async (req: Request, res: Response, next: NextFuncti
       throw new AppError(409, `Cannot delete: user is referenced by ${incidentCount.count} incident(s). Deactivate the user instead.`);
     }
 
-    await db.query('DELETE FROM user_roles WHERE user_id = $1 AND tenant_id = $2', [userId, tenantId]);
-    await db.query('DELETE FROM users WHERE id = $1 AND tenant_id = $2', [userId, tenantId]);
+    await db.withTransaction(getRequestClient(req), async (tx) => {
+      await tx.query('DELETE FROM user_roles WHERE user_id = $1 AND tenant_id = $2', [userId, tenantId]);
+      await tx.query('DELETE FROM users WHERE id = $1 AND tenant_id = $2', [userId, tenantId]);
+    });
 
     res.status(204).send();
   } catch (err) {

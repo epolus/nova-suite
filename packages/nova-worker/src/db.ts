@@ -15,7 +15,13 @@ const pool = new Pool({
   password: config.db.password,
   max: config.db.poolMax,
   idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 5_000,
   statement_timeout: config.db.statementTimeoutMs,
+  idle_in_transaction_session_timeout: 300_000,
+});
+
+pool.on('error', (err) => {
+  console.error('[nova-worker] Unexpected database pool error:', err);
 });
 
 export async function query<T extends Record<string, unknown> = Record<string, unknown>>(

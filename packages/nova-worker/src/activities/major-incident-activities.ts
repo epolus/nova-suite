@@ -24,11 +24,15 @@ export async function majorIncidentOnDeclared(
     );
     await client.query(
       `INSERT INTO major_incident_events (tenant_id, major_incident_id, event_type, payload, actor_user_id)
-       VALUES ($1, $2, 'declared', $3::jsonb, $4)`,
+       SELECT $1, $2, 'declared', $3::jsonb, $4
+       WHERE NOT EXISTS (
+         SELECT 1 FROM major_incident_events
+         WHERE major_incident_id = $2 AND event_type = 'declared'
+       )`,
       [
         tenantId,
         majorIncidentId,
-        JSON.stringify({ title, note: 'Temporal workflow started; war-room integration stub' }),
+        JSON.stringify({ title, note: 'Temporal workflow started' }),
         null,
       ],
     );
@@ -72,7 +76,11 @@ export async function majorIncidentNudgeNoCommander(
   await withTenantContext(tenantId, async (client) => {
     await client.query(
       `INSERT INTO major_incident_events (tenant_id, major_incident_id, event_type, payload, actor_user_id)
-       VALUES ($1, $2, 'nudge_no_commander', $3::jsonb, $4)`,
+       SELECT $1, $2, 'nudge_no_commander', $3::jsonb, $4
+       WHERE NOT EXISTS (
+         SELECT 1 FROM major_incident_events
+         WHERE major_incident_id = $2 AND event_type = 'nudge_no_commander'
+       )`,
       [tenantId, majorIncidentId, JSON.stringify({ message: 'No commander assigned within 10 minutes' }), null],
     );
   });

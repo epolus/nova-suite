@@ -437,124 +437,101 @@ export async function startNotificationDispatch(params: {
   }
 }
 
-/** Default: once daily at 02:00 UTC (same convention as data source sync default). */
-export async function startMetricSnapshotSchedule(cronSchedule = '0 2 * * *'): Promise<string> {
-  const workflowId = 'metric-snapshots-daily-schedule';
+async function upsertSystemSchedule(params: {
+  scheduleId: string;
+  workflowType: string;
+  cronSchedule: string;
+  label: string;
+}): Promise<string> {
+  const { scheduleId, workflowType, cronSchedule, label } = params;
   try {
     const cl = await getTemporalClient();
-    const handle = await cl.workflow.start('metricSnapshotsDaily', {
-      taskQueue: TASK_QUEUE,
-      workflowId,
-      args: [],
-      cronSchedule,
-      workflowExecutionTimeout: '365 days',
-    });
-    logger.info({ workflowId: handle.workflowId, cronSchedule }, 'Started metric snapshot schedule workflow');
-    return handle.workflowId;
-  } catch (err) {
-    if (err instanceof WorkflowExecutionAlreadyStartedError) {
-      logger.info({ workflowId, cronSchedule }, 'Metric snapshot schedule workflow already running');
-      return workflowId;
+    try {
+      await cl.schedule.create({
+        scheduleId,
+        spec: { cronExpressions: [cronSchedule] },
+        action: {
+          type: 'startWorkflow',
+          workflowType,
+          args: [],
+          taskQueue: TASK_QUEUE,
+        },
+        policies: { overlap: ScheduleOverlapPolicy.SKIP },
+      });
+      logger.info({ scheduleId, cronSchedule }, `Created ${label}`);
+      return scheduleId;
+    } catch (err) {
+      if (err instanceof ScheduleAlreadyRunning) {
+        await cl.schedule.getHandle(scheduleId).update((prev) => ({
+          ...prev,
+          spec: { cronExpressions: [cronSchedule] },
+          action: {
+            type: 'startWorkflow',
+            workflowType,
+            args: [],
+            taskQueue: TASK_QUEUE,
+          },
+          policies: { overlap: ScheduleOverlapPolicy.SKIP },
+        }));
+        logger.info({ scheduleId, cronSchedule }, `Updated ${label}`);
+        return scheduleId;
+      }
+      throw err;
     }
-    logger.warn({ err, workflowId }, 'Failed to start metric snapshot schedule workflow');
+  } catch (err) {
+    logger.warn({ err, scheduleId }, `Failed to ensure ${label}`);
     throw err;
   }
+}
+
+/** Default: once daily at 02:00 UTC (same convention as data source sync default). */
+export async function startMetricSnapshotSchedule(cronSchedule = '0 2 * * *'): Promise<string> {
+  return upsertSystemSchedule({
+    scheduleId: 'metric-snapshots-daily-schedule',
+    workflowType: 'metricSnapshotsDaily',
+    cronSchedule,
+    label: 'metric snapshot schedule',
+  });
 }
 
 /** Default: once daily at 02:00 UTC (same convention as data source sync default). */
 export async function startDbSizeSnapshotSchedule(cronSchedule = '0 2 * * *'): Promise<string> {
-  const workflowId = 'system-metrics-db-size-snapshot-schedule';
-  try {
-    const cl = await getTemporalClient();
-    const handle = await cl.workflow.start('systemMetricsDbSizeSnapshot', {
-      taskQueue: TASK_QUEUE,
-      workflowId,
-      args: [],
-      cronSchedule,
-      workflowExecutionTimeout: '365 days',
-    });
-    logger.info({ workflowId: handle.workflowId, cronSchedule }, 'Started DB size snapshot schedule workflow');
-    return handle.workflowId;
-  } catch (err) {
-    if (err instanceof WorkflowExecutionAlreadyStartedError) {
-      logger.info({ workflowId, cronSchedule }, 'DB size snapshot schedule workflow already running');
-      return workflowId;
-    }
-    logger.warn({ err, workflowId }, 'Failed to start DB size snapshot schedule workflow');
-    throw err;
-  }
+  return upsertSystemSchedule({
+    scheduleId: 'system-metrics-db-size-snapshot-schedule',
+    workflowType: 'systemMetricsDbSizeSnapshot',
+    cronSchedule,
+    label: 'DB size snapshot schedule',
+  });
 }
 
 /** Default: daily at 02:15 UTC, after the metric snapshot jobs. */
 export async function startProblemRecurrenceScanSchedule(cronSchedule = '15 2 * * *'): Promise<string> {
-  const workflowId = 'problem-recurrence-scan-schedule';
-  try {
-    const cl = await getTemporalClient();
-    const handle = await cl.workflow.start('problemRecurrenceScan', {
-      taskQueue: TASK_QUEUE,
-      workflowId,
-      args: [],
-      cronSchedule,
-      workflowExecutionTimeout: '365 days',
-    });
-    logger.info({ workflowId: handle.workflowId, cronSchedule }, 'Started problem recurrence scan schedule');
-    return handle.workflowId;
-  } catch (err) {
-    if (err instanceof WorkflowExecutionAlreadyStartedError) {
-      logger.info({ workflowId, cronSchedule }, 'Problem recurrence scan schedule already running');
-      return workflowId;
-    }
-    logger.warn({ err, workflowId }, 'Failed to start problem recurrence scan schedule');
-    throw err;
-  }
+  return upsertSystemSchedule({
+    scheduleId: 'problem-recurrence-scan-schedule',
+    workflowType: 'problemRecurrenceScan',
+    cronSchedule,
+    label: 'problem recurrence scan schedule',
+  });
 }
 
 /** Poll IMAP mailboxes; default every minute (each mailbox has its own poll_interval_seconds). */
 export async function startInboundEmailPollSchedule(cronSchedule = '* * * * *'): Promise<string> {
-  const workflowId = 'inbound-email-poll-schedule';
-  try {
-    const cl = await getTemporalClient();
-    const handle = await cl.workflow.start('inboundEmailPoll', {
-      taskQueue: TASK_QUEUE,
-      workflowId,
-      args: [],
-      cronSchedule,
-      workflowExecutionTimeout: '365 days',
-    });
-    logger.info({ workflowId: handle.workflowId, cronSchedule }, 'Started inbound email poll schedule');
-    return handle.workflowId;
-  } catch (err) {
-    if (err instanceof WorkflowExecutionAlreadyStartedError) {
-      logger.info({ workflowId, cronSchedule }, 'Inbound email poll schedule already running');
-      return workflowId;
-    }
-    logger.warn({ err, workflowId }, 'Failed to start inbound email poll schedule');
-    throw err;
-  }
+  return upsertSystemSchedule({
+    scheduleId: 'inbound-email-poll-schedule',
+    workflowType: 'inboundEmailPoll',
+    cronSchedule,
+    label: 'inbound email poll schedule',
+  });
 }
 
 /** Default: daily at 03:00 UTC, after metric / DB-size / recurrence jobs. */
 export async function startAuditEventsRetentionSchedule(cronSchedule = '0 3 * * *'): Promise<string> {
-  const workflowId = 'audit-events-retention-schedule';
-  try {
-    const cl = await getTemporalClient();
-    const handle = await cl.workflow.start('auditEventsRetention', {
-      taskQueue: TASK_QUEUE,
-      workflowId,
-      args: [],
-      cronSchedule,
-      workflowExecutionTimeout: '365 days',
-    });
-    logger.info({ workflowId: handle.workflowId, cronSchedule }, 'Started audit events retention schedule');
-    return handle.workflowId;
-  } catch (err) {
-    if (err instanceof WorkflowExecutionAlreadyStartedError) {
-      logger.info({ workflowId, cronSchedule }, 'Audit events retention schedule already running');
-      return workflowId;
-    }
-    logger.warn({ err, workflowId }, 'Failed to start audit events retention schedule');
-    throw err;
-  }
+  return upsertSystemSchedule({
+    scheduleId: 'audit-events-retention-schedule',
+    workflowType: 'auditEventsRetention',
+    cronSchedule,
+    label: 'audit events retention schedule',
+  });
 }
 
 export async function startMajorIncidentWorkflow(params: {

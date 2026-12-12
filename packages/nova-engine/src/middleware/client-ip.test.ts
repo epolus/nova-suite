@@ -34,12 +34,17 @@ describe('getForwardedClientIp', () => {
 });
 
 describe('getClientIp', () => {
-  it('uses forwarded headers before the socket address', () => {
-    const req = mockRequest({ 'x-forwarded-for': '203.0.113.40' });
-    expect(getClientIp(req)).toBe('203.0.113.40');
+  it('prefers Express req.ip over spoofable X-Forwarded-For headers', () => {
+    const req = mockRequest({ 'x-forwarded-for': '203.0.113.40' }, '198.51.100.7');
+    expect(getClientIp(req)).toBe('198.51.100.7');
   });
 
-  it('falls back to req.ip when headers are missing', () => {
+  it('falls back to socket.remoteAddress before raw forwarded headers when req.ip is absent', () => {
+    const req = mockRequest({ 'x-forwarded-for': '203.0.113.40' });
+    expect(getClientIp(req)).toBe('192.168.0.2');
+  });
+
+  it('returns req.ip when headers are missing', () => {
     const req = mockRequest({}, '192.168.0.2');
     expect(getClientIp(req)).toBe('192.168.0.2');
   });
