@@ -5,10 +5,14 @@ import { authenticate, getRequestClient, releaseTenantClient, setTenantRLS } fro
 import { validateBody } from '../../middleware/validate';
 import { RELEASE_UPDATE_COLUMNS, createReleaseSchema, updateReleaseSchema } from '../../domain/schemas';
 import { parameterizedSet } from '../../data/parameterized-set';
-import { hasChangeRole, isAdminRole } from '../roles';
+import { hasChangeRole, isAdminRole, isFulfillerRole } from '../roles';
 
 const router = Router();
 router.use(authenticate, setTenantRLS, releaseTenantClient);
+
+function canReadRelease(req: Request): boolean {
+  return isAdminRole(req) || hasChangeRole(req) || isFulfillerRole(req);
+}
 
 function canManageRelease(req: Request): boolean {
   return isAdminRole(req) || hasChangeRole(req);
@@ -16,6 +20,7 @@ function canManageRelease(req: Request): boolean {
 
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    if (!canReadRelease(req)) throw new AppError(403, 'Insufficient permissions');
     const client = getRequestClient(req);
     const rows = await client.query(
       `SELECT r.*, u.display_name AS owner_name, c.number AS change_number, c.title AS change_title
@@ -71,6 +76,7 @@ router.post('/', validateBody(createReleaseSchema), async (req: Request, res: Re
 
 router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    if (!canReadRelease(req)) throw new AppError(403, 'Insufficient permissions');
     const client = getRequestClient(req);
     const row = await client.query(
       `SELECT r.*, u.display_name AS owner_name, c.number AS change_number, c.title AS change_title

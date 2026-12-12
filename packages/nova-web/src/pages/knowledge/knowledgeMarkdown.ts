@@ -62,7 +62,7 @@ function sanitizeInlineStyle(style: string): string {
 
 function sanitizeUrl(url: string, kind: 'href' | 'src'): string | null {
   const raw = String(url || '').trim();
-  if (!raw) return null;
+  if (!raw || raw.startsWith('//')) return null;
 
   if (raw.startsWith('/') || raw.startsWith('./') || raw.startsWith('../') || raw.startsWith('#')) {
     return raw;

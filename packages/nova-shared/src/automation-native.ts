@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import vm from 'node:vm';
 import {
   parseAutomationConfig,
   type AutomationAssignActionState,
@@ -30,7 +29,7 @@ export type NativeActionResult = {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_SUBGRAPH_DEPTH = 3;
-const SCRIPT_TIMEOUT_MS = 250;
+const FORBIDDEN_PATH_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function isUuid(value: string): boolean {
   return UUID_RE.test(value);
@@ -44,15 +43,13 @@ function asString(value: unknown): string {
 function interpolateString(template: string, ctx: Record<string, unknown>): string {
   return replacePlaceholders(template, (rawKey) => {
     const key = rawKey.trim();
-    const envMatch = /^env\.([A-Za-z_][A-Za-z0-9_]*)$/.exec(key);
-    if (envMatch) {
-      const v = process.env[envMatch[1]];
-      return v !== undefined ? v : '';
-    }
+    if (!key || key.startsWith('env.')) return '';
     const parts = key.replace(/\[(\w+)\]/g, '.$1').split('.').filter(Boolean);
     let cur: unknown = ctx;
     for (const p of parts) {
+      if (FORBIDDEN_PATH_SEGMENTS.has(p)) return '';
       if (cur === null || cur === undefined || typeof cur !== 'object') return '';
+      if (!Object.prototype.hasOwnProperty.call(cur, p)) return '';
       cur = (cur as Record<string, unknown>)[p];
     }
     if (cur === null || cur === undefined) return '';
@@ -436,26 +433,12 @@ async function executeAssign(
   };
 }
 
-function executeScript(state: AutomationScriptActionState, ctx: Record<string, unknown>): NativeActionResult {
-  if ((state.runtime || 'js') !== 'js') {
-    return { ok: false, message: `Unsupported script runtime "${state.runtime}"` };
-  }
-  const code = state.code || '';
-  try {
-    const wrapped = `"use strict";\nresult = (function () {\n${code}\n})();`;
-    const script = new vm.Script(wrapped, { filename: 'catalog-automation-script.js' });
-    const sandbox = {
-      request: ctx.request ?? {},
-      state: ctx.state ?? {},
-      response: ctx.response ?? {},
-      result: undefined as unknown,
-      console: { log() {}, warn() {}, error() {}, info() {} },
-    };
-    script.runInContext(vm.createContext(sandbox), { timeout: SCRIPT_TIMEOUT_MS });
-    return { ok: true, message: 'Script completed', result: sandbox.result };
-  } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : String(err) };
-  }
+function executeScript(_state: AutomationScriptActionState, _ctx: Record<string, unknown>): NativeActionResult {
+  return {
+    ok: false,
+    message:
+      'Script execution (action.script) is disabled for security reasons. Use declarative states (variables.set, decision.advanced, action.rest, action.ticket, action.assign, action.notification) instead.',
+  };
 }
 
 export async function executeNativeLibraryState(params: {

@@ -21,18 +21,17 @@ export default function Login() {
   const ssoErrorParam = searchParams.get('sso_error');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState(() =>
-    ssoErrorParam ? decodeURIComponent(ssoErrorParam) : '',
-  );
+  const [error, setError] = useState(() => ssoErrorParam ?? '');
   const [seenSsoError, setSeenSsoError] = useState(ssoErrorParam);
   const [loading, setLoading] = useState(false);
   const [ssoEnabled, setSsoEnabled] = useState(false);
   const [ssoProvider, setSsoProvider] = useState('OpenID');
   const [localLoginEnabled, setLocalLoginEnabled] = useState(true);
+  const [demoLoginEnabled, setDemoLoginEnabled] = useState(false);
 
   if (ssoErrorParam && ssoErrorParam !== seenSsoError) {
     setSeenSsoError(ssoErrorParam);
-    setError(decodeURIComponent(ssoErrorParam));
+    setError(ssoErrorParam);
   }
 
   // If user is already logged in (e.g. from sso_token), redirect
@@ -53,6 +52,9 @@ export default function Login() {
         if (cfg.provider_name) setSsoProvider(cfg.provider_name);
         if (typeof cfg.local_login_enabled === 'boolean') {
           setLocalLoginEnabled(cfg.local_login_enabled);
+        }
+        if (typeof cfg.demo_login_enabled === 'boolean') {
+          setDemoLoginEnabled(cfg.demo_login_enabled);
         }
       })
       .catch(() => { /* SSO not available */ });
@@ -181,7 +183,7 @@ export default function Login() {
                 </button>
               </form>
 
-              {!hideDemoLoginCredentials && (
+              {!hideDemoLoginCredentials && demoLoginEnabled && (
                 <div className="mt-6 pt-5 border-t border-gray-100">
                   <p className="text-xs text-gray-400 text-center mb-2">{tAuth('demoCredentials')}</p>
                   <div className="grid grid-cols-3 gap-2">

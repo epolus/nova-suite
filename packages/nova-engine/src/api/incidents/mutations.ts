@@ -547,12 +547,49 @@ export async function updateIncident(
     if (olaDue && !olaResponded) updates.ola_responded_at = new Date().toISOString();
   }
 
+  const ALLOWED_INCIDENT_COLUMNS = new Set([
+    'title',
+    'description',
+    'status',
+    'impact',
+    'urgency',
+    'priority',
+    'assigned_to',
+    'assignment_group_id',
+    'caller_id',
+    'contact_info',
+    'service_id',
+    'configuration_item_id',
+    'category',
+    'subcategory',
+    'category_id',
+    'closure_category_id',
+    'resolution_code',
+    'resolution_code_id',
+    'pending_reason',
+    'resolution_notes',
+    'resolved_at',
+    'closed_at',
+    'responded_at',
+    'response_due_at',
+    'sla_due_at',
+    'sla_paused_at',
+    'sla_paused_ms',
+    'ola_group_id',
+    'ola_response_due_at',
+    'ola_resolution_due_at',
+    'ola_responded_at',
+    'ola_paused_at',
+    'ola_paused_ms',
+  ]);
+
   // Build dynamic UPDATE
   const setClauses: string[] = [];
   const params: unknown[] = [];
   let idx = 0;
 
   for (const [key, value] of Object.entries(updates)) {
+    if (!ALLOWED_INCIDENT_COLUMNS.has(key)) continue;
     idx++;
     setClauses.push(`${key} = $${idx}`);
     params.push(value);

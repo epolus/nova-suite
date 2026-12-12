@@ -109,6 +109,24 @@ export const createChangeTypeSchema = z.object({
 
 export const updateChangeTypeSchema = createChangeTypeSchema.partial();
 
+export const createStandardTemplateSchema = z.object({
+  change_type_id: uuidSchema,
+  name: z.string().min(1).max(255),
+  description: z.string().max(5000).nullable().optional(),
+  category: z.string().max(100).nullable().optional(),
+  implementation_plan_template: z.string().max(20000).nullable().optional(),
+  backout_plan_template: z.string().max(20000).nullable().optional(),
+  test_plan_template: z.string().max(20000).nullable().optional(),
+  pre_assessed_risk: z.enum(['low', 'medium', 'high', 'very_high']).optional(),
+  automated: z.boolean().optional(),
+  automation_script: z.string().max(20000).nullable().optional(),
+  usage_count: z.number().int().min(0).optional(),
+  success_rate: z.number().min(0).max(100).nullable().optional(),
+  is_active: z.boolean().optional(),
+});
+
+export const updateStandardTemplateSchema = createStandardTemplateSchema.partial();
+
 export const createCabMeetingSchema = z.object({
   title: z.string().min(1).max(255),
   scheduled_at: z.string(),

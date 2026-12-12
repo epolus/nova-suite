@@ -27,6 +27,13 @@ declare global {
 
 const DATE_FORMATS = ['DD.MM.YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'] as const;
 
+function sanitizeUserRoles(roles: string[]): string[] {
+  const filtered = roles
+    .map((r) => r.trim())
+    .filter((r) => r.length > 0 && r.toLowerCase() !== 'system');
+  return filtered.length > 0 ? filtered : ['user'];
+}
+
 type AuthLookup =
   | { kind: 'user'; user: AuthUser }
   | { kind: 'reject'; status: number; error: string }
@@ -59,7 +66,7 @@ async function lookupCookieUser(sessionId: string): Promise<AuthLookup> {
       display_name: access.display_name,
       time_format: access.time_format === '12h' ? '12h' : '24h',
       date_format: dateFormat,
-      roles: access.roles.length > 0 ? access.roles : ['user'],
+      roles: sanitizeUserRoles(access.roles),
       sid: sessionId,
     },
   };
@@ -100,7 +107,7 @@ async function lookupBearerUser(token: string, source: string): Promise<AuthLook
   if (!access.session_valid) {
     return { kind: 'reject', status: 401, error: 'Session expired, please sign in again' };
   }
-  payload.roles = access.roles.length > 0 ? access.roles : ['user'];
+  payload.roles = sanitizeUserRoles(access.roles);
   return { kind: 'user', user: payload };
 }
 
@@ -190,13 +197,15 @@ export async function setTenantRLS(req: Request, _res: Response, next: NextFunct
     // Set session-level GUC variables so RLS policies pick up the tenant
     const client = await db.getClient();
     try {
-      await db.setTenantContext(client, req.user.tenant_id, req.user.id, req.user.roles.join(','));
+      await db.setTenantContext(client, req.user.tenant_id, req.user.id, req.user.roles.join(','), {
+        isSystemWorker: false,
+      });
       // Attach client to request for downstream use
       req._dbClient = client;
       req._dbClientAcquiredAt = Date.now();
       db.bindRequestClient(client, () => next());
     } catch (err) {
-      client.release();
+      client.release(err instanceof Error ? err : new Error(String(err)));
       throw err;
     }
   } catch (err) {

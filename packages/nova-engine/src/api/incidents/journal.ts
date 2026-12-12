@@ -23,6 +23,10 @@ export async function getJournal(
   client: PoolClient,
   incidentId: string,
 ): Promise<{ entries: unknown[]; queryMs: number; rowCount: number | null }> {
+  const parent = await client.query('SELECT 1 FROM incidents WHERE id = $1', [incidentId]);
+  if (parent.rows.length === 0) {
+    throw NotFound('Incident not found');
+  }
   const queryStart = Date.now();
   const result = await client.query(
     `SELECT j.*, u.display_name AS author_name

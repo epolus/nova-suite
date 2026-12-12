@@ -90,9 +90,28 @@ export default function AlertDetailPage() {
               </Field>
               <Field label={t('definition')}>{alert.definition_name || '—'}</Field>
               <Field label={t('sourceUrl')}>
-                {alert.source_url
-                  ? <a className="text-indigo-600 hover:text-indigo-800 break-all" href={alert.source_url} target="_blank" rel="noreferrer">{alert.source_url}</a>
-                  : '—'}
+                {(() => {
+                  const raw = alert.source_url?.trim();
+                  if (!raw) return '—';
+                  try {
+                    const parsed = new URL(raw);
+                    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                      return (
+                        <a
+                          className="text-indigo-600 hover:text-indigo-800 break-all"
+                          href={parsed.toString()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {parsed.toString()}
+                        </a>
+                      );
+                    }
+                  } catch {
+                    // fall through to plain text for non-HTTP(S) URLs
+                  }
+                  return <span className="break-all text-gray-600">{raw}</span>;
+                })()}
               </Field>
             </div>
             {alert.suppressed_reason && (

@@ -11,7 +11,7 @@ import {
   updateAssetSchema,
 } from '../../domain/schemas';
 import { parameterizedSet } from '../../data/parameterized-set';
-import { hasChangeRole, hasProblemRole, isAdminRole } from '../roles';
+import { hasAnyRole, hasChangeRole, hasProblemRole, isAdminRole } from '../roles';
 import { loadCustomFieldsMap, upsertCustomFields } from '../../domain/custom-fields';
 import {
   assignAsset,
@@ -22,12 +22,24 @@ import {
 const router = Router();
 router.use(authenticate, setTenantRLS, releaseTenantClient);
 
+function canReadAssets(req: Request): boolean {
+  return hasAnyRole(req, [
+    'admin',
+    'fulfiller',
+    'configuration_manager',
+    'change_manager',
+    'problem',
+    'problem_manager',
+  ]);
+}
+
 function canManageAssets(req: Request): boolean {
   return isAdminRole(req) || hasChangeRole(req) || hasProblemRole(req);
 }
 
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    if (!canReadAssets(req)) throw new AppError(403, 'Insufficient permissions');
     const client = getRequestClient(req);
     const conditions = ['a.tenant_id = current_tenant_id()'];
     const params: unknown[] = [];
@@ -109,6 +121,7 @@ router.post('/', validateBody(createAssetSchema), async (req: Request, res: Resp
 
 router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    if (!canReadAssets(req)) throw new AppError(403, 'Insufficient permissions');
     const client = getRequestClient(req);
     const row = await client.query(
       `SELECT a.*, u.display_name AS owner_name, ci.display_name AS linked_ci_name

@@ -17,7 +17,10 @@ const tenantAls = new AsyncLocalStorage<TenantClientStore>();
 
 export const CLEAR_TENANT_CONTEXT_SQL = `SELECT set_config('app.current_tenant_id', '', false),
             set_config('app.current_user_id', '', false),
-            set_config('app.current_user_roles', '', false)`;
+            set_config('app.current_user_roles', '', false),
+            set_config('app.is_system_worker', 'false', false)`;
+
+const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
 
 const pool = new Pool({
   host: config.db.host,
@@ -78,14 +81,25 @@ export async function setTenantContext(
   tenantId: string,
   userId: string,
   userRoles: string,
+  options?: { isSystemWorker?: boolean },
 ): Promise<void> {
+  const isSystemWorker =
+    options?.isSystemWorker ?? (userId === SYSTEM_USER_ID && userRoles.trim() === 'system');
+  const sanitizedRoles = isSystemWorker
+    ? userRoles
+    : userRoles
+        .split(',')
+        .map((r) => r.trim())
+        .filter((r) => r.length > 0 && r.toLowerCase() !== 'system')
+        .join(',');
   // Use set_config with false = session-level (persists on this connection).
   // Using true would be transaction-local and get discarded without BEGIN/COMMIT.
   await client.query(
     `SELECT set_config('app.current_tenant_id', $1, false),
             set_config('app.current_user_id', $2, false),
-            set_config('app.current_user_roles', $3, false)`,
-    [tenantId, userId, userRoles],
+            set_config('app.current_user_roles', $3, false),
+            set_config('app.is_system_worker', $4, false)`,
+    [tenantId, userId, sanitizedRoles, isSystemWorker ? 'true' : 'false'],
   );
 }
 

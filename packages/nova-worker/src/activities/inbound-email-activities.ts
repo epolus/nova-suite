@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
-import { loadCredentialSecretsBySlugs } from '@nova-suite/shared/node';
+import { assertPublicHost, loadCredentialSecretsBySlugs } from '@nova-suite/shared/node';
 import { config } from '../config';
-import { query, withTenantContext } from '../db';
+import { listTenants, withTenantContext } from '../db';
 import { throwIfActivityCancelled, withActivityHeartbeat } from './activity-context';
 
 type MailboxPollRow = {
@@ -119,6 +119,7 @@ async function pollOneMailbox(tenantId: string, mailbox: MailboxPollRow): Promis
   const cfg = parseMailboxConfig(mailbox.config);
   const host = String(cfg.host || cfg.imap_host || '').trim();
   if (!host) throw new Error(`Mailbox ${mailbox.address} config.host is required`);
+  await assertPublicHost(host);
   const port = Number(cfg.port || cfg.imap_port || 993);
   const secure = cfg.secure !== false && cfg.tls !== false;
   const folder = String(cfg.mailbox || cfg.folder || 'INBOX');
@@ -257,7 +258,7 @@ export async function pollInboundEmailMailboxes(): Promise<{
     return { tenants: 0, mailboxes: 0, fetched: 0, errors: 0 };
   }
 
-  const tenants = await query<{ id: string }>('SELECT id FROM tenants');
+  const tenants = await listTenants();
   let mailboxes = 0;
   let fetched = 0;
   let errors = 0;

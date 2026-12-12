@@ -35,7 +35,8 @@ export async function withTenantContext<T>(
     await client.query(
       `SELECT set_config('app.current_tenant_id', $1::text, false),
               set_config('app.current_user_id', '00000000-0000-0000-0000-000000000000', false),
-              set_config('app.current_user_roles', 'system', false)`,
+              set_config('app.current_user_roles', 'system', false),
+              set_config('app.is_system_worker', 'true', false)`,
       [tenantId],
     );
     return await fn(client);
@@ -45,7 +46,8 @@ export async function withTenantContext<T>(
       await client.query(
         `SELECT set_config('app.current_tenant_id', '', false),
                 set_config('app.current_user_id', '', false),
-                set_config('app.current_user_roles', '', false)`,
+                set_config('app.current_user_roles', '', false),
+                set_config('app.is_system_worker', 'false', false)`,
       );
     } catch (err) {
       // Never return a connection that may still carry this tenant's context.
@@ -53,6 +55,13 @@ export async function withTenantContext<T>(
     }
     client.release(resetError);
   }
+}
+
+export async function listTenants(): Promise<Array<{ id: string }>> {
+  return withTenantContext('00000000-0000-0000-0000-000000000000', async (client) => {
+    const result = await client.query<{ id: string }>('SELECT id FROM tenants');
+    return result.rows;
+  });
 }
 
 export function assertRuntimeRoleCannotBypassRls(): Promise<void> {

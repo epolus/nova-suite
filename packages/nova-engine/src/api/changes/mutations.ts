@@ -298,11 +298,48 @@ export async function updateChange(
       await assertRequiredChecklistsComplete(client, 'change', changeId);
     }
   }
+  const ALLOWED_CHANGE_COLUMNS = new Set([
+    'change_type_id',
+    'standard_change_id',
+    'category',
+    'title',
+    'description',
+    'reason_for_change',
+    'stage',
+    'status',
+    'risk_level',
+    'impact',
+    'impact_description',
+    'implementation_plan',
+    'backout_plan',
+    'test_plan',
+    'requested_by',
+    'assigned_to',
+    'assignment_group_id',
+    'service_id',
+    'scheduled_start',
+    'scheduled_end',
+    'actual_start',
+    'actual_end',
+    'downtime_required',
+    'maintenance_window',
+    'implementation_notes',
+    'success',
+    'failure_category',
+    'planned_downtime_minutes',
+    'actual_downtime_minutes',
+    'related_problem_id',
+    'related_incident_id',
+    'priority',
+    'business_justification',
+    'estimated_cost',
+    'review_notes',
+  ]);
   const sets: string[] = [];
   const vals: unknown[] = [];
   let i = 1;
   for (const [k, v] of Object.entries(updates)) {
-    if (k === 'affected_cis') continue;
+    if (k === 'affected_cis' || !ALLOWED_CHANGE_COLUMNS.has(k)) continue;
     if (k === 'status') {
       sets.push(`status = $${i++}::change_status_enum`);
     } else if (k === 'stage') {
