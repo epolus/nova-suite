@@ -36,13 +36,15 @@ cp .env.example .env
 docker compose up -d
 ```
 
+Published ports bind to `127.0.0.1` by default. Set `HOST_BIND_IP=0.0.0.0` in `.env` when another machine should reach them.
+
 This starts:
 - **PostgreSQL 18** — database with schema auto-initialized
 - **Nova Engine** — the API server on port 4000
 - **Nova Worker** — Temporal worker for fulfillment, imports, and notifications
-- **Temporal** — workflow engine on port 7233
+- **Temporal** — workflow engine on port 7233, using the `temporal` database role
 - **Temporal UI** — workflow dashboard on port 8080
-- **Caddy** — reverse proxy on ports 80/443
+- **Caddy** — reverse proxy on host ports 80/443 (container ports 8080/8443)
 - **Nova Web** — React SPA served through Caddy on port 80
 
 ## Step 3: Verify

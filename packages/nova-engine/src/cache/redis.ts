@@ -185,6 +185,42 @@ export function resetCacheMetrics(): void {
   lastErrorMessage = null;
 }
 
+export async function redisIncrWindow(key: string, ttlSeconds: number): Promise<number | null> {
+  try {
+    const c = await getClient();
+    if (!c) return null;
+    const hits = await c.incr(key);
+    if (hits === 1) await c.expire(key, Math.max(1, ttlSeconds));
+    return hits;
+  } catch (err) {
+    markError(err);
+    logger.warn({ err, key }, 'Redis INCR failed');
+    return null;
+  }
+}
+
+export async function redisDecr(key: string): Promise<void> {
+  try {
+    const c = await getClient();
+    if (!c) return;
+    await c.decr(key);
+  } catch (err) {
+    markError(err);
+    logger.warn({ err, key }, 'Redis DECR failed');
+  }
+}
+
+export async function redisDel(key: string): Promise<void> {
+  try {
+    const c = await getClient();
+    if (!c) return;
+    await c.del(key);
+  } catch (err) {
+    markError(err);
+    logger.warn({ err, key }, 'Redis DEL failed');
+  }
+}
+
 export async function cacheShutdown(): Promise<void> {
   try {
     if (connectPromise) await connectPromise;

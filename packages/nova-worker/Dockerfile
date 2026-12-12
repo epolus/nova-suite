@@ -1,14 +1,16 @@
 # ─── Nova Worker – Multi-stage Docker Build ───
-# Uses node:26-slim (Debian) because @temporalio/worker requires glibc
-FROM node:26-slim AS base
+# Uses node:24-slim (Debian) because @temporalio/worker requires glibc
+FROM node:24-slim AS base
 WORKDIR /app
 
 # ─── Dependencies ───
 FROM base AS deps
 COPY package.json package-lock.json ./
-COPY packages/nova-worker/package.json packages/nova-worker/package.json
 COPY packages/nova-shared/package.json packages/nova-shared/package.json
-RUN npm install --workspaces --include-workspace-root=false
+COPY packages/nova-engine/package.json packages/nova-engine/package.json
+COPY packages/nova-worker/package.json packages/nova-worker/package.json
+COPY packages/nova-web/package.json packages/nova-web/package.json
+RUN npm ci
 
 # ─── Build ───
 FROM deps AS build
@@ -29,6 +31,8 @@ COPY --from=deps /app /app
 COPY --from=build /app/packages/nova-worker/dist /app/packages/nova-worker/dist
 COPY --from=build /app/packages/nova-worker/package.json /app/packages/nova-worker/package.json
 COPY --from=build /app/packages/nova-shared /app/packages/nova-shared
+
+RUN npm prune --omit=dev
 
 RUN groupadd -g 1001 nodejs && \
     useradd -u 1001 -g nodejs -s /bin/sh nova

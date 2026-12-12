@@ -106,6 +106,7 @@ Nova Suite provides a complete service management solution — service catalog, 
 
 ### Security & Identity
 - Multi-tenant architecture with PostgreSQL Row-Level Security
+- MSP tenant lifecycle for `platform_admin`, with tenant resolution by subdomain, host, or slug
 - JWT-based authentication
 - SSO via OpenID Connect providers (Google-first) with auto-provisioning
 - Role-based access control (admin, fulfiller, user, plus practice roles such as change_manager, event_operator, event_manager, on_call_admin, and on_call)
@@ -120,7 +121,7 @@ Nova Suite provides a complete service management solution — service catalog, 
 | Database       | PostgreSQL 18 with Row-Level Security   |
 | Auth           | JWT + OpenID Connect (Google-ready)     |
 | Workflows      | Temporal                                |
-| Web Server     | Caddy (reverse proxy, auto-TLS)         |
+| Web Server     | Caddy (reverse proxy; TLS at the edge)  |
 | Orchestration  | Docker Compose                          |
 
 ## Quick Start
@@ -249,7 +250,7 @@ In Entra app registration, add a Web redirect URI that exactly matches `OIDC_RED
 
 | Service        | Port  | Description                          |
 |----------------|-------|--------------------------------------|
-| Caddy          | 80    | Reverse proxy — main entry point     |
+| Caddy          | 80    | Reverse proxy — main entry point (container listens on 8080) |
 | Nova Web       | 3000  | React SPA (served via Caddy)         |
 | Nova Engine    | 4000  | Backend REST API                     |
 | Nova Worker    | —     | Temporal worker (fulfillment, sync, notifications) |
@@ -429,8 +430,10 @@ All endpoints are prefixed with `/api`. Full interactive documentation is availa
 | `/api/rota/on-call`                 | GET             | View              | Covering shift for a group at a time   |
 | `/api/settings/theme`               | GET             | None              | Public theming (e.g. login page)       |
 | `/api/settings`                     | GET/PUT         | Admin             | List / bulk-update tenant settings     |
+| `/api/settings/providers/:kind`     | GET/PUT         | Admin             | Tenant OIDC, SMTP, or AI provider settings |
+| `/api/platform/tenants`             | GET/POST        | Platform admin    | List or provision tenants              |
 
-**Roles:** Admin = full access, Fulfiller (FF) = incident/request management, Configuration Manager (CM) = CMDB editing, User = self-service only. Practice roles such as `change_manager`, `event_operator`, `event_manager`, `on_call_admin`, and `on_call` gate those queues. The table is a **sample**; use `/docs` for every route (changes, problems, knowledge, major incidents, alerts, assets, improvements, cart, search, …).
+**Roles:** Admin = full access, Fulfiller (FF) = incident/request management, Configuration Manager (CM) = CMDB editing, User = self-service only, Platform admin = tenant lifecycle at `/admin/tenants`. Practice roles such as `change_manager`, `event_operator`, `event_manager`, `on_call_admin`, and `on_call` gate those queues. The table is a **sample**; use `/docs` for every route (changes, problems, knowledge, major incidents, alerts, assets, improvements, cart, search, …).
 
 ## Documentation
 

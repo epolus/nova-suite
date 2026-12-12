@@ -1,10 +1,12 @@
-FROM node:26-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-COPY packages/nova-web/package.json packages/nova-web/package.json
 COPY packages/nova-shared/package.json packages/nova-shared/package.json
+COPY packages/nova-engine/package.json packages/nova-engine/package.json
+COPY packages/nova-worker/package.json packages/nova-worker/package.json
+COPY packages/nova-web/package.json packages/nova-web/package.json
 # Root package.json overrides pin react / @types/react to a single version across workspaces
-RUN npm install --workspaces --include-workspace-root=false
+RUN npm ci
 COPY packages/nova-shared/tsconfig.json packages/nova-shared/tsconfig.json
 COPY packages/nova-shared/tsconfig.esm.json packages/nova-shared/tsconfig.esm.json
 COPY packages/nova-shared/tsconfig.cjs.json packages/nova-shared/tsconfig.cjs.json
@@ -25,4 +27,11 @@ RUN npm run -w packages/nova-shared build && npm run -w packages/nova-web build
 FROM caddy:2-alpine
 COPY --from=build /app/packages/nova-web/dist /srv
 COPY packages/nova-web/Caddyfile /etc/caddy/Caddyfile
+RUN addgroup -g 1001 -S nova && adduser -S -u 1001 -G nova nova \
+ && mkdir -p /data/caddy /config/caddy \
+ && chown -R nova:nova /data /config /srv /etc/caddy
+ENV XDG_DATA_HOME=/data XDG_CONFIG_HOME=/config
+USER nova
 EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+  CMD wget -q --spider http://127.0.0.1:3000/ || exit 1

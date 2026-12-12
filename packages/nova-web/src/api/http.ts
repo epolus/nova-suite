@@ -71,7 +71,14 @@ async function errorFromResponse(res: Response): Promise<Error> {
 
 /** Raw fetch against the API with session handling; use for streams and binary bodies. */
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const res = await fetch(`${BASE}${path}`, { ...init, credentials: 'same-origin' });
+  const headers = new Headers(init.headers);
+  try {
+    const actAs = localStorage.getItem('nova_act_as_tenant');
+    if (actAs) headers.set('X-Act-As-Tenant', actAs);
+  } catch {
+    // storage unavailable
+  }
+  const res = await fetch(`${BASE}${path}`, { ...init, headers, credentials: 'same-origin' });
   if (res.status === 401) {
     notifyUnauthorized(path);
     throw new Error('Unauthorized');

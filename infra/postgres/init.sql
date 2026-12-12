@@ -72,9 +72,12 @@ CREATE TABLE tenants (
   name        text NOT NULL,
   slug        text NOT NULL UNIQUE,
   settings    jsonb NOT NULL DEFAULT '{}',
+  status      text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'offboarded')),
+  host        text,
   created_at  timestamptz NOT NULL DEFAULT now(),
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX uq_tenants_host ON tenants (host) WHERE host IS NOT NULL;
 CREATE INDEX idx_tenants_settings_gin ON tenants USING gin (settings);
 
 -- ============================================================
@@ -1251,7 +1254,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.48', 'session_cookie_lookup'),
   ('v00.01.49', 'ci_class_hierarchy'),
   ('v00.01.50', 'security_rls_hardening'),
-  ('v00.01.51', 'reliability_indexes');
+  ('v00.01.51', 'reliability_indexes'),
+  ('v00.01.52', 'msp_tenancy');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -3058,6 +3062,7 @@ CREATE TABLE tenant_credentials (
   label           text NOT NULL,
   description     text,
   secret_enc      bytea NOT NULL,
+  key_version     integer NOT NULL DEFAULT 1,
   created_by      uuid REFERENCES users(id),
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz NOT NULL DEFAULT now(),
@@ -4490,6 +4495,104 @@ CREATE INDEX IF NOT EXISTS idx_service_categories_name_trgm ON service_categorie
 CREATE INDEX IF NOT EXISTS idx_workflow_start_jobs_dispatch_ready
   ON workflow_start_jobs(status, next_attempt_at)
   WHERE status IN ('pending', 'processing');
+
+CREATE TABLE tenant_provider_settings (
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  kind        text NOT NULL CHECK (kind IN ('oidc', 'smtp', 'ai')),
+  config      jsonb NOT NULL DEFAULT '{}',
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, kind)
+);
+
+CREATE OR REPLACE FUNCTION lookup_tenant_by_slug(p_slug text)
+RETURNS TABLE (id uuid, status text, slug text, host text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT t.id, t.status, t.slug, t.host
+  FROM tenants t
+  WHERE lower(t.slug) = lower(p_slug)
+  LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION lookup_tenant_by_host(p_host text)
+RETURNS TABLE (id uuid, status text, slug text, host text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT t.id, t.status, t.slug, t.host
+  FROM tenants t
+  WHERE t.host IS NOT NULL AND lower(t.host) = lower(p_host)
+  LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION lookup_tenant_status(p_id uuid)
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT status FROM tenants WHERE id = p_id
+$$;
+
+CREATE OR REPLACE FUNCTION platform_list_tenants()
+RETURNS TABLE (id uuid, name text, slug text, status text, host text, created_at timestamptz)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT current_user_has_role('platform_admin') THEN
+    RAISE EXCEPTION 'platform_admin required';
+  END IF;
+  RETURN QUERY
+    SELECT t.id, t.name, t.slug, t.status, t.host, t.created_at
+    FROM tenants t
+    ORDER BY t.name;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION platform_provision_tenant(p_name text, p_slug text, p_host text)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  created uuid;
+BEGIN
+  IF NOT current_user_has_role('platform_admin') THEN
+    RAISE EXCEPTION 'platform_admin required';
+  END IF;
+  INSERT INTO tenants (name, slug, host, status)
+  VALUES (p_name, lower(p_slug), NULLIF(lower(p_host), ''), 'active')
+  RETURNING id INTO created;
+  RETURN created;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION platform_set_tenant_status(p_id uuid, p_status text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT current_user_has_role('platform_admin') THEN
+    RAISE EXCEPTION 'platform_admin required';
+  END IF;
+  IF p_status NOT IN ('active', 'suspended', 'offboarded') THEN
+    RAISE EXCEPTION 'invalid tenant status';
+  END IF;
+  UPDATE tenants SET status = p_status, updated_at = now() WHERE id = p_id;
+END;
+$$;
 
 -- ============================================================
 -- DONE SCHEMA READY

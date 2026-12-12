@@ -8,7 +8,9 @@
     "build": "tsc",
     "start": "node dist/worker.js",
     "dev": "tsx watch src/worker.ts",
-    "test": "vitest run src"
+    "test": "vitest run src",
+    "lint": "npm run build --prefix ../nova-shared && tsc --noEmit --pretty false",
+    "typecheck": "npm run build --prefix ../nova-shared && tsc --noEmit"
   },
   "dependencies": {
     "@nova-suite/shared": "0.1.6",
@@ -22,6 +24,7 @@
     "ssh2-sftp-client": "^13.0.1"
   },
   "devDependencies": {
+    "@temporalio/testing": "^1.28.0",
     "@types/mailparser": "^3.10.0",
     "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",

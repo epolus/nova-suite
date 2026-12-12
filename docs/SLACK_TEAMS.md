@@ -2,7 +2,7 @@
 
 Nova Suite posts incident notifications into Slack or Microsoft Teams, keeps later messages on the same incident, and writes a reply back to the incident journal.
 
-Schema `v00.01.21` or later is required (current is `v00.01.49`). On an older database, apply `infra/postgres/migrations/v00.01.21__chat_threads.sql` and set `DB_SCHEMA_VERSION` to the highest applied migration before using this. A mismatch puts the API in degraded mode and stops the worker.
+Schema `v00.01.21` or later is required (current is `v00.01.52`). On an older database, apply `infra/postgres/migrations/v00.01.21__chat_threads.sql` and set `DB_SCHEMA_VERSION` to the highest applied migration before using this. A schema older than `DB_MIN_SCHEMA_VERSION` puts the API in degraded mode and stops the worker.
 
 Configuration is admin-only: **Admin → Notification Workflows** (`/admin/notification-config`).
 
@@ -28,7 +28,7 @@ Nova Suite only posts to public `http` or `https` URLs. Private, link-local, and
 
 Generic inbound calls, and any Teams inbound call, authenticate with `NOVA_INBOUND_WEBHOOK_SECRET`. Set it on **nova-engine** and recreate that container. Slack Events do not use this secret; they use the signing secret below.
 
-Do not store this value in tenant settings. `GET /api/settings/theme` returns every setting for the default tenant without authentication.
+Do not store this value in tenant settings. `GET /api/settings/theme` returns the public theme keys for the tenant resolved from the request host or `X-Tenant-Slug` without authentication.
 
 The older `POST /api/webhooks/inbound/journal` route still accepts the same secret. New chat traffic uses `/api/webhooks/inbound/chat`.
 

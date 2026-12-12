@@ -33,6 +33,9 @@ import {
 } from './temporal/workflows';
 import { metricsHandler, metricsMiddleware } from './observability/metrics';
 import { requireSameOrigin } from './middleware/csrf';
+import { TenantRateLimitStore } from './middleware/rate-limit-store';
+import { rateLimitTenantKey } from './tenancy/resolve';
+import { ipKeyGenerator } from 'express-rate-limit';
 
 type SchemaRuntimeStatus = {
   compatible: boolean;
@@ -77,11 +80,17 @@ app.use(express.json({
 }));
 app.use(metricsMiddleware);
 
+const tenantScopedKey = (req: express.Request): string =>
+  `${rateLimitTenantKey(req)}:${ipKeyGenerator(req.ip ?? 'anonymous')}`;
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  store: new TenantRateLimitStore('auth'),
+  passOnStoreError: true,
+  keyGenerator: tenantScopedKey,
   message: { error: 'Too many authentication attempts. Please retry later.' },
 });
 const mutatingLimiter = rateLimit({
@@ -89,6 +98,9 @@ const mutatingLimiter = rateLimit({
   max: 240,
   standardHeaders: true,
   legacyHeaders: false,
+  store: new TenantRateLimitStore('mutate'),
+  passOnStoreError: true,
+  keyGenerator: tenantScopedKey,
   message: { error: 'Rate limit exceeded. Please slow down and retry.' },
 });
 const metricsLimiter = rateLimit({
@@ -96,6 +108,9 @@ const metricsLimiter = rateLimit({
   max: 120,
   standardHeaders: true,
   legacyHeaders: false,
+  store: new TenantRateLimitStore('metrics'),
+  passOnStoreError: true,
+  keyGenerator: tenantScopedKey,
   message: { error: 'Too many metrics requests. Please retry later.' },
 });
 app.use('/api', requireSameOrigin);

@@ -17,6 +17,8 @@ import { recordAuditEvent } from '../../audit/events';
 import { getClientIp } from '../../middleware/client-ip';
 import { evaluateSsoEmail } from './sso-policy';
 import { OneTimeStore } from '../../auth/one-time-store';
+import { resolveLoginTenant } from '../../tenancy/resolve';
+import { loadTenantProvider } from '../../tenancy/providers';
 
 const router = Router();
 
@@ -59,12 +61,36 @@ function normalizeClaims(claims: OidcClaims): OidcClaims {
   };
 }
 
-async function getOidcMetadata(): Promise<OidcMetadata> {
-  if (cachedMetadata && Date.now() - metadataFetchedAt < METADATA_TTL) {
+type OidcRuntime = {
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  scope: string;
+  enabled: boolean;
+};
+
+async function oidcForRequest(req: Request): Promise<OidcRuntime> {
+  const tenant = await resolveLoginTenant(req);
+  const stored = await loadTenantProvider(tenant.id, 'oidc').catch(() => null);
+  const issuer = String(stored?.issuer || config.oidc.issuer);
+  const clientId = String(stored?.clientId || stored?.client_id || config.oidc.clientId);
+  return {
+    issuer,
+    clientId,
+    clientSecret: String(stored?.clientSecret || stored?.client_secret || config.oidc.clientSecret),
+    redirectUri: String(stored?.redirectUri || stored?.redirect_uri || config.oidc.redirectUri),
+    scope: String(stored?.scope || config.oidc.scope),
+    enabled: Boolean(issuer && clientId),
+  };
+}
+
+async function getOidcMetadata(issuerOverride?: string): Promise<OidcMetadata> {
+  const issuer = (issuerOverride || config.oidc.issuer).replace(/\/$/, '');
+  if (!issuerOverride && cachedMetadata && Date.now() - metadataFetchedAt < METADATA_TTL) {
     return cachedMetadata;
   }
 
-  const issuer = config.oidc.issuer.replace(/\/$/, '');
   const url = `${issuer}/.well-known/openid-configuration`;
   logger.info({ url }, 'Fetching OIDC discovery document');
 
@@ -72,9 +98,12 @@ async function getOidcMetadata(): Promise<OidcMetadata> {
   if (!resp.ok) {
     throw new Error(`OIDC discovery failed: ${resp.status} ${resp.statusText}`);
   }
-  cachedMetadata = await resp.json() as OidcMetadata;
-  metadataFetchedAt = Date.now();
-  return cachedMetadata;
+  const metadata = await resp.json() as OidcMetadata;
+  if (!issuerOverride || issuer === config.oidc.issuer.replace(/\/$/, '')) {
+    cachedMetadata = metadata;
+    metadataFetchedAt = Date.now();
+  }
+  return metadata;
 }
 
 function getJwks(metadata: OidcMetadata) {
@@ -88,10 +117,16 @@ function getJwks(metadata: OidcMetadata) {
   return jwks;
 }
 
-async function verifyIdToken(idToken: string, metadata: OidcMetadata, expectedNonce: string): Promise<OidcClaims> {
+async function verifyIdToken(
+  idToken: string,
+  metadata: OidcMetadata,
+  expectedNonce: string,
+  audience = config.oidc.clientId,
+  issuer = config.oidc.issuer,
+): Promise<OidcClaims> {
   const verified = await jwtVerify(idToken, getJwks(metadata), {
-    issuer: metadata.issuer || config.oidc.issuer,
-    audience: config.oidc.clientId,
+    issuer: metadata.issuer || issuer,
+    audience,
   });
   const claims = normalizeClaims(verified.payload as OidcClaims);
   if (!claims.nonce || claims.nonce !== expectedNonce) {
@@ -158,24 +193,30 @@ function timingSafeEqualString(a: string, b: string): boolean {
 }
 
 // ─── GET /sso/config ───
-router.get('/config', (_req: Request, res: ExpressResponse) => {
-  res.json({
-    enabled: config.oidc.enabled,
-    provider_name: config.oidc.providerName,
-    local_login_enabled: config.auth.localLoginEnabled,
-    demo_login_enabled: config.auth.showDemoLoginCredentials,
-  });
+router.get('/config', async (req: Request, res: ExpressResponse, next: NextFunction) => {
+  try {
+    const oidc = await oidcForRequest(req);
+    res.json({
+      enabled: oidc.enabled,
+      provider_name: config.oidc.providerName,
+      local_login_enabled: config.auth.localLoginEnabled,
+      demo_login_enabled: config.auth.showDemoLoginCredentials,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ─── GET /sso/authorize ───
 router.get('/authorize', async (req: Request, res: ExpressResponse, next: NextFunction) => {
   try {
-    if (!config.oidc.enabled) {
+    const oidc = await oidcForRequest(req);
+    if (!oidc.enabled) {
       res.status(400).json({ error: 'SSO is not configured' });
       return;
     }
 
-    const metadata = await getOidcMetadata();
+    const metadata = await getOidcMetadata(oidc.issuer);
     const state = crypto.randomBytes(16).toString('hex');
     const codeVerifier = generateCodeVerifier();
     const nonce = crypto.randomBytes(16).toString('hex');
@@ -190,9 +231,9 @@ router.get('/authorize', async (req: Request, res: ExpressResponse, next: NextFu
 
     const params = new URLSearchParams({
       response_type: 'code',
-      client_id: config.oidc.clientId,
-      redirect_uri: config.oidc.redirectUri,
-      scope: config.oidc.scope,
+      client_id: oidc.clientId,
+      redirect_uri: oidc.redirectUri,
+      scope: oidc.scope,
       state,
       nonce,
       code_challenge: codeChallenge,
@@ -238,18 +279,19 @@ router.get('/callback', async (req: Request, res: ExpressResponse, next: NextFun
       return;
     }
 
-    const metadata = await getOidcMetadata();
+    const oidc = await oidcForRequest(req);
+    const metadata = await getOidcMetadata(oidc.issuer);
 
     // Exchange code for tokens
     const tokenBody = new URLSearchParams({
       grant_type: 'authorization_code',
       code,
-      redirect_uri: config.oidc.redirectUri,
-      client_id: config.oidc.clientId,
+      redirect_uri: oidc.redirectUri,
+      client_id: oidc.clientId,
       code_verifier: pending.codeVerifier,
     });
-    if (config.oidc.clientSecret) {
-      tokenBody.set('client_secret', config.oidc.clientSecret);
+    if (oidc.clientSecret) {
+      tokenBody.set('client_secret', oidc.clientSecret);
     }
 
     const tokenResp = await fetch(metadata.token_endpoint, {
@@ -275,7 +317,7 @@ router.get('/callback', async (req: Request, res: ExpressResponse, next: NextFun
       res.redirect('/login?sso_error=Missing+id_token+in+SSO+response');
       return;
     }
-    let claims: OidcClaims = await verifyIdToken(tokens.id_token, metadata, pending.nonce);
+    let claims: OidcClaims = await verifyIdToken(tokens.id_token, metadata, pending.nonce, oidc.clientId, oidc.issuer);
 
     // Fetch userinfo when key claims are missing from ID token
     if (!claims.sub || !claims.email || !claims.name) {
@@ -322,7 +364,12 @@ router.get('/callback', async (req: Request, res: ExpressResponse, next: NextFun
     const ssoUserColumns = 'id, tenant_id, email, display_name, time_format, date_format, is_active, locked_out';
 
     // Pre-auth subject lookup must bypass RLS (no tenant context yet).
-    const tenantId = config.tenancy.primaryTenantId;
+    const loginTenant = await resolveLoginTenant(req);
+    if (loginTenant.status !== 'active') {
+      res.redirect('/login?sso_error=This+tenant+is+not+available+for+sign-in');
+      return;
+    }
+    const tenantId = loginTenant.id;
     let user = await db.getOne<SsoUser>(
       `SELECT ${ssoUserColumns} FROM lookup_user_for_sso($1, $2)`,
       [ssoSubject, tenantId],

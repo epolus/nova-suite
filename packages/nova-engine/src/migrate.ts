@@ -1,6 +1,12 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { readFileSync } from 'node:fs';
 import { Client } from 'pg';
+
+function migrateSsl(): { rejectUnauthorized: boolean } | undefined {
+  const mode = process.env.POSTGRES_SSLMODE || 'disable';
+  if (mode === 'disable') return undefined;
+  return { rejectUnauthorized: mode === 'verify-full' || mode === 'verify-ca' };
+}
 import {
   auditChecksums,
   listMigrationFiles,
@@ -112,6 +118,7 @@ export async function runMigrations(): Promise<void> {
     database: env('POSTGRES_DB', 'nova'),
     user,
     password: env('POSTGRES_PASSWORD', 'changeme'),
+    ssl: migrateSsl(),
   });
 
   await client.connect();

@@ -23,7 +23,7 @@ Nova Suite follows a monolithic-but-modular architecture. A single Express serve
 
 ### Row-Level Security (RLS)
 
-Every tenant-scoped table has RLS policies enabled and forced. **FORCE ROW LEVEL SECURITY does not apply to superusers.** The Postgres bootstrap role (`POSTGRES_USER`, typically `nova_app`) is a superuser so it can run init scripts and Temporal `CREATEDB`. `nova-engine` and `nova-worker` must connect as `POSTGRES_APP_USER` (`nova_runtime`): `NOSUPERUSER NOBYPASSRLS`. Both processes refuse to start if the connected role can bypass RLS.
+Every tenant-scoped table has RLS policies enabled and forced. **FORCE ROW LEVEL SECURITY does not apply to superusers.** The Postgres bootstrap role (`POSTGRES_USER`, typically `nova_app`) is a superuser so it can run init scripts. Temporal connects as `TEMPORAL_DB_USER` (`temporal`), a non-superuser role with `CREATEDB`. `nova-engine` and `nova-worker` must connect as `POSTGRES_APP_USER` (`nova_runtime`): `NOSUPERUSER NOBYPASSRLS`. Both processes refuse to start if the connected role can bypass RLS.
 
 The application sets session-level GUC variables at the start of each request:
 
@@ -47,6 +47,12 @@ CREATE POLICY tenant_isolation_requests ON requests
   );
 ```
 
+### Tenant resolution
+
+Password login, SSO, and the public theme resolve the tenant from `X-Tenant-Slug`, a tenant subdomain, or an exact `tenants.host` match. When none of those match, the request uses `NOVA_PRIMARY_TENANT_ID`. Suspended and offboarded tenants reject sign-in.
+
+A user with `platform_admin` can list and manage tenants under `/api/platform/tenants`. Sending `X-Act-As-Tenant` switches that request onto another tenant, and the switch is audited.
+
 ### Why Not Schema-Per-Tenant?
 
 - RLS is simpler to manage (one schema, one migration path)
@@ -67,7 +73,8 @@ CREATE POLICY tenant_isolation_requests ON requests
 
 | Table                  | Purpose                                    |
 |------------------------|--------------------------------------------|
-| `tenants`              | Tenant organizations                       |
+| `tenants`              | Tenant organizations, status, slug, and optional host |
+| `tenant_provider_settings` | Tenant-scoped OIDC, SMTP, and AI provider configuration |
 | `users` / `roles`      | Authenticated users and role membership    |
 | `service_categories`   | Catalog organization                       |
 | `service_items`        | Requestable services with dynamic forms    |
@@ -111,7 +118,7 @@ Every table has:
 
 ### OIDC Provider Config
 
-SSO provider behavior is env-driven in the same Express runtime:
+SSO provider behavior uses tenant-stored OIDC settings when present, otherwise the process environment:
 
 - `OIDC_ISSUER`
 - `OIDC_CLIENT_ID`
@@ -129,6 +136,7 @@ This supports Google and Microsoft Entra ID without code-path changes.
 | `admin` | Everything: users, catalog, CMDB, all practice queues |
 | `fulfiller` | Incidents, CMDB, request approval, journal entries |
 | `user` | Browse catalog, submit requests, view own requests |
+| `platform_admin` | MSP tenant lifecycle: provision, suspend, offboard, export, and switch tenants |
 | Practice roles | Examples: `change_manager`, `problem`, `major_incident_manager`, `configuration_manager`, `event_operator` (alert queue), `event_manager` (alert definitions), `data_manager` (retention jobs), `on_call_admin` (manage rota shifts), `on_call` (view rota / be scheduled). Assign under Admin → Roles. |
 
 ## API Design Principles

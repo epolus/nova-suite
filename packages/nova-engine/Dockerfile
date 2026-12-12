@@ -1,13 +1,15 @@
 # ─── Nova Engine – Multi-stage Docker Build ───
-FROM node:26-alpine AS base
+FROM node:24-alpine AS base
 WORKDIR /app
 
 # ─── Dependencies ───
 FROM base AS deps
 COPY package.json package-lock.json ./
-COPY packages/nova-engine/package.json packages/nova-engine/package.json
 COPY packages/nova-shared/package.json packages/nova-shared/package.json
-RUN npm install --workspaces --include-workspace-root=false
+COPY packages/nova-engine/package.json packages/nova-engine/package.json
+COPY packages/nova-worker/package.json packages/nova-worker/package.json
+COPY packages/nova-web/package.json packages/nova-web/package.json
+RUN npm ci
 
 # ─── Build ───
 FROM deps AS build
@@ -29,6 +31,8 @@ COPY --from=build /app/packages/nova-engine/dist /app/packages/nova-engine/dist
 COPY --from=build /app/packages/nova-engine/package.json /app/packages/nova-engine/package.json
 COPY --from=build /app/packages/nova-shared /app/packages/nova-shared
 COPY infra/postgres/migrations /app/infra/postgres/migrations
+
+RUN npm prune --omit=dev
 
 # Non-root user for security. /secrets is created here so that an empty named
 # volume mounted over it inherits nova's ownership and the key generator can write.

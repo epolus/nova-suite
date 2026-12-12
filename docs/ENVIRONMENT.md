@@ -7,9 +7,13 @@ For the complete baseline list, see `.env.example`.
 
 | Variable | Who uses it | Notes |
 |----------|-------------|--------|
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` | Postgres image init, Temporal auto-setup, `nova-migrate`, backups | Bootstrap **superuser**. Never point the API or worker at this role. |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` | Postgres image init, `nova-migrate`, backups, Temporal role setup | Bootstrap **superuser**. Never point the API or worker at this role. |
 | `POSTGRES_APP_USER` / `POSTGRES_APP_PASSWORD` | `nova-engine`, `nova-worker` | Default `nova_runtime`. Must be `NOSUPERUSER NOBYPASSRLS`. Created by `infra/postgres/00-runtime-role.sh`. |
-| `DB_SCHEMA_VERSION` | `nova-engine`, `nova-worker` | Must match `MAX(version)` in `schema_migrations` after `nova-migrate` (current: `v00.01.49`). Mismatch puts the API in degraded mode and stops the worker. |
+| `TEMPORAL_DB_USER` / `TEMPORAL_DB_PASSWORD` | Temporal auto-setup | Default user `temporal`. Non-superuser role with `CREATEDB`. Password defaults to `POSTGRES_PASSWORD`. Created or refreshed by the `temporal-role` one-shot before Temporal starts. |
+| `POSTGRES_SSL` | Postgres server | `off` by default. Set `on` and provide `POSTGRES_SSL_CERT` / `POSTGRES_SSL_KEY` to require TLS. |
+| `POSTGRES_SSLMODE` | `nova-engine`, `nova-worker`, `nova-migrate` | `disable` by default. Use `require`, `verify-ca`, or `verify-full` when the server has TLS enabled. |
+| `DB_SCHEMA_VERSION` | `nova-engine`, `nova-worker` | Expected schema after `nova-migrate` (current: `v00.01.52`). A schema older than `DB_MIN_SCHEMA_VERSION` puts the API in degraded mode and stops the worker. |
+| `DB_MIN_SCHEMA_VERSION` | `nova-engine`, `nova-worker` | Oldest schema a new process may serve during a rolling upgrade. Default `v00.01.51`. A schema newer than `DB_SCHEMA_VERSION` stays compatible so an older process can keep serving until it is replaced. |
 | `NOVA_MIGRATIONS_DIR` | `nova-migrate` | Directory of `vNN.NN.NN__slug.sql` files. Defaults to `/app/infra/postgres/migrations` in the engine image. |
 | `NOVA_MIGRATE_ACCEPT_CHECKSUMS` | `nova-migrate` | Comma-separated versions whose edited file should be re-recorded instead of stopping the job. One-off repair only; see the forward-only policy in [UPGRADE_STRATEGY.md](./UPGRADE_STRATEGY.md). |
 | `DB_POOL_MAX` | `nova-engine` (`nova-worker` outside compose) | Connection pool size per process. Defaults: engine `20`, worker `5`. Keep the sum across all replicas below Postgres `max_connections`. |
@@ -35,6 +39,13 @@ CATALOG_AUTOMATION_SHARED_KEY=
 
 # Identity
 NOVA_PRIMARY_TENANT_ID=a0000000-0000-0000-0000-000000000001
+
+# Optional S3-compatible attachment storage. Leave unset to keep files on UPLOAD_DIR.
+# S3_ENDPOINT=
+# S3_BUCKET=
+# S3_ACCESS_KEY=
+# S3_SECRET_KEY=
+# S3_REGION=us-east-1
 BCRYPT_ROUNDS=12
 OIDC_ALLOWED_EMAIL_DOMAINS=
 SESSION_COOKIE_SECURE=auto
@@ -89,14 +100,14 @@ See `.env.deploy.example` for the annotated baseline.
 | `NOVA_TAG` | `latest` | Version applied to every component. Tags are prefixed per component (`engine-0.1.6`, `web-0.1.6`, …), so this value is the part after the prefix. Pin a release in production. |
 | `NOVA_LOAD_DEMO_DATA` | `false` | Loads the bulk demo dataset (~500 incidents, ~200 requests, ~80 CIs) during **database initialization only**. Ignored on an existing volume. |
 | `HTTP_PORT` / `HTTPS_PORT` | `80` / `443` | Host ports published by the edge proxy. |
-| `NOVA_SITE_ADDRESS` | `:80` | Caddy site address. Set to your public hostname for automatic HTTPS; leave `:80` when TLS terminates elsewhere. |
+| `NOVA_SITE_ADDRESS` | `:8080` | Caddy site address inside the container. Host ports `HTTP_PORT` and `HTTPS_PORT` map onto `8080` and `8443`. Terminate public TLS in front of the proxy, or set a hostname that listens on `8443`. |
 | `TEMPORAL_UI_PORT` | `8080` | Temporal UI, published on `127.0.0.1` only (no auth). Reach it with `ssh -L 8080:127.0.0.1:8080 <host>`. |
 
 `POSTGRES_PASSWORD`, `CREDENTIALS_MASTER_KEY` and `CATALOG_AUTOMATION_SHARED_KEY` are declared
 required in both `docker-compose.yml` and `docker-compose.deploy.yml`, so Compose fails with a named
 error rather than starting on a placeholder. Local `docker-compose.yml` publishes ports on
-`HOST_BIND_IP` (default `0.0.0.0` for LAN access); set `HOST_BIND_IP=127.0.0.1` to keep services
-local-only. Run `./scripts/setup.sh` before `docker compose up`.
+`HOST_BIND_IP` (default `127.0.0.1`). Set `HOST_BIND_IP=0.0.0.0` when other machines on the LAN
+should reach the published ports. Run `./scripts/setup.sh` before `docker compose up`.
 
 ## Behavior Notes
 
@@ -110,7 +121,7 @@ local-only. Run `./scripts/setup.sh` before `docker compose up`.
   issuing tokens the API cannot verify. Deleting the volume invalidates every active session.
   Inline `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY` take precedence and skip generation entirely.
 
-- **`CREDENTIALS_MASTER_KEY`** — symmetric passphrase for PostgreSQL `pgp_sym_encrypt` / `pgp_sym_decrypt` on the `tenant_credentials` table. Must be identical on **nova-engine** (create/list credentials, data source **Test connection**) and **nova-worker** (catalog `{{cred.slug}}`, scheduled imports using `credential_slug`). Use a long random string (≥16 characters). If unset or too short, vault writes and runtime decryption fail.
+- **`CREDENTIALS_MASTER_KEY`** — symmetric passphrase for PostgreSQL `pgp_sym_encrypt` / `pgp_sym_decrypt` on the `tenant_credentials` table. Must be identical on **nova-engine** (create/list credentials, data source **Test connection**) and **nova-worker** (catalog `{{cred.slug}}`, scheduled imports using `credential_slug`). Use a long random string (≥16 characters). If unset or too short, vault writes and runtime decryption fail. To rotate it, keep the current value as `OLD_CREDENTIALS_MASTER_KEY`, set the replacement as `CREDENTIALS_MASTER_KEY`, and run `node scripts/rotate_credentials_master_key.mjs` before restarting the API and worker. See [OPERATIONS_RUNBOOK.md](./OPERATIONS_RUNBOOK.md).
 - **`CATALOG_AUTOMATION_SHARED_KEY`** — shared secret used by internal catalog automation endpoints under `/api/catalog/automation/*` (for example the demo add-support-group-member endpoint) and by in-flow HTTP steps created by catalog automation. Must be identical on **nova-engine** and **nova-worker**. If missing/mismatched, automated tasks can fail with HTTP `401 Invalid automation key` or `503 Catalog automation key is not configured`. Deploy schema `v00.01.23` before engine/worker builds that use `migration_runs` or `request_tasks.parent_task_id` / `automation_checkpoint`.
 
 - **`TEMPORAL_RETENTION_DAYS`** is the app’s configured retention (shown in Admin → Workflows as “App setting”). It does **not** change an already-created Temporal namespace by itself.
@@ -124,14 +135,17 @@ local-only. Run `./scripts/setup.sh` before `docker compose up`.
   - `MAIL_NOTIFICATIONS_ENABLED=false` keeps email dispatch disabled while still allowing in-app notifications.
   - Set `SMTP_HOST` and related SMTP credentials before enabling mail delivery.
   - `MAIL_FROM` sets the sender identity for outbound notification mail.
-- Redis caching is optional; when enabled, `GET /api/settings/theme` and `GET /api/settings` are cached and invalidated on settings update/logo change.
+- Redis caching is optional; when enabled, `GET /api/settings/theme` and `GET /api/settings` are cached and invalidated on settings update/logo change. Rate-limit counters also use Redis when it is enabled, keyed by tenant. Without Redis, counters stay in process memory.
+- **Attachment storage** — files are written under `UPLOAD_DIR` with a tenant prefix. Set `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` to store attachments in S3-compatible object storage. `S3_REGION` defaults to `us-east-1`. Existing local keys remain readable.
 - Cache telemetry endpoint: `GET /api/settings/cache/metrics` (admin only) reports hits/misses/errors and connection status.
 - `VITE_*` values are injected at frontend build time; rebuild `nova-web` after changing them.
 - **Cloudflare + CSP** — `packages/nova-web/Caddyfile` sets `script-src 'self' 'nonce-{http.request.uuid}'`. Cloudflare JavaScript Detections reads that header nonce and applies it to `/cdn-cgi/challenge-platform/` injections. Do not move the CSP into a `<meta>` tag (Cloudflare will not rewrite those). Rebuild/redeploy `nova-web` after changing the Caddyfile.
 - **`VITE_HIDE_DEMO_LOGIN_CREDENTIALS`** — when `true`, hides the demo quick-login buttons (Admin / Fulfiller / User) on the login page. Default is `false` (shown). Set to `true` in production deployments.
 - **AI assistant** — see [AI_ASSISTANT.md](./AI_ASSISTANT.md). Set `AI_ENABLED=true` and configure `OPENAI_*`, Azure OpenAI, or `OLLAMA_*`. ESS/agent toggles: `AI_ESS_ENABLED`, `AI_AGENT_ENABLED`.
 - **Slack and Teams** — see [SLACK_TEAMS.md](./SLACK_TEAMS.md). `NOVA_INBOUND_WEBHOOK_SECRET` authenticates non-Slack callers of `POST /api/webhooks/inbound/chat` and alert ingest at `POST /api/webhooks/inbound/events` for the **primary tenant only**; other tenants must configure their own secret. Leave it empty until you connect a channel. Do not store that secret in tenant settings.
-- **`NOVA_PRIMARY_TENANT_ID`** — the tenant this install serves. Password login and SSO only resolve users in this tenant, and the public theme endpoint reads its branding. Defaults to the seeded tenant `a0000000-0000-0000-0000-000000000001`; must be a UUID.
+- **`NOVA_PRIMARY_TENANT_ID`** — fallback tenant when the request host or `X-Tenant-Slug` does not match a tenant. Login, SSO, and the public theme use the resolved tenant. A tenant subdomain is the leftmost label of a host with at least four labels, for example `acme.nova.example.com`. A tenant `host` value matches the request hostname exactly. Suspended and offboarded tenants cannot sign in. Defaults to the seeded tenant `a0000000-0000-0000-0000-000000000001`; must be a UUID.
+- **Tenant provider settings** — tenant admins can store OIDC, SMTP, and AI configuration in `tenant_provider_settings` through `PUT /api/settings/providers/:kind`. SSO uses the tenant OIDC values when they are present, otherwise the process environment.
+- **`platform_admin`** — platform tenant lifecycle lives under `/api/platform/tenants` and `/admin/tenants`. A platform admin can send `X-Act-As-Tenant` to operate inside another tenant. Each switch is audited.
 - **`OIDC_ALLOWED_EMAIL_DOMAINS`** — comma-separated, exact-match email domains (e.g. `example.com,example.ch`). An SSO login that is not yet linked to a user is accepted only when the IdP email is in one of these domains and `email_verified` is not `false`; it then links to the existing user with that email (only if that user has no other SSO link) or provisions a new one. **Empty means no new SSO users or links** — already-linked users keep working. Subdomains must be listed explicitly.
 - **`BCRYPT_ROUNDS`** — bcrypt cost for password hashes (default `12`). Existing hashes with a lower cost are re-hashed on the next successful login. Higher values slow down login and bulk user import.
 - **Sessions** — the web app is signed in through the httpOnly cookie `nova_session`, which holds the session id only (not the access token). It is valid for `JWT_EXPIRES_IN` and backed by a `user_sessions` row that logout, deactivation, admin lock and admin password reset revoke. API scripts keep using `Authorization: Bearer` with the `token` from `POST /api/auth/login`.

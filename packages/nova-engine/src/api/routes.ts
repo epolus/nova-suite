@@ -16,6 +16,7 @@ import temporalRoutes from './temporal/routes';
 import importRoutes from './import/routes';
 import attachmentRoutes from './attachments/routes';
 import settingsRoutes from './settings/routes';
+import platformRoutes from './platform/routes';
 import datasourceRoutes from './datasources/routes';
 import knowledgeRoutes from './knowledge/routes';
 import problemRoutes from './problems/routes';
@@ -107,5 +108,6 @@ router.use('/alerts', alertRoutes);
 router.use('/data-management', dataManagementRoutes);
 router.use('/internal', inboundEmailInternalRoutes);
 router.use('/internal', internalEventRoutes);
+router.use('/platform', platformRoutes);
 
 export default router;

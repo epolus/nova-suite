@@ -2,7 +2,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { parse } from 'csv-parse/sync';
-import * as XLSX from 'xlsx';
+import { parseXlsxRows } from './xlsx';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 import { config } from '../../config';
@@ -45,17 +45,19 @@ router.get('/', setTenantRLS, releaseTenantClient,
 );
 
 // ─── Helper: parse uploaded file into rows ───
-function parseFile(buffer: Buffer, filename: string): Record<string, string>[] {
+async function parseFile(buffer: Buffer, filename: string): Promise<Record<string, string>[]> {
   const ext = filename.toLowerCase().split('.').pop();
 
   if (ext === 'csv') {
     return parse(buffer, { columns: true, skip_empty_lines: true, trim: true, bom: true });
   }
 
-  if (ext === 'xlsx' || ext === 'xls') {
-    const wb = XLSX.read(buffer, { type: 'buffer' });
-    const sheet = wb.Sheets[wb.SheetNames[0]];
-    return XLSX.utils.sheet_to_json<Record<string, string>>(sheet, { defval: '' });
+  if (ext === 'xlsx') {
+    return parseXlsxRows(buffer);
+  }
+
+  if (ext === 'xls') {
+    throw new Error('Legacy .xls files are not supported. Save the spreadsheet as .xlsx and upload it again.');
   }
 
   if (ext === 'json') {
@@ -80,7 +82,7 @@ router.post('/upload', upload.single('file'), setTenantRLS, releaseTenantClient,
         res.status(400).json({ error: `Invalid entity_type. Valid: ${Object.keys(ENTITY_DEFS).join(', ')}` }); return;
       }
 
-      const rows = parseFile(file.buffer, file.originalname);
+      const rows = await parseFile(file.buffer, file.originalname);
       if (rows.length === 0) { res.status(400).json({ error: 'File contains no data rows' }); return; }
 
       const fileColumns = Object.keys(rows[0]);

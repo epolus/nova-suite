@@ -114,6 +114,7 @@ export default function AppRoutes() {
         </Route>
         <Route path="/admin" element={<AdminAccessGuard />}>
           <Route path="ci-classes" element={<Lazy><Pages.CIClassesPage /></Lazy>} />
+          <Route path="tenants" element={<Lazy><Pages.PlatformTenantsPage /></Lazy>} />
           <Route path="users" element={<Lazy><Pages.UsersPage /></Lazy>} />
           <Route path="users/new" element={<Lazy><Pages.UserDetailPage /></Lazy>} />
           <Route path="users/:id" element={<Lazy><Pages.UserDetailPage /></Lazy>} />
