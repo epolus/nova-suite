@@ -4468,7 +4468,7 @@ UPDATE problems SET is_active = (status::text NOT IN ('resolved', 'closed'));
 UPDATE request_tasks SET is_active = (status::text <> 'completed');
 UPDATE requests SET is_active = (status::text NOT IN ('fulfilled', 'cancelled'));
 
--- Reliability & Query Performance Indexes (v00.01.51)
+-- Reliability & Query Performance Indexes
 CREATE INDEX IF NOT EXISTS idx_incidents_tenant_caller ON incidents(tenant_id, caller_id);
 CREATE INDEX IF NOT EXISTS idx_incidents_tenant_created ON incidents(tenant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_incidents_number_trgm ON incidents USING gin (number gin_trgm_ops);
