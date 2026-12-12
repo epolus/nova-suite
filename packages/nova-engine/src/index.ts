@@ -91,6 +91,13 @@ const mutatingLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Rate limit exceeded. Please slow down and retry.' },
 });
+const metricsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many metrics requests. Please retry later.' },
+});
 app.use('/api', requireSameOrigin);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/sso', authLimiter);
@@ -181,7 +188,7 @@ function hasValidMetricsToken(req: express.Request): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-app.get('/metrics', (req, res, next) => {
+app.get('/metrics', metricsLimiter, (req, res, next) => {
   if (config.metrics.token) {
     if (hasValidMetricsToken(req)) {
       void metricsHandler(req, res);
