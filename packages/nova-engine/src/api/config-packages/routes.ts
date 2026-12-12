@@ -407,8 +407,7 @@ router.get('/export/catalog/items/:id', async (req: Request, res: Response, next
     next(err);
   } finally {
     if (client) {
-      await db.clearTenantContext(client).catch(() => undefined);
-      client.release();
+      await db.releaseTenantClient(client);
     }
   }
 });
@@ -448,8 +447,7 @@ router.get('/export/catalog', async (req: Request, res: Response, next: NextFunc
     next(err);
   } finally {
     if (client) {
-      await db.clearTenantContext(client).catch(() => undefined);
-      client.release();
+      await db.releaseTenantClient(client);
     }
   }
 });
@@ -470,8 +468,7 @@ router.get('/export/notifications/rules/:id', async (req: Request, res: Response
     next(err);
   } finally {
     if (client) {
-      await db.clearTenantContext(client).catch(() => undefined);
-      client.release();
+      await db.releaseTenantClient(client);
     }
   }
 });
@@ -500,8 +497,7 @@ router.get('/export/notifications', async (req: Request, res: Response, next: Ne
     next(err);
   } finally {
     if (client) {
-      await db.clearTenantContext(client).catch(() => undefined);
-      client.release();
+      await db.releaseTenantClient(client);
     }
   }
 });
@@ -522,8 +518,7 @@ router.get('/export/data-sources/sources/:id', async (req: Request, res: Respons
     next(err);
   } finally {
     if (client) {
-      await db.clearTenantContext(client).catch(() => undefined);
-      client.release();
+      await db.releaseTenantClient(client);
     }
   }
 });
@@ -552,8 +547,7 @@ router.get('/export/data-sources', async (req: Request, res: Response, next: Nex
     next(err);
   } finally {
     if (client) {
-      await db.clearTenantContext(client).catch(() => undefined);
-      client.release();
+      await db.releaseTenantClient(client);
     }
   }
 });
@@ -581,8 +575,7 @@ router.post('/validate', async (req: Request, res: Response, next: NextFunction)
     next(err);
   } finally {
     if (client) {
-      await db.clearTenantContext(client).catch(() => undefined);
-      client.release();
+      await db.releaseTenantClient(client);
     }
   }
 });

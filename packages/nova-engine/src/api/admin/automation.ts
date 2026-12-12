@@ -67,11 +67,17 @@ router.post('/automation/dry-run', async (req: Request, res: Response, next: Nex
     const slugList = collectCredSlugsFromAutomation(cfg);
     const client = await db.getClient();
     let timedOut = false;
+    let inTransaction = false;
     let timeoutHandle: NodeJS.Timeout | undefined;
     try {
       await db.setTenantContext(client, tenantId, userId, userRoles);
       const rawCredMap = await loadCredentialSecretsBySlugs(client, config.credentials.masterKey, tenantId, slugList);
       const credMap = await resolveCredentialTemplateValues(tenantId, rawCredMap, undefined, fetchPublicHttp);
+
+      // Wrap dry-run execution in an explicit transaction that is ALWAYS rolled back
+      // so native actions (action.ticket, action.assign, action.notification) cannot persist side effects.
+      await client.query('BEGIN');
+      inTransaction = true;
 
       const runPromise = executeAutomationGraph({
         cfg,
@@ -112,9 +118,12 @@ router.post('/automation/dry-run', async (req: Request, res: Response, next: Nex
     } finally {
       if (timeoutHandle) clearTimeout(timeoutHandle);
       if (timedOut) {
-        // Destroy the connection rather than returning an in-use client to the pool.
+        // Destroy the connection so PostgreSQL aborts any open transaction and never reuses an in-use client.
         client.release(new Error('Automation dry-run timed out'));
       } else {
+        if (inTransaction) {
+          await client.query('ROLLBACK').catch(() => undefined);
+        }
         await db.releaseTenantClient(client);
       }
     }

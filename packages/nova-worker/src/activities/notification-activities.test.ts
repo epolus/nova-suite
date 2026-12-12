@@ -44,5 +44,14 @@ describe('notification locale/template helpers', () => {
     expect(__test__.toPlainTextFromHtml('<p>Hello <strong>world</strong></p>')).toBe('Hello world');
     expect(__test__.renderTemplate('Ticket {entity_number}', { entity_number: 'INC001' })).toBe('Ticket INC001');
   });
+
+  it('HTML-escapes interpolated variables when rendering HTML templates', () => {
+    const rendered = __test__.renderTemplate(
+      '<p>Incident {title} by {actor}</p>',
+      { title: '<img src=x onerror=alert(1)>', actor: 'Alice & "Bob"' },
+      true,
+    );
+    expect(rendered).toBe('<p>Incident &lt;img src=x onerror=alert(1)&gt; by Alice &amp; &quot;Bob&quot;</p>');
+  });
 });
 

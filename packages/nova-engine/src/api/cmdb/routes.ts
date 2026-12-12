@@ -17,6 +17,7 @@
 
 import { Router, Request, Response, NextFunction } from 'express';
 import type { PoolClient } from 'pg';
+import { db } from '../../data/db';
 import {
   authenticate,
   requireRole,
@@ -531,30 +532,34 @@ router.post(
         external_id_1, external_id_2, is_active,
       } = req.body;
 
-      const result = await client.query(
-        `INSERT INTO configuration_items (
-          tenant_id, class_id, name, display_name, status, environment,
-          attributes, managed_by, assigned_to, supported_by, location_id, notes,
-          external_id_1, external_id_2, is_active
-        ) VALUES (
-          current_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
-        ) RETURNING *`,
-        [
-          class_id, name, display_name || name, status, environment,
-          JSON.stringify(attributes), managed_by || null, assigned_to || null,
-          supported_by || null, location_id || null, notes || null,
-          external_id_1 || null, external_id_2 || null, is_active ?? true,
-        ],
-      );
+      const created = await db.withTransaction(client, async (tx) => {
+        const result = await tx.query(
+          `INSERT INTO configuration_items (
+            tenant_id, class_id, name, display_name, status, environment,
+            attributes, managed_by, assigned_to, supported_by, location_id, notes,
+            external_id_1, external_id_2, is_active
+          ) VALUES (
+            current_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+          ) RETURNING *`,
+          [
+            class_id, name, display_name || name, status, environment,
+            JSON.stringify(attributes), managed_by || null, assigned_to || null,
+            supported_by || null, location_id || null, notes || null,
+            external_id_1 || null, external_id_2 || null, is_active ?? true,
+          ],
+        );
 
-      // Record creation in history
-      await client.query(
-        `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, new_value)
-         VALUES (current_tenant_id(), $1, $2, 'create', $3)`,
-        [result.rows[0].id, req.user!.id, JSON.stringify(result.rows[0])],
-      );
+        // Record creation in history
+        await tx.query(
+          `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, new_value)
+           VALUES (current_tenant_id(), $1, $2, 'create', $3)`,
+          [result.rows[0].id, req.user!.id, JSON.stringify(result.rows[0])],
+        );
 
-      res.status(201).json(result.rows[0]);
+        return result.rows[0];
+      });
+
+      res.status(201).json(created);
     } catch (err) {
       next(err);
     }
@@ -682,24 +687,28 @@ router.patch(
       idx++;
       params.push(ciId);
 
-      const result = await client.query(
-        `UPDATE configuration_items SET ${setClauses.join(', ')} WHERE id = $${idx} RETURNING *`,
-        params,
-      );
+      const updated = await db.withTransaction(client, async (tx) => {
+        const result = await tx.query(
+          `UPDATE configuration_items SET ${setClauses.join(', ')} WHERE id = $${idx} RETURNING *`,
+          params,
+        );
 
-      // Record changes in history
-      for (const [key, value] of Object.entries(req.body)) {
-        const oldValue = (current as Record<string, unknown>)[key];
-        if (JSON.stringify(oldValue) !== JSON.stringify(value)) {
-          await client.query(
-            `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, old_value, new_value)
-             VALUES (current_tenant_id(), $1, $2, 'update', $3, $4, $5)`,
-            [ciId, req.user!.id, key, JSON.stringify(oldValue), JSON.stringify(value)],
-          );
+        // Record changes in history
+        for (const [key, value] of Object.entries(req.body)) {
+          const oldValue = (current as Record<string, unknown>)[key];
+          if (JSON.stringify(oldValue) !== JSON.stringify(value)) {
+            await tx.query(
+              `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, old_value, new_value)
+               VALUES (current_tenant_id(), $1, $2, 'update', $3, $4, $5)`,
+              [ciId, req.user!.id, key, JSON.stringify(oldValue), JSON.stringify(value)],
+            );
+          }
         }
-      }
 
-      res.json(result.rows[0]);
+        return result.rows[0];
+      });
+
+      res.json(updated);
     } catch (err) {
       next(err);
     }
@@ -712,16 +721,36 @@ router.get('/items/:id/history', async (req: Request, res: Response, next: NextF
     const ciId = String(req.params.id);
     await assertCiAccess(req, ciId);
     const client = getRequestClient(req);
-    const result = await client.query(
-      `SELECT h.*, u.display_name AS changed_by_name
-       FROM ci_history h
-       JOIN users u ON u.id = h.changed_by
-       WHERE h.ci_id = $1
-       ORDER BY h.created_at DESC`,
-      [ciId],
-    );
-
-    res.json({ history: result.rows });
+    const rawPage = Number(req.query.page ?? 1);
+    const rawLimit = Number(req.query.limit ?? 100);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.trunc(rawPage) : 1;
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(Math.trunc(rawLimit), 500) : 100;
+    const offset = (page - 1) * limit;
+    const [result, countRes] = await Promise.all([
+      client.query(
+        `SELECT h.*, u.display_name AS changed_by_name
+         FROM ci_history h
+         JOIN users u ON u.id = h.changed_by
+         WHERE h.ci_id = $1
+         ORDER BY h.created_at DESC
+         LIMIT $2 OFFSET $3`,
+        [ciId, limit, offset],
+      ),
+      client.query<{ total: number }>(
+        'SELECT COUNT(*)::int AS total FROM ci_history WHERE ci_id = $1',
+        [ciId],
+      ),
+    ]);
+    const total = countRes.rows[0]?.total ?? result.rows.length;
+    res.json({
+      history: result.rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        total_pages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -762,17 +791,35 @@ router.get('/relationships', async (req: Request, res: Response, next: NextFunct
       throw Forbidden('Insufficient permissions');
     }
     const client = getRequestClient(req);
-    const result = await client.query(
-      `SELECT r.*,
-              s.name AS source_name, s.display_name AS source_display_name,
-              t.name AS target_name, t.display_name AS target_display_name
-       FROM ci_relationships r
-       JOIN configuration_items s ON s.id = r.source_ci_id
-       JOIN configuration_items t ON t.id = r.target_ci_id
-       ORDER BY r.created_at DESC`,
-    );
-
-    res.json({ relationships: result.rows });
+    const rawPage = Number(req.query.page ?? 1);
+    const rawLimit = Number(req.query.limit ?? 200);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.trunc(rawPage) : 1;
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(Math.trunc(rawLimit), 1000) : 200;
+    const offset = (page - 1) * limit;
+    const [result, countRes] = await Promise.all([
+      client.query(
+        `SELECT r.*,
+                s.name AS source_name, s.display_name AS source_display_name,
+                t.name AS target_name, t.display_name AS target_display_name
+         FROM ci_relationships r
+         JOIN configuration_items s ON s.id = r.source_ci_id
+         JOIN configuration_items t ON t.id = r.target_ci_id
+         ORDER BY r.created_at DESC
+         LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      ),
+      client.query<{ total: number }>('SELECT COUNT(*)::int AS total FROM ci_relationships'),
+    ]);
+    const total = countRes.rows[0]?.total ?? result.rows.length;
+    res.json({
+      relationships: result.rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        total_pages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -793,29 +840,33 @@ router.post(
         throw Conflict('A CI cannot have a relationship with itself');
       }
 
-      const result = await client.query(
-        `INSERT INTO ci_relationships (
-          tenant_id, source_ci_id, target_ci_id, relationship_type, notes
-        ) VALUES (
-          current_tenant_id(), $1, $2, $3, $4
-        ) RETURNING *`,
-        [source_ci_id, target_ci_id, relationship_type, notes || null],
-      );
+      const rel = await db.withTransaction(client, async (tx) => {
+        const result = await tx.query(
+          `INSERT INTO ci_relationships (
+            tenant_id, source_ci_id, target_ci_id, relationship_type, notes
+          ) VALUES (
+            current_tenant_id(), $1, $2, $3, $4
+          ) RETURNING *`,
+          [source_ci_id, target_ci_id, relationship_type, notes || null],
+        );
 
-      const rel = result.rows[0];
-      const targetName = (await client.query('SELECT name FROM configuration_items WHERE id = $1', [target_ci_id])).rows[0]?.name || target_ci_id;
-      const sourceName = (await client.query('SELECT name FROM configuration_items WHERE id = $1', [source_ci_id])).rows[0]?.name || source_ci_id;
+        const createdRel = result.rows[0];
+        const targetName = (await tx.query('SELECT name FROM configuration_items WHERE id = $1', [target_ci_id])).rows[0]?.name || target_ci_id;
+        const sourceName = (await tx.query('SELECT name FROM configuration_items WHERE id = $1', [source_ci_id])).rows[0]?.name || source_ci_id;
 
-      await client.query(
-        `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, new_value)
-         VALUES (current_tenant_id(), $1, $2, 'update', 'relationship_added', $3)`,
-        [source_ci_id, req.user!.id, `${relationship_type} → ${targetName}`],
-      );
-      await client.query(
-        `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, new_value)
-         VALUES (current_tenant_id(), $1, $2, 'update', 'relationship_added', $3)`,
-        [target_ci_id, req.user!.id, `${sourceName} → ${relationship_type}`],
-      );
+        await tx.query(
+          `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, new_value)
+           VALUES (current_tenant_id(), $1, $2, 'update', 'relationship_added', $3)`,
+          [source_ci_id, req.user!.id, `${relationship_type} → ${targetName}`],
+        );
+        await tx.query(
+          `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, new_value)
+           VALUES (current_tenant_id(), $1, $2, 'update', 'relationship_added', $3)`,
+          [target_ci_id, req.user!.id, `${sourceName} → ${relationship_type}`],
+        );
+
+        return createdRel;
+      });
 
       res.status(201).json(rel);
     } catch (err) {
@@ -833,29 +884,33 @@ router.post(
 router.delete('/relationships/:id', requireRole('admin', 'fulfiller', 'configuration_manager'), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
-    const result = await client.query(
-      'DELETE FROM ci_relationships WHERE id = $1 RETURNING *',
-      [req.params.id],
-    );
+    const rel = await db.withTransaction(client, async (tx) => {
+      const result = await tx.query(
+        'DELETE FROM ci_relationships WHERE id = $1 RETURNING *',
+        [req.params.id],
+      );
 
-    if (result.rows.length === 0) {
-      throw NotFound('Relationship not found');
-    }
+      if (result.rows.length === 0) {
+        throw NotFound('Relationship not found');
+      }
 
-    const rel = result.rows[0];
-    const targetName = (await client.query('SELECT name FROM configuration_items WHERE id = $1', [rel.target_ci_id])).rows[0]?.name || rel.target_ci_id;
-    const sourceName = (await client.query('SELECT name FROM configuration_items WHERE id = $1', [rel.source_ci_id])).rows[0]?.name || rel.source_ci_id;
+      const deletedRel = result.rows[0];
+      const targetName = (await tx.query('SELECT name FROM configuration_items WHERE id = $1', [deletedRel.target_ci_id])).rows[0]?.name || deletedRel.target_ci_id;
+      const sourceName = (await tx.query('SELECT name FROM configuration_items WHERE id = $1', [deletedRel.source_ci_id])).rows[0]?.name || deletedRel.source_ci_id;
 
-    await client.query(
-      `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, old_value)
-       VALUES (current_tenant_id(), $1, $2, 'update', 'relationship_removed', $3)`,
-      [rel.source_ci_id, req.user!.id, `${rel.relationship_type} → ${targetName}`],
-    );
-    await client.query(
-      `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, old_value)
-       VALUES (current_tenant_id(), $1, $2, 'update', 'relationship_removed', $3)`,
-      [rel.target_ci_id, req.user!.id, `${sourceName} → ${rel.relationship_type}`],
-    );
+      await tx.query(
+        `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, old_value)
+         VALUES (current_tenant_id(), $1, $2, 'update', 'relationship_removed', $3)`,
+        [deletedRel.source_ci_id, req.user!.id, `${deletedRel.relationship_type} → ${targetName}`],
+      );
+      await tx.query(
+        `INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, old_value)
+         VALUES (current_tenant_id(), $1, $2, 'update', 'relationship_removed', $3)`,
+        [deletedRel.target_ci_id, req.user!.id, `${sourceName} → ${deletedRel.relationship_type}`],
+      );
+
+      return deletedRel;
+    });
 
     res.json({ deleted: true, relationship: rel });
   } catch (err) {

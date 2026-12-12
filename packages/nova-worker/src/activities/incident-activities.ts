@@ -153,48 +153,76 @@ export async function escalateIncident(
   });
 }
 
+async function autoAssignIncidentWithClient(
+  client: import('pg').PoolClient,
+  incidentId: string,
+  tenantId: string,
+): Promise<boolean> {
+  // Find the first active assignment group that covers "Incident Management"
+  const groupResult = await client.query(
+    `SELECT ag.id, ag.manager_id
+     FROM assignment_groups ag
+     JOIN assignment_group_processes agp ON agp.group_id = ag.id
+     JOIN processes p ON p.id = agp.process_id
+     WHERE ag.is_active = true AND p.name ILIKE '%incident%'
+     LIMIT 1`,
+  );
+
+  if (groupResult.rows.length === 0) return false;
+
+  const group = groupResult.rows[0] as Record<string, unknown>;
+  const groupId = group.id as string;
+  const managerId = group.manager_id as string | null;
+
+  await client.query(
+    `UPDATE incidents SET assignment_group_id = $1, assigned_to = $2,
+            status = CASE WHEN status = 'new' THEN 'assigned' ELSE status END
+     WHERE id = $3`,
+    [groupId, managerId, incidentId],
+  );
+
+  const assigneeName = managerId ? 'group manager' : 'assignment group';
+  await insertWorkflowJournalEntry(client, {
+    tenantId,
+    incidentId,
+    entryType: 'assignment',
+    content: `Auto-assigned to ${assigneeName} via SLA escalation workflow`,
+    preferredAuthorId: managerId,
+  });
+  return true;
+}
+
 export async function autoAssignIncident(
   incidentId: string,
   tenantId: string,
 ): Promise<boolean> {
   log.info('Attempting auto-assignment', { incidentId });
-  return await withTenantContext(tenantId, async (client) => {
-    // Find the first active assignment group that covers "Incident Management"
-    const groupResult = await client.query(
-      `SELECT ag.id, ag.manager_id
-       FROM assignment_groups ag
-       JOIN assignment_group_processes agp ON agp.group_id = ag.id
-       JOIN processes p ON p.id = agp.process_id
-       WHERE ag.is_active = true AND p.name ILIKE '%incident%'
-       LIMIT 1`,
-    );
-
-    if (groupResult.rows.length === 0) return false;
-
-    const group = groupResult.rows[0] as Record<string, unknown>;
-    const groupId = group.id as string;
-    const managerId = group.manager_id as string | null;
-
-    await client.query(
-      `UPDATE incidents SET assignment_group_id = $1, assigned_to = $2,
-              status = CASE WHEN status = 'new' THEN 'assigned' ELSE status END
-       WHERE id = $3`,
-      [groupId, managerId, incidentId],
-    );
-
-    const assigneeName = managerId ? 'group manager' : 'assignment group';
-    await insertWorkflowJournalEntry(client, {
-      tenantId,
-      incidentId,
-      entryType: 'assignment',
-      content: `Auto-assigned to ${assigneeName} via SLA escalation workflow`,
-      preferredAuthorId: managerId,
-    });
-    return true;
-  });
+  return await withTenantContext(tenantId, (client) => autoAssignIncidentWithClient(client, incidentId, tenantId));
 }
 
 const NOTIFY_ACTIONS = new Set(['notify_assignee', 'notify_group_manager', 'notify_requester']);
+
+async function sendNotificationWithClient(
+  client: import('pg').PoolClient,
+  incidentId: string,
+  tenantId: string,
+  message: string,
+): Promise<{ number: string; title: string } | null> {
+  const preferredAuthorId = await getIncidentJournalAuthorHint(client, incidentId);
+  await insertWorkflowJournalEntry(client, {
+    tenantId,
+    incidentId,
+    entryType: 'work_note',
+    content: `[Notification] ${message}`,
+    preferredAuthorId,
+  });
+
+  const incidentRes = await client.query<{ number: string; title: string }>(
+    `SELECT number, title FROM incidents WHERE id = $1::uuid`,
+    [incidentId],
+  );
+  return incidentRes.rows[0] ?? null;
+}
 
 /**
  * Run the SLA definition's configured warning or breach actions.
@@ -210,14 +238,16 @@ export async function applySlaActions(
   const wanted = new Set(actions);
   log.info('Applying SLA policy actions', { incidentId, phase, actions });
 
-  await withTenantContext(tenantId, async (client) => {
+  // Run all DB work on a single PoolClient to avoid nested-pool-checkout deadlocks,
+  // then dispatch external webhook notifications after releasing the DB client.
+  const webhookTarget = await withTenantContext(tenantId, async (client) => {
     if (wanted.has('auto_assign')) {
       const current = await client.query(
         `SELECT assigned_to FROM incidents WHERE id = $1`,
         [incidentId],
       );
       if (current.rows.length > 0 && !current.rows[0].assigned_to) {
-        await autoAssignIncident(incidentId, tenantId);
+        await autoAssignIncidentWithClient(client, incidentId, tenantId);
       }
     }
 
@@ -248,13 +278,13 @@ export async function applySlaActions(
           preferredAuthorId: managerId,
         });
       } else if (!assignedTo) {
-        await autoAssignIncident(incidentId, tenantId);
+        await autoAssignIncidentWithClient(client, incidentId, tenantId);
       }
     }
 
-    if (![...wanted].some((action) => NOTIFY_ACTIONS.has(action))) return;
+    if (![...wanted].some((action) => NOTIFY_ACTIONS.has(action))) return null;
 
-    await sendNotification(incidentId, tenantId, message);
+    const notifIncident = await sendNotificationWithClient(client, incidentId, tenantId, message);
 
     const incidentRes = await client.query(
       `SELECT i.number, i.title, i.assigned_to, i.caller_id, ag.manager_id
@@ -264,7 +294,7 @@ export async function applySlaActions(
       [incidentId],
     );
     const incident = incidentRes.rows[0] as Record<string, unknown> | undefined;
-    if (!incident) return;
+    if (!incident) return notifIncident;
 
     const recipients = new Set<string>();
     if (wanted.has('notify_assignee') && incident.assigned_to) {
@@ -286,37 +316,23 @@ export async function applySlaActions(
         [userId, notifType, title, message, incidentId],
       );
     }
+    return notifIncident;
   });
+
+  if (webhookTarget) {
+    await dispatchWebhookAfterSendNotification(tenantId, incidentId, webhookTarget, message);
+  }
 }
 
-export async function sendNotification(
-  incidentId: string,
+async function dispatchWebhookAfterSendNotification(
   tenantId: string,
+  incidentId: string,
+  incident: { number: string; title: string } | null,
   message: string,
 ): Promise<void> {
-  log.info('Sending notification', { incidentId, message });
+  const title = incident ? `Incident ${incident.number}` : 'Nova Suite notification';
+  const text = incident ? `${message}\n${incident.title}` : message;
   await withTenantContext(tenantId, async (client) => {
-    const preferredAuthorId = await getIncidentJournalAuthorHint(client, incidentId);
-    await insertWorkflowJournalEntry(client, {
-      tenantId,
-      incidentId,
-      entryType: 'work_note',
-      content: `[Notification] ${message}`,
-      preferredAuthorId,
-    });
-
-    const incidentRes = await client.query<{ number: string; title: string }>(
-      `SELECT number, title FROM incidents WHERE id = $1::uuid`,
-      [incidentId],
-    );
-    const incident = incidentRes.rows[0];
-    const title = incident
-      ? `Incident ${incident.number}`
-      : 'Nova Suite notification';
-    const text = incident
-      ? `${message}\n${incident.title}`
-      : message;
-
     const webhookResults = await dispatchTenantWebhookNotifications(
       client,
       ['slack', 'teams'],
@@ -329,6 +345,18 @@ export async function sendNotification(
       succeeded: webhookResults.filter((r) => r.ok).length,
     });
   });
+}
+
+export async function sendNotification(
+  incidentId: string,
+  tenantId: string,
+  message: string,
+): Promise<void> {
+  log.info('Sending notification', { incidentId, message });
+  const incident = await withTenantContext(tenantId, (client) =>
+    sendNotificationWithClient(client, incidentId, tenantId, message),
+  );
+  await dispatchWebhookAfterSendNotification(tenantId, incidentId, incident, message);
 }
 
 export async function autoCloseIncident(

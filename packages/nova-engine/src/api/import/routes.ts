@@ -6,6 +6,7 @@ import * as XLSX from 'xlsx';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 import { config } from '../../config';
+import { db } from '../../data/db';
 import { authenticate, requireRole, setTenantRLS, releaseTenantClient, getRequestClient } from '../../middleware/auth';
 import { ENTITY_DEFS, suggestMapping } from './entity-defs';
 import type { FieldDef } from './entity-defs';
@@ -362,43 +363,57 @@ router.post('/:id/commit', setTenantRLS, releaseTenantClient,
       const client = getRequestClient(req);
       const jobId = req.params.id;
 
-      const jobResult = await client.query('SELECT * FROM import_jobs WHERE id = $1', [jobId]);
-      if (jobResult.rows.length === 0) { res.status(404).json({ error: 'Import job not found' }); return; }
-      const job = jobResult.rows[0];
+      const outcome = await db.withTransaction(client, async (tx) => {
+        // Row-level lock prevents concurrent double-commit of the same import job
+        const jobResult = await tx.query('SELECT * FROM import_jobs WHERE id = $1 FOR UPDATE', [jobId]);
+        if (jobResult.rows.length === 0) return { kind: 'not_found' as const };
+        const job = jobResult.rows[0];
 
-      if (job.status !== 'validated') {
-        res.status(400).json({ error: 'Job must be validated before committing' }); return;
-      }
-
-      const validRows = await client.query(
-        `SELECT * FROM import_rows WHERE job_id = $1 AND status IN ('valid', 'warning') ORDER BY row_number`,
-        [jobId],
-      );
-
-      let committed = 0;
-      let failed = 0;
-
-      for (const row of validRows.rows) {
-        try {
-          await commitRow(client, job.entity_type as string, row.mapped_data as Record<string, unknown>, req.user!);
-          await client.query(`UPDATE import_rows SET status = 'committed' WHERE id = $1`, [row.id]);
-          committed++;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : 'Unknown error';
-          await client.query(
-            `UPDATE import_rows SET status = 'error', errors = $1 WHERE id = $2`,
-            [JSON.stringify([{ field: '_commit', message: msg }]), row.id],
-          );
-          failed++;
+        if (job.status !== 'validated') {
+          return { kind: 'invalid_status' as const };
         }
+
+        const validRows = await tx.query(
+          `SELECT * FROM import_rows WHERE job_id = $1 AND status IN ('valid', 'warning') ORDER BY row_number`,
+          [jobId],
+        );
+
+        let committed = 0;
+        let failed = 0;
+
+        for (const row of validRows.rows) {
+          await tx.query('SAVEPOINT import_row');
+          try {
+            await commitRow(tx, job.entity_type as string, row.mapped_data as Record<string, unknown>, req.user!);
+            await tx.query(`UPDATE import_rows SET status = 'committed' WHERE id = $1`, [row.id]);
+            await tx.query('RELEASE SAVEPOINT import_row');
+            committed++;
+          } catch (err) {
+            await tx.query('ROLLBACK TO SAVEPOINT import_row');
+            const msg = err instanceof Error ? err.message : 'Unknown error';
+            await tx.query(
+              `UPDATE import_rows SET status = 'error', errors = $1 WHERE id = $2`,
+              [JSON.stringify([{ field: '_commit', message: msg }]), row.id],
+            );
+            failed++;
+          }
+        }
+
+        await tx.query(
+          `UPDATE import_jobs SET status = 'committed', committed_rows = $1, error_rows = error_rows + $2, updated_at = now() WHERE id = $3`,
+          [committed, failed, jobId],
+        );
+
+        return { kind: 'ok' as const, committed, failed };
+      });
+
+      if (outcome.kind === 'not_found') { res.status(404).json({ error: 'Import job not found' }); return; }
+      if (outcome.kind === 'invalid_status') {
+        res.status(400).json({ error: 'Job must be validated before committing' });
+        return;
       }
 
-      await client.query(
-        `UPDATE import_jobs SET status = 'committed', committed_rows = $1, error_rows = error_rows + $2, updated_at = now() WHERE id = $3`,
-        [committed, failed, jobId],
-      );
-
-      res.json({ committed, failed });
+      res.json({ committed: outcome.committed, failed: outcome.failed });
     } catch (err) {
       next(err);
     }

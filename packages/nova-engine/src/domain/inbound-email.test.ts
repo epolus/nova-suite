@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   extractIncidentNumber,
   isIncidentOpen,
+  isSafeRegexPattern,
   ruleMatches,
   type InboundEmailRuleMatchInput,
   type InboundMessageMatchInput,
@@ -51,6 +52,20 @@ describe('inbound email helpers', () => {
       rule({ match_from_contains: 'bob', match_has_ticket_ref: true }),
       msg,
       { hasTicketRef: true, inReplyKnown: false },
+    )).toBe(false);
+  });
+
+  it('rejects catastrophic ReDoS patterns while accepting normal regexes', () => {
+    expect(isSafeRegexPattern('^alice@example\\.com$')).toBe(true);
+    expect(isSafeRegexPattern('(a+)+$')).toBe(false);
+    expect(isSafeRegexPattern('(.*)*foo')).toBe(false);
+    expect(isSafeRegexPattern('(foo)\\1')).toBe(false);
+    expect(isSafeRegexPattern('a'.repeat(300))).toBe(false);
+
+    expect(ruleMatches(
+      rule({ match_subject_regex: '(a+)+$' }),
+      { ...msg, subject: `${'a'.repeat(40)}!` },
+      { hasTicketRef: false, inReplyKnown: false },
     )).toBe(false);
   });
 });

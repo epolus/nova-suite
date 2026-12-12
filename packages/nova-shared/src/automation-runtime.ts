@@ -12,6 +12,7 @@ import {
   type AutomationRestActionState,
   type AutomationState,
   type AutomationTransition,
+  collectCredentialSlugsFromAutomationConfig,
 } from './automation-config';
 import {
   executeNativeLibraryState,
@@ -273,12 +274,6 @@ function interpolateRecord(
   return out;
 }
 
-function collectCredSlugsFromText(raw: string, out: Set<string>): void {
-  const re = /\{\{\s*cred\.([A-Za-z0-9_]+)(?:\.[^}\s.{]+)*\s*\}\}/g;
-  let m;
-  while ((m = re.exec(raw)) !== null) out.add(m[1]);
-}
-
 function parseOAuth2CredentialSecret(raw: string): OAuth2ClientCredentialsSecret | null {
   let parsed: unknown;
   try {
@@ -413,53 +408,7 @@ export async function resolveCredentialTemplateValues(
 }
 
 export function collectCredSlugsFromAutomation(cfg: AutomationConfig): string[] {
-  const slugs = new Set<string>();
-  for (const s of cfg.states) {
-    if (s.type === 'activity' || s.type === 'action.rest' || s.type === 'action.ci.create' || s.type === 'action.ci.lookup') {
-      collectCredSlugsFromText(s.url || '', slugs);
-      if ('body' in s && s.body) collectCredSlugsFromText(s.body, slugs);
-      for (const v of Object.values(s.headers || {})) collectCredSlugsFromText(v, slugs);
-      for (const b of [s.onSuccess, s.onFailure]) {
-        for (const v of Object.values(b?.mergeFormData || {})) collectCredSlugsFromText(v, slugs);
-      }
-    }
-    if (s.type === 'decision') collectCredSlugsFromText(s.condition, slugs);
-    if (s.type === 'action.notification') {
-      collectCredSlugsFromText(s.titleTemplate || '', slugs);
-      collectCredSlugsFromText(s.bodyTemplate || '', slugs);
-      collectCredSlugsFromText(s.recipientType || '', slugs);
-    }
-    if (s.type === 'action.ticket' && s.fields) {
-      collectCredSlugsFromText(JSON.stringify(s.fields), slugs);
-    }
-    if (s.type === 'action.assign') {
-      collectCredSlugsFromText(s.assigneeTemplate || '', slugs);
-      collectCredSlugsFromText(s.groupIdTemplate || '', slugs);
-    }
-    if (s.type === 'action.script') collectCredSlugsFromText(s.code || '', slugs);
-    if (s.type === 'call.workflow') {
-      collectCredSlugsFromText(s.workflowType || '', slugs);
-      collectCredSlugsFromText(s.definitionId || '', slugs);
-      if (s.input) collectCredSlugsFromText(JSON.stringify(s.input), slugs);
-    }
-    if (s.type === 'end') {
-      for (const b of [s.onSuccess, s.onFailure]) {
-        for (const v of Object.values(b?.mergeFormData || {})) collectCredSlugsFromText(v, slugs);
-      }
-    }
-    if (s.type === 'loop.foreach') collectCredSlugsFromText(s.itemsExpr || '', slugs);
-    if (s.type === 'variables.set') {
-      for (const v of Object.values(s.assignments || {})) collectCredSlugsFromText(String(v), slugs);
-    }
-    if (s.type === 'action.approval') {
-      collectCredSlugsFromText(s.approverTemplate || '', slugs);
-      collectCredSlugsFromText(s.instructions || '', slugs);
-    }
-    if (s.type === 'action.task') {
-      for (const t of [s.name, s.instructions, s.groupTemplate, s.assigneeTemplate]) collectCredSlugsFromText(t || '', slugs);
-    }
-  }
-  return [...slugs];
+  return collectCredentialSlugsFromAutomationConfig(cfg);
 }
 
 const DEFAULT_ENGINE_URL = 'http://nova-engine:4000';

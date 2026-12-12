@@ -53,12 +53,13 @@ export function getForwardedClientIp(req: Request): string | null {
   return null;
 }
 
-/** Best-effort client IP (proxy headers, then Express `req.ip` when trust proxy is enabled). */
+/**
+ * Best-effort client IP.
+ * Prefers Express `req.ip` which honors `app.set('trust proxy', config.trustProxy)`
+ * so spoofed leftmost `X-Forwarded-For` values from untrusted clients cannot override the real peer IP.
+ */
 export function getClientIp(req: Request): string | null {
-  const forwarded = getForwardedClientIp(req);
-  if (forwarded) return forwarded;
-
   const raw = req.ip || req.socket?.remoteAddress;
-  if (!raw) return null;
-  return normalizeIp(raw);
+  if (raw) return normalizeIp(raw);
+  return getForwardedClientIp(req);
 }

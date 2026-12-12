@@ -2,9 +2,11 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { z } from 'zod';
+import { db } from '../../data/db';
 import {
   authenticate,
   getRequestClient,
+  releaseRequestClientNow,
   releaseTenantClient,
   setTenantRLS,
 } from '../../middleware/auth';
@@ -186,6 +188,15 @@ router.post(
         ...(requestContext ?? {}),
       } as AiConversationContext;
 
+      const userId = req.user!.id;
+      const tenantId = req.user!.tenant_id;
+      const userRoles = req.user!.roles.join(',');
+      // Release the request-scoped DB client before calling the external LLM / streaming SSE
+      // so slow inference never pins connections from the shared database pool.
+      await releaseRequestClientNow(req);
+      const withClient = <T>(fn: (dbClient: Awaited<ReturnType<typeof getRequestClient>>) => Promise<T>) =>
+        db.withTenantTransaction(tenantId, userId, userRoles, fn);
+
       if (stream) {
         res.setHeader('Content-Type', 'text/event-stream');
         res.setHeader('Cache-Control', 'no-cache');
@@ -199,10 +210,10 @@ router.post(
 
         try {
           const result = await runChatTurn({
-            client,
+            withClient,
             conversationId: conversation.id,
-            userId: req.user!.id,
-            tenantId: req.user!.tenant_id,
+            userId,
+            tenantId,
             persona: conversation.persona,
             context: effectiveContext,
             userMessage: content,
@@ -225,10 +236,10 @@ router.post(
       }
 
       const result = await runChatTurn({
-        client,
+        withClient,
         conversationId: conversation.id,
-        userId: req.user!.id,
-        tenantId: req.user!.tenant_id,
+        userId,
+        tenantId,
         persona: conversation.persona,
         context: effectiveContext,
         userMessage: content,

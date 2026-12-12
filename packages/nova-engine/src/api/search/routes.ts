@@ -16,10 +16,15 @@
 
 import { Router, Request, Response, NextFunction } from 'express';
 import { authenticate, setTenantRLS, releaseTenantClient, getRequestClient } from '../../middleware/auth';
+import { db } from '../../data/db';
 import { isFulfillerRole } from '../roles';
 
 const router = Router();
 router.use(authenticate, setTenantRLS, releaseTenantClient);
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
 
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -37,209 +42,219 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     }
 
     const isFulfiller = isFulfillerRole(req);
+    const qLike = escapeLikePattern(q);
 
-    const result = await client.query(
-      `
-      WITH ranked AS (
+    // Run inside a read-only transaction so SET LOCAL pg_trgm.similarity_threshold = 0.10
+    // applies to GIN trigram `%` operators without leaking session state.
+    const result = await db.withTransaction(
+      client,
+      async (tx) => {
+        await tx.query('SET LOCAL pg_trgm.similarity_threshold = 0.10');
+        return tx.query(
+          `
+          WITH ranked AS (
 
-        -- ── Incidents ──────────────────────────────────────────
-        SELECT
-          'incident'::text              AS type,
-          i.id::text                    AS id,
-          i.number                      AS identifier,
-          i.title                       AS title,
-          (i.status || ' · P' || i.priority) AS subtitle,
-          '/incidents/' || i.id         AS path,
-          GREATEST(
-            CASE WHEN lower(i.number) = lower($1)           THEN 1.00 ELSE 0 END,
-            CASE WHEN i.number ILIKE $1 || '%'               THEN 0.80 ELSE 0 END,
-            CASE WHEN i.number ILIKE '%' || $1 || '%'        THEN 0.60 ELSE 0 END,
-            CASE WHEN i.title  ILIKE '%' || $1 || '%'        THEN 0.50 ELSE 0 END,
-            similarity(i.title,  $1) * 0.9,
-            similarity(i.number, $1) * 0.7
-          )                             AS score
-        FROM incidents i
-        WHERE (
-          lower(i.number) = lower($1)
-          OR i.number ILIKE $1 || '%'
-          OR i.number ILIKE '%' || $1 || '%'
-          OR i.title  ILIKE '%' || $1 || '%'
-          OR similarity(i.title,  $1) > 0.10
-          OR similarity(i.number, $1) > 0.10
-        )
-        AND ($4::boolean OR i.caller_id = current_user_id())
+            -- ── Incidents ──────────────────────────────────────────
+            SELECT
+              'incident'::text              AS type,
+              i.id::text                    AS id,
+              i.number                      AS identifier,
+              i.title                       AS title,
+              (i.status || ' · P' || i.priority) AS subtitle,
+              '/incidents/' || i.id         AS path,
+              GREATEST(
+                CASE WHEN lower(i.number) = lower($1)                    THEN 1.00 ELSE 0 END,
+                CASE WHEN i.number ILIKE $5 || '%' ESCAPE '\\'            THEN 0.80 ELSE 0 END,
+                CASE WHEN i.number ILIKE '%' || $5 || '%' ESCAPE '\\'     THEN 0.60 ELSE 0 END,
+                CASE WHEN i.title  ILIKE '%' || $5 || '%' ESCAPE '\\'     THEN 0.50 ELSE 0 END,
+                similarity(i.title,  $1) * 0.9,
+                similarity(i.number, $1) * 0.7
+              )                             AS score
+            FROM incidents i
+            WHERE (
+              lower(i.number) = lower($1)
+              OR i.number ILIKE $5 || '%' ESCAPE '\\'
+              OR i.number ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR i.title  ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR i.title  % $1
+              OR i.number % $1
+            )
+            AND ($4::boolean OR i.caller_id = current_user_id())
 
-        UNION ALL
+            UNION ALL
 
-        -- ── Changes ────────────────────────────────────────────
-        SELECT
-          'change'::text,
-          c.id::text,
-          c.number,
-          c.title,
-          c.status::text,
-          '/changes/' || c.id,
-          GREATEST(
-            CASE WHEN lower(c.number) = lower($1)           THEN 1.00 ELSE 0 END,
-            CASE WHEN c.number ILIKE $1 || '%'               THEN 0.80 ELSE 0 END,
-            CASE WHEN c.number ILIKE '%' || $1 || '%'        THEN 0.60 ELSE 0 END,
-            CASE WHEN c.title  ILIKE '%' || $1 || '%'        THEN 0.50 ELSE 0 END,
-            similarity(c.title,  $1) * 0.9,
-            similarity(c.number, $1) * 0.7
+            -- ── Changes ────────────────────────────────────────────
+            SELECT
+              'change'::text,
+              c.id::text,
+              c.number,
+              c.title,
+              c.status::text,
+              '/changes/' || c.id,
+              GREATEST(
+                CASE WHEN lower(c.number) = lower($1)                    THEN 1.00 ELSE 0 END,
+                CASE WHEN c.number ILIKE $5 || '%' ESCAPE '\\'            THEN 0.80 ELSE 0 END,
+                CASE WHEN c.number ILIKE '%' || $5 || '%' ESCAPE '\\'     THEN 0.60 ELSE 0 END,
+                CASE WHEN c.title  ILIKE '%' || $5 || '%' ESCAPE '\\'     THEN 0.50 ELSE 0 END,
+                similarity(c.title,  $1) * 0.9,
+                similarity(c.number, $1) * 0.7
+              )
+            FROM changes c
+            WHERE (
+              lower(c.number) = lower($1)
+              OR c.number ILIKE $5 || '%' ESCAPE '\\'
+              OR c.number ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR c.title  ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR c.title  % $1
+              OR c.number % $1
+            )
+            AND $4::boolean
+
+            UNION ALL
+
+            -- ── Problems ───────────────────────────────────────────
+            SELECT
+              'problem'::text,
+              p.id::text,
+              p.number,
+              p.title,
+              p.status::text,
+              '/problems/' || p.id,
+              GREATEST(
+                CASE WHEN lower(p.number) = lower($1)                    THEN 1.00 ELSE 0 END,
+                CASE WHEN p.number ILIKE $5 || '%' ESCAPE '\\'            THEN 0.80 ELSE 0 END,
+                CASE WHEN p.number ILIKE '%' || $5 || '%' ESCAPE '\\'     THEN 0.60 ELSE 0 END,
+                CASE WHEN p.title  ILIKE '%' || $5 || '%' ESCAPE '\\'     THEN 0.50 ELSE 0 END,
+                similarity(p.title,  $1) * 0.9,
+                similarity(p.number, $1) * 0.7
+              )
+            FROM problems p
+            WHERE (
+              lower(p.number) = lower($1)
+              OR p.number ILIKE $5 || '%' ESCAPE '\\'
+              OR p.number ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR p.title  ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR p.title  % $1
+              OR p.number % $1
+            )
+
+            UNION ALL
+
+            -- ── Knowledge Articles ──────────────────────────────────
+            SELECT
+              'knowledge'::text,
+              ka.id::text,
+              ka.number,
+              ka.title,
+              ka.status::text,
+              '/knowledge?articleId=' || ka.id,
+              GREATEST(
+                CASE WHEN lower(ka.number) = lower($1)                   THEN 1.00 ELSE 0 END,
+                CASE WHEN ka.number ILIKE $5 || '%' ESCAPE '\\'           THEN 0.80 ELSE 0 END,
+                CASE WHEN ka.number ILIKE '%' || $5 || '%' ESCAPE '\\'    THEN 0.60 ELSE 0 END,
+                CASE WHEN ka.title  ILIKE '%' || $5 || '%' ESCAPE '\\'    THEN 0.50 ELSE 0 END,
+                similarity(ka.title,  $1) * 0.9,
+                similarity(ka.number, $1) * 0.7
+              )
+            FROM knowledge_articles ka
+            WHERE (
+              lower(ka.number) = lower($1)
+              OR ka.number ILIKE $5 || '%' ESCAPE '\\'
+              OR ka.number ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR ka.title  ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR ka.title  % $1
+              OR ka.number % $1
+            )
+            AND ka.status = 'published'
+
+            UNION ALL
+
+            -- ── Configuration Items ─────────────────────────────────
+            SELECT
+              'ci'::text,
+              ci.id::text,
+              ci.name,
+              COALESCE(ci.display_name, ci.name),
+              cc.name,
+              '/cmdb/' || ci.id,
+              GREATEST(
+                CASE WHEN lower(ci.name) = lower($1)                          THEN 1.00 ELSE 0 END,
+                CASE WHEN ci.name ILIKE $5 || '%' ESCAPE '\\'                  THEN 0.80 ELSE 0 END,
+                CASE WHEN ci.name         ILIKE '%' || $5 || '%' ESCAPE '\\'   THEN 0.60 ELSE 0 END,
+                CASE WHEN ci.display_name ILIKE '%' || $5 || '%' ESCAPE '\\'   THEN 0.50 ELSE 0 END,
+                similarity(COALESCE(ci.display_name, ci.name), $1) * 0.9,
+                similarity(ci.name, $1) * 0.7
+              )
+            FROM configuration_items ci
+            JOIN ci_classes cc ON cc.id = ci.class_id
+            WHERE (
+              lower(ci.name) = lower($1)
+              OR ci.name         ILIKE $5 || '%' ESCAPE '\\'
+              OR ci.name         ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR ci.display_name ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR ci.display_name % $1
+              OR ci.name         % $1
+            )
+            -- Fulfillers see all CIs; ESS users see CIs they manage or are assigned to
+            -- (mirrors GET /api/cmdb/items/:id access and incident caller_id scoping)
+            AND (
+              $4::boolean
+              OR ci.managed_by = current_user_id()
+              OR ci.assigned_to = current_user_id()
+            )
+            AND ($4::boolean OR ci.is_active = true)
+
+            UNION ALL
+
+            -- ── Service Catalog Items ───────────────────────────────
+            SELECT
+              'catalog'::text,
+              si.id::text,
+              COALESCE(si.external_key, si.name),
+              si.name,
+              COALESCE(
+                NULLIF(trim(both FROM concat_ws(' · ', sc.name, si.short_description)), ''),
+                sc.name
+              ),
+              '/catalog/' || si.id,
+              GREATEST(
+                CASE WHEN lower(si.name) = lower($1)                                THEN 1.00 ELSE 0 END,
+                CASE WHEN si.name ILIKE $5 || '%' ESCAPE '\\'                        THEN 0.80 ELSE 0 END,
+                CASE WHEN si.name ILIKE '%' || $5 || '%' ESCAPE '\\'                 THEN 0.60 ELSE 0 END,
+                CASE WHEN si.short_description ILIKE '%' || $5 || '%' ESCAPE '\\'    THEN 0.50 ELSE 0 END,
+                CASE WHEN sc.name ILIKE '%' || $5 || '%' ESCAPE '\\'                 THEN 0.45 ELSE 0 END,
+                CASE WHEN si.external_key ILIKE '%' || $5 || '%' ESCAPE '\\'         THEN 0.55 ELSE 0 END,
+                similarity(si.name, $1) * 0.9,
+                similarity(COALESCE(si.short_description, ''), $1) * 0.5,
+                similarity(sc.name, $1) * 0.4
+              )
+            FROM service_items si
+            JOIN service_categories sc ON sc.id = si.category_id
+            WHERE (
+              lower(si.name) = lower($1)
+              OR si.name ILIKE $5 || '%' ESCAPE '\\'
+              OR si.name ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR si.short_description ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR sc.name ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR si.external_key ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR si.name % $1
+              OR si.short_description % $1
+              OR sc.name % $1
+            )
+            AND si.is_active = true
+            AND sc.is_active = true
+
           )
-        FROM changes c
-        WHERE (
-          lower(c.number) = lower($1)
-          OR c.number ILIKE $1 || '%'
-          OR c.number ILIKE '%' || $1 || '%'
-          OR c.title  ILIKE '%' || $1 || '%'
-          OR similarity(c.title,  $1) > 0.10
-          OR similarity(c.number, $1) > 0.10
-        )
-        AND $4::boolean
-
-        UNION ALL
-
-        -- ── Problems ───────────────────────────────────────────
-        SELECT
-          'problem'::text,
-          p.id::text,
-          p.number,
-          p.title,
-          p.status::text,
-          '/problems/' || p.id,
-          GREATEST(
-            CASE WHEN lower(p.number) = lower($1)           THEN 1.00 ELSE 0 END,
-            CASE WHEN p.number ILIKE $1 || '%'               THEN 0.80 ELSE 0 END,
-            CASE WHEN p.number ILIKE '%' || $1 || '%'        THEN 0.60 ELSE 0 END,
-            CASE WHEN p.title  ILIKE '%' || $1 || '%'        THEN 0.50 ELSE 0 END,
-            similarity(p.title,  $1) * 0.9,
-            similarity(p.number, $1) * 0.7
-          )
-        FROM problems p
-        WHERE (
-          lower(p.number) = lower($1)
-          OR p.number ILIKE $1 || '%'
-          OR p.number ILIKE '%' || $1 || '%'
-          OR p.title  ILIKE '%' || $1 || '%'
-          OR similarity(p.title,  $1) > 0.10
-          OR similarity(p.number, $1) > 0.10
-        )
-
-        UNION ALL
-
-        -- ── Knowledge Articles ──────────────────────────────────
-        SELECT
-          'knowledge'::text,
-          ka.id::text,
-          ka.number,
-          ka.title,
-          ka.status::text,
-          '/knowledge?articleId=' || ka.id,
-          GREATEST(
-            CASE WHEN lower(ka.number) = lower($1)          THEN 1.00 ELSE 0 END,
-            CASE WHEN ka.number ILIKE $1 || '%'              THEN 0.80 ELSE 0 END,
-            CASE WHEN ka.number ILIKE '%' || $1 || '%'       THEN 0.60 ELSE 0 END,
-            CASE WHEN ka.title  ILIKE '%' || $1 || '%'       THEN 0.50 ELSE 0 END,
-            similarity(ka.title,  $1) * 0.9,
-            similarity(ka.number, $1) * 0.7
-          )
-        FROM knowledge_articles ka
-        WHERE (
-          lower(ka.number) = lower($1)
-          OR ka.number ILIKE $1 || '%'
-          OR ka.number ILIKE '%' || $1 || '%'
-          OR ka.title  ILIKE '%' || $1 || '%'
-          OR similarity(ka.title,  $1) > 0.10
-          OR similarity(ka.number, $1) > 0.10
-        )
-        AND ka.status = 'published'
-
-        UNION ALL
-
-        -- ── Configuration Items ─────────────────────────────────
-        SELECT
-          'ci'::text,
-          ci.id::text,
-          ci.name,
-          COALESCE(ci.display_name, ci.name),
-          cc.name,
-          '/cmdb/' || ci.id,
-          GREATEST(
-            CASE WHEN lower(ci.name) = lower($1)                           THEN 1.00 ELSE 0 END,
-            CASE WHEN ci.name ILIKE $1 || '%'                               THEN 0.80 ELSE 0 END,
-            CASE WHEN ci.name         ILIKE '%' || $1 || '%'                THEN 0.60 ELSE 0 END,
-            CASE WHEN ci.display_name ILIKE '%' || $1 || '%'                THEN 0.50 ELSE 0 END,
-            similarity(COALESCE(ci.display_name, ci.name), $1) * 0.9,
-            similarity(ci.name, $1) * 0.7
-          )
-        FROM configuration_items ci
-        JOIN ci_classes cc ON cc.id = ci.class_id
-        WHERE (
-          lower(ci.name) = lower($1)
-          OR ci.name         ILIKE $1 || '%'
-          OR ci.name         ILIKE '%' || $1 || '%'
-          OR ci.display_name ILIKE '%' || $1 || '%'
-          OR similarity(COALESCE(ci.display_name, ci.name), $1) > 0.10
-          OR similarity(ci.name, $1) > 0.10
-        )
-        -- Fulfillers see all CIs; ESS users see CIs they manage or are assigned to
-        -- (mirrors GET /api/cmdb/items/:id access and incident caller_id scoping)
-        AND (
-          $4::boolean
-          OR ci.managed_by = current_user_id()
-          OR ci.assigned_to = current_user_id()
-        )
-        AND ($4::boolean OR ci.is_active = true)
-
-        UNION ALL
-
-        -- ── Service Catalog Items ───────────────────────────────
-        SELECT
-          'catalog'::text,
-          si.id::text,
-          COALESCE(si.external_key, si.name),
-          si.name,
-          COALESCE(
-            NULLIF(trim(both FROM concat_ws(' · ', sc.name, si.short_description)), ''),
-            sc.name
-          ),
-          '/catalog/' || si.id,
-          GREATEST(
-            CASE WHEN lower(si.name) = lower($1)                            THEN 1.00 ELSE 0 END,
-            CASE WHEN si.name ILIKE $1 || '%'                                THEN 0.80 ELSE 0 END,
-            CASE WHEN si.name ILIKE '%' || $1 || '%'                         THEN 0.60 ELSE 0 END,
-            CASE WHEN si.short_description ILIKE '%' || $1 || '%'            THEN 0.50 ELSE 0 END,
-            CASE WHEN sc.name ILIKE '%' || $1 || '%'                         THEN 0.45 ELSE 0 END,
-            CASE WHEN si.external_key ILIKE '%' || $1 || '%'                 THEN 0.55 ELSE 0 END,
-            similarity(si.name, $1) * 0.9,
-            similarity(COALESCE(si.short_description, ''), $1) * 0.5,
-            similarity(sc.name, $1) * 0.4
-          )
-        FROM service_items si
-        JOIN service_categories sc ON sc.id = si.category_id
-        WHERE (
-          lower(si.name) = lower($1)
-          OR si.name ILIKE $1 || '%'
-          OR si.name ILIKE '%' || $1 || '%'
-          OR si.short_description ILIKE '%' || $1 || '%'
-          OR sc.name ILIKE '%' || $1 || '%'
-          OR si.external_key ILIKE '%' || $1 || '%'
-          OR similarity(si.name, $1) > 0.10
-          OR similarity(COALESCE(si.short_description, ''), $1) > 0.10
-          OR similarity(sc.name, $1) > 0.10
-        )
-        AND si.is_active = true
-        AND sc.is_active = true
-
-      )
-      SELECT type, id, identifier, title, subtitle, path, score
-      FROM ranked
-      WHERE ($3::text IS NULL OR type = $3)
-      ORDER BY score DESC
-      LIMIT $2
-      `,
-      [q, limit, typeFilter, isFulfiller],
+          SELECT type, id, identifier, title, subtitle, path, score
+          FROM ranked
+          WHERE ($3::text IS NULL OR type = $3)
+          ORDER BY score DESC
+          LIMIT $2
+          `,
+          [q, limit, typeFilter, isFulfiller, qLike],
+        );
+      },
+      { readOnly: true },
     );
 
     res.json({ results: result.rows });

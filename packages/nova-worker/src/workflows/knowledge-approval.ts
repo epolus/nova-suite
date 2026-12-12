@@ -38,9 +38,18 @@ export async function knowledgeApproval(input: KnowledgeApprovalInput): Promise<
   await setKnowledgeArticleStatus(input.articleId, input.tenantId, 'review');
 
   for (const step of sortedSteps) {
-    await condition(() => decisions.has(step.step_order), '30 days');
+    const decided = await condition(() => decisions.has(step.step_order), '30 days');
+    if (!decided) {
+      await setKnowledgeArticleStatus(
+        input.articleId,
+        input.tenantId,
+        'draft',
+        `Approval timed out at step ${step.step_order} after 30 days`,
+      );
+      return `timed_out_step_${step.step_order}`;
+    }
     const decision = decisions.get(step.step_order);
-    if (decision === 'rejected') {
+    if (decision !== 'approved') {
       await setKnowledgeArticleStatus(input.articleId, input.tenantId, 'draft', `Rejected at step ${step.step_order}`);
       return `rejected_step_${step.step_order}`;
     }

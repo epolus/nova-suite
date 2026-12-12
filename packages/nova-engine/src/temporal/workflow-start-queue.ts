@@ -77,13 +77,14 @@ type Queryable = {
 
 const DEFAULT_POLL_INTERVAL_MS = 15_000;
 const DEFAULT_BATCH_SIZE = 20;
+const DEFAULT_MAX_ATTEMPTS = 15;
 const STALE_PROCESSING_MINUTES = 5;
 const SYSTEM_TENANT_ID = '00000000-0000-0000-0000-000000000000';
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
 const SYSTEM_ROLES = 'system';
 
 let dispatcherTimer: NodeJS.Timeout | null = null;
-let dispatcherRunning = false;
+let activeDrainPromise: Promise<void> | null = null;
 
 async function withSystemClient<T>(fn: (queryable: Queryable) => Promise<T>): Promise<T> {
   return withTenantSystemClient(SYSTEM_TENANT_ID, fn);
@@ -133,7 +134,7 @@ function isCatalogFulfillmentPayload(value: unknown): value is CatalogFulfillmen
   return typeof v.requestId === 'string' && typeof v.serviceItemId === 'string';
 }
 
-function isNotificationDispatchPayload(value: unknown): value is NotificationDispatchPayload {
+export function isNotificationDispatchPayload(value: unknown): value is NotificationDispatchPayload {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const v = value as Record<string, unknown>;
   const entityType = v.entityType;
@@ -145,7 +146,8 @@ function isNotificationDispatchPayload(value: unknown): value is NotificationDis
       || entityType === 'change'
       || entityType === 'problem'
       || entityType === 'knowledge'
-      || entityType === 'major_incident')
+      || entityType === 'major_incident'
+      || entityType === 'alert')
   );
 }
 
@@ -424,22 +426,25 @@ async function processJob(job: WorkflowStartJobRow): Promise<void> {
 }
 
 async function drainWorkflowStartQueue(): Promise<void> {
-  if (dispatcherRunning) return;
-  dispatcherRunning = true;
-  try {
-    await recoverStaleProcessingJobs();
-    await fastForwardConnectivityRetriesIfRecovered();
-    const jobs = await claimDueJobs(DEFAULT_BATCH_SIZE);
-    if (jobs.length === 0) return;
+  if (activeDrainPromise) return activeDrainPromise;
+  const run = (async () => {
+    try {
+      await recoverStaleProcessingJobs();
+      await fastForwardConnectivityRetriesIfRecovered();
+      const jobs = await claimDueJobs(DEFAULT_BATCH_SIZE);
+      if (jobs.length === 0) return;
 
-    for (const job of jobs) {
-      await processJob(job);
+      for (const job of jobs) {
+        await processJob(job);
+      }
+    } catch (err) {
+      logger.warn({ err }, 'Workflow start queue poll cycle failed');
+    } finally {
+      activeDrainPromise = null;
     }
-  } catch (err) {
-    logger.warn({ err }, 'Workflow start queue poll cycle failed');
-  } finally {
-    dispatcherRunning = false;
-  }
+  })();
+  activeDrainPromise = run;
+  return run;
 }
 
 export async function enqueueCatalogFulfillmentStartJob(params: {
@@ -454,7 +459,7 @@ export async function enqueueCatalogFulfillmentStartJob(params: {
     `INSERT INTO workflow_start_jobs (
        tenant_id, job_type, workflow_id, payload, status, attempt_count, max_attempts, next_attempt_at
      ) VALUES (
-       $1, 'catalog_fulfillment_start', $2, $3::jsonb, 'pending', 0, 0, now()
+       $1, 'catalog_fulfillment_start', $2, $3::jsonb, 'pending', 0, ${DEFAULT_MAX_ATTEMPTS}, now()
      )
      ON CONFLICT (tenant_id, job_type, workflow_id)
      DO UPDATE SET
@@ -490,7 +495,7 @@ export async function enqueueNotificationDispatchStartJob(params: {
     `INSERT INTO workflow_start_jobs (
        tenant_id, job_type, workflow_id, payload, status, attempt_count, max_attempts, next_attempt_at
      ) VALUES (
-       $1, 'notification_dispatch_start', $2, $3::jsonb, 'pending', 0, 0, now()
+       $1, 'notification_dispatch_start', $2, $3::jsonb, 'pending', 0, ${DEFAULT_MAX_ATTEMPTS}, now()
      )`,
     [
       params.tenantId,
@@ -520,7 +525,7 @@ export async function enqueueIncidentEscalationStartJob(params: {
     `INSERT INTO workflow_start_jobs (
        tenant_id, job_type, workflow_id, payload, status, attempt_count, max_attempts, next_attempt_at
      ) VALUES (
-       $1, 'incident_escalation_start', $2, $3::jsonb, 'pending', 0, 0, now()
+       $1, 'incident_escalation_start', $2, $3::jsonb, 'pending', 0, ${DEFAULT_MAX_ATTEMPTS}, now()
      )
      ON CONFLICT (tenant_id, job_type, workflow_id)
      DO UPDATE SET
@@ -555,7 +560,7 @@ export async function enqueueIncidentAutoCloseStartJob(params: {
     `INSERT INTO workflow_start_jobs (
        tenant_id, job_type, workflow_id, payload, status, attempt_count, max_attempts, next_attempt_at
      ) VALUES (
-       $1, 'incident_autoclose_start', $2, $3::jsonb, 'pending', 0, 0, now()
+       $1, 'incident_autoclose_start', $2, $3::jsonb, 'pending', 0, ${DEFAULT_MAX_ATTEMPTS}, now()
      )
      ON CONFLICT (tenant_id, job_type, workflow_id)
      DO UPDATE SET
@@ -588,7 +593,7 @@ export async function enqueueDataSourceScheduleStartJob(params: {
     `INSERT INTO workflow_start_jobs (
        tenant_id, job_type, workflow_id, payload, status, attempt_count, max_attempts, next_attempt_at
      ) VALUES (
-       $1, 'datasource_schedule_start', $2, $3::jsonb, 'pending', 0, 0, now()
+       $1, 'datasource_schedule_start', $2, $3::jsonb, 'pending', 0, ${DEFAULT_MAX_ATTEMPTS}, now()
      )
      ON CONFLICT (tenant_id, job_type, workflow_id)
      DO UPDATE SET
@@ -652,7 +657,7 @@ export async function enqueueKnowledgeApprovalStartJob(params: {
     `INSERT INTO workflow_start_jobs (
        tenant_id, job_type, workflow_id, payload, status, attempt_count, max_attempts, next_attempt_at
      ) VALUES (
-       $1, 'knowledge_approval_start', $2, $3::jsonb, 'pending', 0, 0, now()
+       $1, 'knowledge_approval_start', $2, $3::jsonb, 'pending', 0, ${DEFAULT_MAX_ATTEMPTS}, now()
      )
      ON CONFLICT (tenant_id, job_type, workflow_id)
      DO UPDATE SET
@@ -685,7 +690,7 @@ export async function enqueueMajorIncidentWorkflowStartJob(params: {
     `INSERT INTO workflow_start_jobs (
        tenant_id, job_type, workflow_id, payload, status, attempt_count, max_attempts, next_attempt_at
      ) VALUES (
-       $1, 'major_incident_workflow_start', $2, $3::jsonb, 'pending', 0, 0, now()
+       $1, 'major_incident_workflow_start', $2, $3::jsonb, 'pending', 0, ${DEFAULT_MAX_ATTEMPTS}, now()
      )
      ON CONFLICT (tenant_id, job_type, workflow_id)
      DO UPDATE SET
@@ -719,10 +724,14 @@ export function startWorkflowStartQueueDispatcher(): void {
   );
 }
 
-export function stopWorkflowStartQueueDispatcher(): void {
-  if (!dispatcherTimer) return;
-  clearInterval(dispatcherTimer);
-  dispatcherTimer = null;
+export async function stopWorkflowStartQueueDispatcher(): Promise<void> {
+  if (dispatcherTimer) {
+    clearInterval(dispatcherTimer);
+    dispatcherTimer = null;
+  }
+  if (activeDrainPromise) {
+    await activeDrainPromise;
+  }
 }
 
 export async function getWorkflowStartQueueStats(): Promise<{ pending: number; failed: number }> {

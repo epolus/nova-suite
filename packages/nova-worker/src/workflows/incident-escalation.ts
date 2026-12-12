@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { proxyActivities, sleep, defineSignal, setHandler, condition } from '@temporalio/workflow';
+import { continueAsNew, proxyActivities, sleep, defineSignal, setHandler, condition, workflowInfo } from '@temporalio/workflow';
 
 import type * as activities from '../activities';
 import { warningAtMs } from './sla-warning';
@@ -75,6 +75,9 @@ export async function incidentEscalation(input: EscalationInput): Promise<string
     if (incident.slaPausedAt) {
       const pausedOut = await condition(() => resolved, PAUSE_POLL_MS);
       if (pausedOut) return 'resolved_while_paused';
+      if (workflowInfo().continueAsNewSuggested) {
+        await continueAsNew<typeof incidentEscalation>(input);
+      }
       continue;
     }
 

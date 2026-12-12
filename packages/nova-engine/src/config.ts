@@ -47,7 +47,7 @@ export const config = {
     database: env('POSTGRES_DB', 'nova'),
     user: env('POSTGRES_APP_USER', 'nova_runtime'),
     password: env('POSTGRES_APP_PASSWORD', env('POSTGRES_PASSWORD', 'changeme')),
-    expectedSchemaVersion: env('DB_SCHEMA_VERSION', 'v00.01.50'),
+    expectedSchemaVersion: env('DB_SCHEMA_VERSION', 'v00.01.51'),
     poolMax: envInt('DB_POOL_MAX', 20),
     statementTimeoutMs: envInt('DB_STATEMENT_TIMEOUT_MS', 60_000),
     idleInTransactionTimeoutMs: envInt('DB_IDLE_IN_TRANSACTION_TIMEOUT_MS', 300_000),
@@ -70,7 +70,19 @@ export const config = {
   },
 
   cors: {
-    origin: env('CORS_ORIGIN', '*'),
+    /** Fail-closed in production when CORS_ORIGIN is unset; supports comma-separated origins or '*'. */
+    origin: (() => {
+      const raw = process.env.CORS_ORIGIN?.trim();
+      if (!raw) return process.env.NODE_ENV === 'production' ? false : '*';
+      if (raw === '*') return '*';
+      const origins = raw.split(',').map((o) => o.trim()).filter(Boolean);
+      return origins.length === 1 ? origins[0] : origins;
+    })(),
+  },
+
+  metrics: {
+    /** Optional bearer token to scrape /metrics from outside loopback without an admin session. */
+    token: env('METRICS_TOKEN', ''),
   },
 
   session: {

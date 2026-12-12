@@ -40,8 +40,20 @@ type RecipientRow = {
 const SUPPORTED_LOCALES = new Set(['en', 'de', 'de-ch', 'fr', 'it']);
 const EMAIL_IDEMPOTENCY_WINDOW_MINUTES = 15;
 
-function renderTemplate(template: string, vars: Record<string, string>): string {
-  return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (_m, key: string) => vars[key] ?? '');
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderTemplate(template: string, vars: Record<string, string>, htmlEscape = false): string {
+  return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (_m, key: string) => {
+    const raw = vars[key] ?? '';
+    return htmlEscape ? escapeHtml(raw) : raw;
+  });
 }
 
 function normalizeLocale(raw: string | null | undefined): string {
@@ -360,19 +372,29 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
         const subject = renderTemplate(String(resolved.template.title_template || ''), vars).trim()
           || `${input.entityType} ${vars.entity_number} update`;
         const textBody = resolved.template.body_template
-          ? renderTemplate(resolved.template.body_template, vars)
+          ? renderTemplate(resolved.template.body_template, vars, false)
           : null;
         const htmlBody = resolved.template.body_html_template
-          ? renderTemplate(resolved.template.body_html_template, vars)
+          ? renderTemplate(resolved.template.body_html_template, vars, true)
           : null;
 
         if (channelSet.has('in_app')) {
-          await client.query(
+          const inAppInsert = await client.query(
             `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
-             VALUES (current_tenant_id(), $1::uuid, 'workflow', $2, $3, $4, $5::uuid)`,
-            [recipient.id, subject, textBody, input.entityType, input.entityId],
+             SELECT current_tenant_id(), $1::uuid, 'workflow', $2, $3, $4, $5::uuid
+             WHERE NOT EXISTS (
+               SELECT 1 FROM notifications
+               WHERE tenant_id = current_tenant_id()
+                 AND user_id = $1::uuid
+                 AND type = 'workflow'
+                 AND title = $2
+                 AND entity_type = $4
+                 AND entity_id = $5::uuid
+                 AND created_at > now() - make_interval(mins => $6::int)
+             )`,
+            [recipient.id, subject, textBody, input.entityType, input.entityId, EMAIL_IDEMPOTENCY_WINDOW_MINUTES],
           );
-          inserted += 1;
+          if ((inAppInsert.rowCount ?? 0) > 0) inserted += 1;
         }
 
         if (channelSet.has('email')) {

@@ -23,12 +23,20 @@ async function run() {
     address: config.temporal.address,
   });
 
+  const maxConcurrentActivities = Math.max(
+    1,
+    Math.min(
+      config.db.poolMax,
+      Number.parseInt(process.env.WORKER_MAX_CONCURRENT_ACTIVITIES || '', 10) || 15,
+    ),
+  );
   const worker = await Worker.create({
     connection,
     namespace: config.temporal.namespace,
     taskQueue: config.temporal.taskQueue,
     workflowsPath: require.resolve('./workflows'),
     activities,
+    maxConcurrentActivityTaskExecutions: maxConcurrentActivities,
     shutdownGraceTime: config.temporal.shutdownGraceMs,
     shutdownForceTime: config.temporal.shutdownGraceMs + 10_000,
   });

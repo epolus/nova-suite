@@ -14,7 +14,7 @@
     "@nova-suite/shared": "0.1.6",
     "@temporalio/activity": "^1.27.0",
     "@temporalio/worker": "^1.27.0",
-    "@temporalio/workflow": "^1.19.0",
+    "@temporalio/workflow": "^1.27.0",
     "imapflow": "^2.12.2",
     "mailparser": "^3.15.2",
     "nodemailer": "^10.6.4",

@@ -19,6 +19,8 @@ declare global {
       user?: AuthUser;
       /** Per-request tenant-scoped DB client attached by setTenantRLS. */
       _dbClient?: PoolClient;
+      /** Early-release callback for routes performing slow external I/O (e.g. LLM streams). */
+      _releaseDbClient?: () => Promise<void>;
       /** Epoch ms when `_dbClient` was acquired (timing / Server-Timing). */
       _dbClientAcquiredAt?: number;
     }
@@ -221,18 +223,32 @@ export function releaseTenantClient(req: Request, _res: Response, next: NextFunc
   const client = req._dbClient;
   if (client) {
     // Clear tenant context and release when the response finishes
-    let released = false;
-    const release = () => {
-      if (released) return;
-      released = true;
-      void db.releaseTenantClient(client);
+    let releasePromise: Promise<void> | null = null;
+    const release = (): Promise<void> => {
+      if (!releasePromise) {
+        req._dbClient = undefined;
+        releasePromise = db.releaseTenantClient(client);
+      }
+      return releasePromise;
     };
+    req._releaseDbClient = release;
     // `close` fires on abort; `finish` does not. Guard so a normal
     // response (which emits both) only releases once.
-    _res.once('close', release);
-    _res.once('finish', release);
+    _res.once('close', () => { void release(); });
+    _res.once('finish', () => { void release(); });
   }
   next();
+}
+
+/** Release the request-scoped DB client early (before slow external I/O like LLM streams). */
+export async function releaseRequestClientNow(req: Request): Promise<void> {
+  if (req._releaseDbClient) {
+    await req._releaseDbClient();
+  } else if (req._dbClient) {
+    const client = req._dbClient;
+    req._dbClient = undefined;
+    await db.releaseTenantClient(client);
+  }
 }
 
 /** Helper: get the tenant-scoped DB client from the request. */

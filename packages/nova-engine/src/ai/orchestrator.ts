@@ -15,7 +15,9 @@ import type {
 } from './types';
 
 export interface RunChatTurnParams {
-  client: PoolClient;
+  client?: PoolClient;
+  /** Short-lived tenant-scoped DB callback so connections are never held across slow LLM calls. */
+  withClient?: <T>(fn: (client: PoolClient) => Promise<T>) => Promise<T>;
   conversationId: string;
   userId: string;
   tenantId: string;
@@ -146,18 +148,25 @@ function replyRecoveryInstruction(persona: AiPersona): string {
 }
 
 export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTurnResult> {
-  const { client, conversationId, userId, tenantId, persona, context, userMessage, onToken } = params;
+  const { client, withClient, conversationId, userId, tenantId, persona, context, userMessage, onToken } = params;
+  const runWithDb = <T>(fn: (dbClient: PoolClient) => Promise<T>): Promise<T> => {
+    if (withClient) return withClient(fn);
+    if (!client) throw new Error('runChatTurn requires either client or withClient');
+    return fn(client);
+  };
+
   const provider = getLlmProvider();
   const tools = getToolsForPersona(persona);
 
-  await storeMessage(client, conversationId, 'user', userMessage);
-
-  const messages: AiChatMessage[] = [
-    { role: 'system', content: buildSystemPrompt(persona, context) },
-    ...(await loadHistory(client, conversationId)),
-  ];
-
-  await prefetchIncidentContext(messages, { client, userId, tenantId, persona, context });
+  const messages: AiChatMessage[] = await runWithDb(async (dbClient) => {
+    await storeMessage(dbClient, conversationId, 'user', userMessage);
+    const msgs: AiChatMessage[] = [
+      { role: 'system', content: buildSystemPrompt(persona, context) },
+      ...(await loadHistory(dbClient, conversationId)),
+    ];
+    await prefetchIncidentContext(msgs, { client: dbClient, userId, tenantId, persona, context });
+    return msgs;
+  });
 
   const pendingActions: AiPendingActionSummary[] = [];
   const totalUsage = { promptTokens: 0, completionTokens: 0 };
@@ -189,7 +198,7 @@ export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTur
         const recovered = await provider.chat(messages, []);
         assistantContent = finalizeAssistantReply(recovered.content, messages);
         if (onToken && assistantContent) onToken(assistantContent);
-        await storeMessage(client, conversationId, 'assistant', assistantContent);
+        await runWithDb((dbClient) => storeMessage(dbClient, conversationId, 'assistant', assistantContent));
         break;
       }
 
@@ -199,17 +208,9 @@ export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTur
           onToken(ch);
         }
       }
-      await storeMessage(client, conversationId, 'assistant', assistantContent);
+      await runWithDb((dbClient) => storeMessage(dbClient, conversationId, 'assistant', assistantContent));
       break;
     }
-
-    await storeMessage(
-      client,
-      conversationId,
-      'assistant',
-      result.content || '',
-      result.toolCalls.map((tc) => ({ id: tc.id, name: tc.name, arguments: tc.arguments })),
-    );
 
     messages.push({
       role: 'assistant',
@@ -217,35 +218,45 @@ export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTur
       tool_calls: result.toolCalls,
     });
 
-    for (const tc of result.toolCalls) {
-      const toolResult = await executeTool(
-        { client, userId, tenantId, persona, conversationContext: context },
-        tc.name,
-        tc.arguments,
+    await runWithDb(async (dbClient) => {
+      await storeMessage(
+        dbClient,
+        conversationId,
+        'assistant',
+        result.content || '',
+        result.toolCalls.map((tc) => ({ id: tc.id, name: tc.name, arguments: tc.arguments })),
       );
-      messages.push({
-        role: 'tool',
-        content: toolResult.content,
-        tool_call_id: tc.id,
-        name: tc.name,
-      });
-      await storeMessage(client, conversationId, 'tool', toolResult.content, {
-        tool_call_id: tc.id,
-        name: tc.name,
-      });
 
-      if (toolResult.propose) {
-        pendingActions.push(
-          await storePendingAction(
-            client,
-            conversationId,
-            toolResult.propose.action_type,
-            toolResult.propose.payload,
-            toolResult.propose.validation_errors,
-          ),
+      for (const tc of result.toolCalls) {
+        const toolResult = await executeTool(
+          { client: dbClient, userId, tenantId, persona, conversationContext: context },
+          tc.name,
+          tc.arguments,
         );
+        messages.push({
+          role: 'tool',
+          content: toolResult.content,
+          tool_call_id: tc.id,
+          name: tc.name,
+        });
+        await storeMessage(dbClient, conversationId, 'tool', toolResult.content, {
+          tool_call_id: tc.id,
+          name: tc.name,
+        });
+
+        if (toolResult.propose) {
+          pendingActions.push(
+            await storePendingAction(
+              dbClient,
+              conversationId,
+              toolResult.propose.action_type,
+              toolResult.propose.payload,
+              toolResult.propose.validation_errors,
+            ),
+          );
+        }
       }
-    }
+    });
 
     if (round === config.ai.maxToolRounds - 1) {
       let final = await provider.chat(messages, []);
@@ -261,7 +272,7 @@ export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTur
       }
       assistantContent = finalizeAssistantReply(final.content, messages);
       if (onToken && assistantContent) onToken(assistantContent);
-      await storeMessage(client, conversationId, 'assistant', assistantContent);
+      await runWithDb((dbClient) => storeMessage(dbClient, conversationId, 'assistant', assistantContent));
     }
   }
 

@@ -22,7 +22,28 @@ export type InboundMessageMatchInput = {
 
 const OPEN_STATUSES = new Set(['new', 'assigned', 'in_progress', 'pending']);
 
+const MAX_REGEX_PATTERN_LENGTH = 256;
+const MAX_REGEX_INPUT_LENGTH = 4096;
+
+/**
+ * Reject obviously unsafe/catastrophic-backtracking regex patterns (ReDoS protection):
+ * - overly long patterns
+ * - nested quantifiers such as `(a+)+`, `(.*)*`, `([a-z]+){2,}`
+ * - backreferences (`\1`, `\2`, ...) which can trigger exponential backtracking
+ */
+export function isSafeRegexPattern(pattern: string): boolean {
+  if (!pattern || pattern.length > MAX_REGEX_PATTERN_LENGTH) return false;
+  // Backreferences
+  if (/\\[1-9]/.test(pattern)) return false;
+  // Nested quantifiers inside a quantified group: e.g. (a+)+, (a*)*, (a{1,5})+, ([a-z]+)*
+  if (/\((?:[^()\\]|\\.)*[+*?}\]]\s*\)\s*(?:[+*?]|\{\d)/.test(pattern)) return false;
+  // Overlapping adjacent wildcards like .*.* or .+.+
+  if (/\.\*\s*\.\*|\.\+\s*\.\+/.test(pattern)) return false;
+  return true;
+}
+
 function safeRegex(pattern: string): RegExp | null {
+  if (!isSafeRegexPattern(pattern)) return null;
   try {
     return new RegExp(pattern, 'i');
   } catch {
@@ -51,14 +72,14 @@ export function ruleMatches(
   }
   if (rule.match_from_regex) {
     const re = safeRegex(rule.match_from_regex);
-    checks.push(Boolean(re && re.test(msg.from_address)));
+    checks.push(Boolean(re && re.test(msg.from_address.slice(0, MAX_REGEX_INPUT_LENGTH))));
   }
   if (rule.match_subject_contains) {
     checks.push(msg.subject.toLowerCase().includes(rule.match_subject_contains.toLowerCase()));
   }
   if (rule.match_subject_regex) {
     const re = safeRegex(rule.match_subject_regex);
-    checks.push(Boolean(re && re.test(msg.subject)));
+    checks.push(Boolean(re && re.test(msg.subject.slice(0, MAX_REGEX_INPUT_LENGTH))));
   }
   if (rule.match_body_contains) {
     const body = `${msg.body_text || ''}\n${msg.body_html || ''}`.toLowerCase();

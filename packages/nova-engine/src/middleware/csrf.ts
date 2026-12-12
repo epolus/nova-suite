@@ -25,6 +25,16 @@ function requestOrigin(req: Request): string | null {
   }
 }
 
+function originProtocolAllowed(req: Request, originProtocol: string): boolean {
+  const originProto = originProtocol.toLowerCase();
+  const requestProto = `${(req.protocol || 'http').toLowerCase()}:`;
+  if (originProto === requestProto) return true;
+  // TLS is often terminated in front of the app (Cloudflare, or Caddy listening
+  // on :80). The browser Origin still carries the public scheme, so an HTTPS
+  // page on this host is same-origin even when the proxy hop arrives as HTTP.
+  return originProto === 'https:' && requestProto === 'http:';
+}
+
 export function isTrustedOrigin(req: Request, origin: string): boolean {
   let parsed: URL;
   try {
@@ -34,7 +44,13 @@ export function isTrustedOrigin(req: Request, origin: string): boolean {
   }
   if (parsed.origin === 'null') return false;
   const host = req.get('host')?.toLowerCase();
-  if (host && parsed.host.toLowerCase() === host) return true;
+  if (
+    host
+    && parsed.host.toLowerCase() === host
+    && originProtocolAllowed(req, parsed.protocol)
+  ) {
+    return true;
+  }
   return config.session.trustedOrigins.includes(parsed.origin.toLowerCase());
 }
 
