@@ -9,7 +9,7 @@
 
 ## Database Migration Strategy
 
-Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.49`). Those files **do not re-run** on an existing volume.
+Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.52`). Those files **do not re-run** on an existing volume.
 
 Later schema changes for **existing** volumes are numbered SQL files under `infra/postgres/migrations/` (`vNN.NN.NN__slug.sql`). Each file is incremental DDL for databases that already have an older ledger. A wiped volume does not re-apply those files; it already matches `init.sql`.
 
@@ -29,7 +29,7 @@ CREATE TABLE schema_migrations (
 - Filename pattern: `vNN.NN.NN__slug.sql` (example: `v00.01.01__add_request_due_date.sql`).
 - One file per version. Duplicate versions fail the job.
 - Each successful file inserts exactly one ledger row, with the sha256 of the file (line endings normalized). SQL error rolls back that file and exits non-zero.
-- API and worker compare `MAX(version)` with `DB_SCHEMA_VERSION`. Mismatch → degraded health; worker will not poll workflows.
+- API and worker compare `MAX(version)` with `DB_SCHEMA_VERSION` and `DB_MIN_SCHEMA_VERSION`. A schema older than the minimum is incompatible: health is degraded and the worker will not poll workflows. A schema at or above the minimum, including a schema newer than the running build, stays compatible so a rolling upgrade can finish.
 - If `schema_migrations` is missing, the job fails. It does not repair an unknown database.
 
 ### Forward-Only Repair Policy
@@ -290,6 +290,26 @@ Apply `infra/postgres/migrations/v00.01.48__session_cookie_lookup.sql` with the 
 ## CI class hierarchy (`v00.01.49`)
 
 Apply `infra/postgres/migrations/v00.01.49__ci_class_hierarchy.sql`. It adds a parent index and a self-parent check, then inserts the vendor-neutral class catalog for every tenant that does not already have those class names. Existing classes keep their attribute definitions. A parent link is set only when that class has no parent yet, and only when the link would not create a cycle. `is_active` already existed; inactive classes stay out of the new-CI picker.
+
+## Security RLS hardening (`v00.01.50`)
+
+Apply `infra/postgres/migrations/v00.01.50__security_rls_hardening.sql` before rolling out builds that rely on the tightened policies. It enables RLS on `tenants` so a runtime role reads only its own tenant, tightens user and session policies, and revokes tenant writes from `nova_runtime`.
+
+## Reliability indexes (`v00.01.51`)
+
+Apply `infra/postgres/migrations/v00.01.51__reliability_indexes.sql`. It adds indexes used by list, SLA, and workflow-start queries. Existing rows are unchanged.
+
+## MSP tenancy (`v00.01.52`)
+
+Apply `infra/postgres/migrations/v00.01.52__msp_tenancy.sql` before rolling out the engine that resolves tenants by slug or host.
+
+- `tenants` gains `status` (`active`, `suspended`, `offboarded`) and an optional unique `host`.
+- `tenant_provider_settings` stores tenant-scoped OIDC, SMTP, and AI configuration.
+- `tenant_credentials.key_version` starts at `1` and is available for key rotation bookkeeping.
+- Lookup functions resolve a tenant before authentication. Platform functions list, provision, and change tenant status for `platform_admin`.
+- Set `DB_SCHEMA_VERSION=v00.01.52`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.51`, so the previous schema remains acceptable while replicas roll forward.
+
+Spreadsheet import accepts `.xlsx` and `.csv`. Legacy `.xls` files must be saved as `.xlsx` before upload.
 
 ## Audit events retention (no migration)
 

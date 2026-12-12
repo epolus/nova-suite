@@ -2,7 +2,7 @@
 
 ## Vision
 
-Nova Suite is a production-ready, open-source ITSM Suite for internal IT, managed service providers, and small enterprises. Schema version is `v00.01.49`.
+Nova Suite is a production-ready, open-source ITSM Suite for internal IT, managed service providers, and small enterprises. Schema version is `v00.01.52`.
 
 ## Implemented Modules
 
@@ -22,6 +22,7 @@ Nova Suite is a production-ready, open-source ITSM Suite for internal IT, manage
 - **Event management**: Alertmanager and generic events roll up into alert episodes. A definition opens an incident or starts an `alert.firing` notification. When opening an incident, Nova Suite sets `assigned_to` from the covering on-call shift for that group if one exists. A planned change on the CI suppresses that action. A cleared alert resolves the incident only when nobody has worked it. `event_operator` works the queue. `event_manager` owns the definitions. Setup is in `docs/EVENT_MANAGEMENT.md`.
 - **AI Assist**: Optional agent and employee copilots, plus create-time triage suggestions. Priority auto-apply stays off unless enabled.
 - **Admin Platform**: Users, roles, groups, departments, cost centers, locations, companies, services, branding, workflows, credentials, config packages, and data-source imports.
+- **MSP tenancy**: Tenant resolution by subdomain, host, or slug, with the primary tenant as the fallback. Platform administrators provision, suspend, offboard, export, and switch tenants from `/admin/tenants`.
 
 ## Core Modules
 
@@ -57,7 +58,7 @@ Nova Suite is a production-ready, open-source ITSM Suite for internal IT, manage
 
 ## Architecture Highlights
 
-- **Multi-Tenant**: PostgreSQL Row-Level Security isolates tenant data
+- **Multi-Tenant**: PostgreSQL Row-Level Security isolates tenant data. Login uses the tenant matched by host or slug, then `NOVA_PRIMARY_TENANT_ID`.
 - **No ORM**: Direct SQL, compatible with RLS
 - **Stateless Auth**: JWT, with optional OpenID Connect
 - **Validation First**: Zod schemas on API input

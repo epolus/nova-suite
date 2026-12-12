@@ -2,7 +2,7 @@
 
 Monitoring events land in `events`, roll up into one open `alerts` row per source and fingerprint, and the first matching `alert_definitions` row decides what that episode does. Active definitions are tried in ascending `sort_order` (then name). After the first match, no other rule runs.
 
-Schema `v00.01.22` is required. Apply `infra/postgres/migrations/v00.01.22__event_management.sql` and set `DB_SCHEMA_VERSION=v00.01.22`.
+Schema `v00.01.22` or later is required. On an older database, apply `infra/postgres/migrations/v00.01.22__event_management.sql` and keep `DB_SCHEMA_VERSION` at the highest applied migration.
 
 A seeded definition, **Critical alert opens an incident**, matches severity `critical`. `page` and `error` count as critical. A warning is stored and does not open an incident unless you add a definition for it.
 

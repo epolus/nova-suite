@@ -15,6 +15,7 @@ Use `docs/ENVIRONMENT.md` as the source of truth for environment variables. Keep
 | Service | Image (default) | Notes |
 |---------|-----------------|-------|
 | `postgres` | `epolus/nova-suite:postgres-<tag>` | Schema, RLS, and `nova_runtime` role baked in |
+| `temporal-role` | `epolus/nova-suite:postgres-<tag>` | One-shot creation of the non-superuser Temporal database role |
 | `nova-keygen` | `epolus/nova-suite:engine-<tag>` | One-shot JWT key generation into `nova_secrets` |
 | `nova-migrate` | `epolus/nova-suite:engine-<tag>` | One-shot migrator (bootstrap DB role) |
 | `nova-engine` | `epolus/nova-suite:engine-<tag>` | API; uses `nova_runtime` |
@@ -28,7 +29,7 @@ Required secrets (compose fails fast without them): `POSTGRES_PASSWORD`, `CREDEN
 
 Pin `NOVA_TAG` to a release (for example `0.1.6`) for anything beyond a trial. Match `DB_SCHEMA_VERSION` to the highest migration shipped with that tag.
 
-Local development uses `docker-compose.yml` (build from source). Published ports bind to `HOST_BIND_IP` (default `0.0.0.0`); set `HOST_BIND_IP=127.0.0.1` to keep services local-only. Generate secrets with `./scripts/setup.sh` before `docker compose up`.
+Local development uses `docker-compose.yml` (build from source). Published ports bind to `HOST_BIND_IP` (default `127.0.0.1`). Set `HOST_BIND_IP=0.0.0.0` for LAN access. Generate secrets with `./scripts/setup.sh` before `docker compose up`.
 
 ### Resource limits
 
@@ -36,9 +37,10 @@ Local development uses `docker-compose.yml` (build from source). Published ports
 
 ### TLS at the edge
 
-- Default: `NOVA_SITE_ADDRESS=:80` (HTTP).
-- Automatic HTTPS: set `NOVA_SITE_ADDRESS=nova.example.com` so Caddy obtains a Let's Encrypt certificate.
+- Default: `NOVA_SITE_ADDRESS=:8080` (HTTP). The published proxy runs as a non-root user and listens on `8080` and `8443`. Compose maps host ports `80` and `443` onto those ports.
+- Public HTTPS: terminate TLS in front of the proxy, or set `NOVA_SITE_ADDRESS` to a hostname that listens on `8443`.
 - The proxy Caddyfile also sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`. HSTS is added only on HTTPS responses.
+- Multiple API replicas should share attachment storage. Set the S3 variables in [ENVIRONMENT.md](./ENVIRONMENT.md), and enable Redis so rate-limit counters are shared across replicas.
 
 ## Docker Swarm Deployment
 
@@ -107,7 +109,7 @@ services:
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_APP_USER: nova_runtime
-      DB_SCHEMA_VERSION: v00.01.49
+      DB_SCHEMA_VERSION: v00.01.52
       JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private_key
       JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public_key
       CREDENTIALS_MASTER_KEY_FILE: /run/secrets/credentials_master_key
@@ -136,10 +138,10 @@ services:
       placement:
         max_replicas_per_node: 1
     environment:
-      NOVA_SITE_ADDRESS: nova.example.com
+      NOVA_SITE_ADDRESS: ":8080"
     ports:
-      - "80:80"
-      - "443:443"
+      - "80:8080"
+      - "443:8443"
 
 secrets:
   pg_password:
@@ -305,7 +307,7 @@ spec:
                   name: nova-secrets
                   key: POSTGRES_PASSWORD
             - name: DB_SCHEMA_VERSION
-              value: v00.01.49
+              value: v00.01.52
             - name: CREDENTIALS_MASTER_KEY
               valueFrom:
                 secretKeyRef:

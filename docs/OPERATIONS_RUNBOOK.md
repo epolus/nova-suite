@@ -14,7 +14,8 @@ This runbook covers production backup/restore and secret rotation validation for
 `nova-migrate` is a one-shot Compose service. It connects as `POSTGRES_USER` (`nova_app`) and applies pending files from `infra/postgres/migrations/`. API and worker must not run DDL.
 
 - Engine and worker wait until this job exits 0 (`service_completed_successfully`).
-- Expected schema is `DB_SCHEMA_VERSION` (must match the latest numbered file).
+- Expected schema is `DB_SCHEMA_VERSION` (currently `v00.01.52`). `DB_MIN_SCHEMA_VERSION` (default `v00.01.51`) is the oldest schema accepted during a rolling upgrade.
+- Temporal uses `TEMPORAL_DB_USER` rather than the bootstrap superuser. The `temporal-role` service creates that role before Temporal starts.
 - A missing `schema_migrations` table is a hard failure, not a repair case.
 
 ## 1. Database Backup
@@ -25,16 +26,24 @@ This runbook covers production backup/restore and secret rotation validation for
   - `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
   - `BACKUP_DIR` (default: `./backups`)
 - Output format:
-  - compressed SQL dump: `nova_YYYYMMDD_HHMMSS.sql.gz`
+  - directory `nova_YYYYMMDD_HHMMSS/` containing `globals.sql` (roles and grants),
+    `nova.dump` (custom format), Temporal dumps when those databases exist,
+    `uploads.tar.gz`, and a `keys/` directory plus `KEY_BACKUP.txt`.
+- Also set `UPLOAD_DIR` and `SECRETS_DIR` when those paths are not the defaults.
+- The uploads archive covers files under `UPLOAD_DIR`. Attachments stored in S3-compatible object storage need a separate bucket backup.
+- Keep the backup directory offline. It can contain JWT private keys and `CREDENTIALS_MASTER_KEY`.
 
 ## 2. Restore Drill
 
 - Restore into a non-production environment first:
-  - `./scripts/restore_postgres.sh /path/to/nova_YYYYMMDD_HHMMSS.sql.gz`
+  - `./scripts/restore_postgres.sh /path/to/nova_YYYYMMDD_HHMMSS`
+  - Legacy `.sql.gz` dumps from earlier releases are still accepted.
 - Verify:
   - login works for local and SSO users
   - core entities load (`incidents`, `requests`, `changes`, `problems`, `configuration_items`)
   - worker heartbeat appears in `/health` after worker startup
+  - Temporal workflows resume against the restored `temporal` and `temporal_visibility` databases
+  - attachments under `UPLOAD_DIR` are present after the uploads archive is restored
 
 ## 3. Secret Rotation
 
@@ -45,11 +54,13 @@ This runbook covers production backup/restore and secret rotation validation for
 - Existing sessions are expected to require re-authentication.
 
 ### Credentials and automation shared keys
-- Rotate both:
-  - `CREDENTIALS_MASTER_KEY`
-  - `CATALOG_AUTOMATION_SHARED_KEY`
-- Apply the same values to API and worker.
-- Restart both services.
+- Rotate `CREDENTIALS_MASTER_KEY` only after re-encrypting stored secrets:
+  - Keep the current key available as `OLD_CREDENTIALS_MASTER_KEY`.
+  - Set `CREDENTIALS_MASTER_KEY` to the replacement value.
+  - Run `node scripts/rotate_credentials_master_key.mjs` as `POSTGRES_USER` so every `tenant_credentials` row is rewritten with the new key.
+  - Apply the new value to API and worker, then restart both services.
+- Rotate `CATALOG_AUTOMATION_SHARED_KEY` by applying the same value to API and worker, then restart both services.
+- Do not change `CREDENTIALS_MASTER_KEY` before the re-encryption script finishes. Existing ciphertext cannot be decrypted with a different key.
 
 ### Validate after rotation
 - Run:

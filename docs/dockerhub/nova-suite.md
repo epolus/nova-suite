@@ -56,7 +56,7 @@ This repository holds **all five components of the stack**, told apart by a tag 
 | `web` | React SPA — self-service portal and admin console, served by Caddy. | 3000 |
 | `worker` | Temporal worker: fulfillment workflows, scheduled imports, email delivery. | none |
 | `postgres` | PostgreSQL 18 with the Nova schema, RLS policies and bootstrap scripts baked in. | 5432 |
-| `proxy` | Caddy edge proxy with the Nova routing table baked in. | 80, 443 |
+| `proxy` | Caddy edge proxy with the Nova routing table baked in. Listens on 8080 and 8443; Compose publishes those as host ports 80 and 443. | 8080, 8443 |
 
 For each component you get:
 
@@ -81,8 +81,8 @@ Three secrets are required; the stack refuses to start without them. Generate ea
 
 | Variable | Purpose |
 | --- | --- |
-| `POSTGRES_PASSWORD` | Bootstrap database superuser, used for schema creation and Temporal setup. |
-| `CREDENTIALS_MASTER_KEY` | Encrypts stored tenant credentials. Changing it later makes existing stored credentials undecryptable. |
+| `POSTGRES_PASSWORD` | Bootstrap database superuser, used for schema creation. Temporal connects as `TEMPORAL_DB_USER` (default `temporal`). |
+| `CREDENTIALS_MASTER_KEY` | Encrypts stored tenant credentials. Rotate it with `scripts/rotate_credentials_master_key.mjs` before restarting the API and worker. |
 | `CATALOG_AUTOMATION_SHARED_KEY` | Authenticates internal automation calls between the API and the worker. |
 
 Everything else has a working default. The most commonly changed settings:
@@ -92,7 +92,7 @@ Everything else has a working default. The most commonly changed settings:
 | `NOVA_TAG` | `latest` | Pin to a release for production. |
 | `HTTP_PORT` / `HTTPS_PORT` | `80` / `443` | Edge proxy ports. |
 | `POSTGRES_APP_USER` / `POSTGRES_APP_PASSWORD` | `nova_runtime` | Restricted runtime role used by the API and worker. Must stay `NOSUPERUSER NOBYPASSRLS` — Row-Level Security is the tenant boundary, and a superuser would bypass it. |
-| `DB_SCHEMA_VERSION` | `v00.01.49` | Must match the highest applied migration. A mismatch puts the API in degraded mode and stops the worker. |
+| `DB_SCHEMA_VERSION` | `v00.01.52` | Expected schema after migration. Schemas from `DB_MIN_SCHEMA_VERSION` (default `v00.01.51`) through a newer schema stay compatible during a rolling upgrade. A schema older than the minimum puts the API in degraded mode and stops the worker. |
 | `AUTH_LOCAL_LOGIN_ENABLED` | `true` | Set `false` for SSO-only mode. |
 | `OIDC_ISSUER` and related | — | OpenID Connect SSO with auto-provisioning. Tested with Google and Microsoft Entra ID. |
 | `MAIL_NOTIFICATIONS_ENABLED`, `SMTP_*` | `false` | Email notifications. In-app notifications work without SMTP. |
@@ -116,7 +116,7 @@ The default configuration is aimed at getting a working instance quickly, so tig
 
 - The seeded database includes demo accounts (`admin@acme.local` and others, password `admin123`). Change or remove them.
 - The published `web` image is built with `VITE_HIDE_DEMO_LOGIN_CREDENTIALS=false`, so the login page shows demo quick-login buttons. These values are compiled into the bundle at build time and cannot be changed with a runtime environment variable — rebuild from source to hide them.
-- Point the proxy at a real domain so Caddy can provision TLS automatically.
+- Terminate public TLS in front of the proxy, or configure the proxy hostname to listen on port 8443.
 - Keep the API on the restricted `nova_runtime` role.
 
 ## Documentation
