@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import PageHeader from '../../components/PageHeader';
 import type { UnifiedAutomationDesignerHandle } from '../../components/workflow/UnifiedAutomationDesigner';
-
-const UnifiedAutomationDesigner = lazy(() => import('../../components/workflow/UnifiedAutomationDesigner'));
+import { WorkflowEditorCanvas } from './WorkflowEditorCanvas';
 import UnsavedChangesDialog from '../../components/ui/UnsavedChangesDialog';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { useLatestRef } from '../../hooks/useLatestRef';
@@ -413,20 +412,14 @@ export default function WorkflowEditorPage() {
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(280px,380px)] gap-4 xl:flex-1 xl:min-h-0">
-        <div className="min-h-[420px] xl:min-h-0 xl:h-full">
-          {designerMounted ? (
-            <Suspense fallback={null}>
-              <UnifiedAutomationDesigner
-                key={`designer-${definitionId ?? 'new'}-${designerEpoch}`}
-                ref={designerRef}
-                fillAvailableSpace
-                initialConfigJson={automationConfigJson}
-                onApply={handleDesignerApply}
-                onPersist={persistFromDesigner}
-              />
-            </Suspense>
-          ) : null}
-        </div>
+        <WorkflowEditorCanvas
+          mounted={designerMounted}
+          designerKey={`designer-${definitionId ?? 'new'}-${designerEpoch}`}
+          designerRef={designerRef}
+          initialConfigJson={automationConfigJson}
+          onApply={handleDesignerApply}
+          onPersist={persistFromDesigner}
+        />
         <WorkflowEditorSidePanel
           automationConfigJson={automationConfigJson}
           onAutomationConfigJson={setAutomationConfigJson}
