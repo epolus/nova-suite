@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useTranslations } from 'use-intl';
 import { Button } from '../../components/ui/button';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 export function StakeholderUpdateModal({
   body,
@@ -17,10 +18,11 @@ export function StakeholderUpdateModal({
 }) {
   const t = useTranslations('pages.majorIncidents.warRoom');
   const tActions = useTranslations('common.actions');
+  const dialogRef = useDialogFocus(true, onClose);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-lg w-full p-6">
-        <h4 className="font-semibold text-lg mb-2">{t('stakeholderUpdateTitle')}</h4>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="stakeholder-update-title" className="bg-white rounded-lg shadow-xl max-w-lg w-full p-6">
+        <h4 id="stakeholder-update-title" className="font-semibold text-lg mb-2">{t('stakeholderUpdateTitle')}</h4>
         <textarea
           className="w-full border rounded-md p-2 text-sm min-h-[140px]"
           value={body}
@@ -53,10 +55,11 @@ export function RejectPromotionModal({
 }) {
   const t = useTranslations('pages.majorIncidents.warRoom');
   const tActions = useTranslations('common.actions');
+  const dialogRef = useDialogFocus(true, onClose);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-lg w-full p-6">
-        <h4 className="font-semibold text-lg mb-2">{t('rejectPromotionTitle')}</h4>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="reject-promotion-title" className="bg-white rounded-lg shadow-xl max-w-lg w-full p-6">
+        <h4 id="reject-promotion-title" className="font-semibold text-lg mb-2">{t('rejectPromotionTitle')}</h4>
         <p className="text-sm text-gray-600 mb-3">
           {t('rejectPromotionDescription')}
         </p>
@@ -101,10 +104,11 @@ export function ResolveModal({
 }) {
   const t = useTranslations('pages.majorIncidents.warRoom');
   const tActions = useTranslations('common.actions');
+  const dialogRef = useDialogFocus(true, onClose);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-lg w-full p-6">
-        <h4 className="font-semibold text-lg mb-2">{t('declareResolvedTitle')}</h4>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="declare-resolved-title" className="bg-white rounded-lg shadow-xl max-w-lg w-full p-6">
+        <h4 id="declare-resolved-title" className="font-semibold text-lg mb-2">{t('declareResolvedTitle')}</h4>
         <p className="text-sm text-gray-600 mb-3">
           {t('declareResolvedDescription')}
         </p>

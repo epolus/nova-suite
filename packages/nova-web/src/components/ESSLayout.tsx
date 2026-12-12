@@ -172,6 +172,15 @@ export default function ESSLayout() {
               className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0 cursor-pointer"
               style={{ backgroundColor: 'var(--color-primary)' }}
               onClick={() => navigate('/profile/settings')}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  navigate('/profile/settings');
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={tCommon('userMenu.profileSettings')}
               title={tCommon('userMenu.profileSettings')}
             >
               {user?.display_name?.charAt(0) || '?'}

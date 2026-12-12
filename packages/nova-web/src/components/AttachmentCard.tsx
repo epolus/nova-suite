@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useTranslations } from 'use-intl';
 import type { DragEvent, RefObject } from 'react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import type { Attachment } from '../api/client';
 import Card from './Card';
 import { formatDateTime } from '../utils/dateTime';
@@ -59,6 +60,7 @@ export function AttachmentCard({
 }: Props) {
   const t = useTranslations('components.attachmentCard');
   const tStates = useTranslations('common.states');
+  const dialogRef = useDialogFocus(Boolean(previewUrl), onClosePreview);
 
   return (
     <>
@@ -118,7 +120,7 @@ export function AttachmentCard({
 
       {previewUrl && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-8" onClick={onClosePreview}>
-          <div className="max-w-4xl max-h-full" onClick={(e) => e.stopPropagation()}>
+          <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={previewName} className="max-w-4xl max-h-full" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
               <span className="text-white text-sm font-medium">{previewName}</span>
               <button onClick={onClosePreview} className="text-white/70 hover:text-white text-lg">&#10005;</button>

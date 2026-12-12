@@ -11,6 +11,7 @@ import {
   DASHBOARD_ROW_HEIGHT,
 } from './constants';
 import DashboardWidgetShell from './DashboardWidgetShell';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { getWidgetDefinition } from './registry';
 import { toGridLayout, buildResponsiveDisplayLayouts } from './layoutUtils';
 import type { DashboardLayout } from './types';
@@ -103,7 +104,9 @@ export default function DashboardGrid({
                   onRemove={onRemoveWidget}
                   onConfigChange={onConfigChange}
                 >
-                  <WidgetComponent {...widgetProps} />
+                  <ErrorBoundary variant="widget" resetKey={widget.id}>
+                    <WidgetComponent {...widgetProps} />
+                  </ErrorBoundary>
                 </DashboardWidgetShell>
               </div>
             );

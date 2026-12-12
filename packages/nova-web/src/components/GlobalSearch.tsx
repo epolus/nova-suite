@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { useTranslations } from 'use-intl';
 import { search as searchApi, type SearchResult } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { canAccessAdminRoute } from '../utils/adminRouteAccess';
 import {
   canAccessImprovements,
@@ -63,6 +64,7 @@ export default function GlobalSearch() {
   );
 
   const [open, setOpen] = useState(false);
+  const dialogRef = useDialogFocus(open, () => setOpen(false));
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -308,7 +310,7 @@ export default function GlobalSearch() {
 
       {/* Modal */}
       <div className="fixed inset-x-0 top-[10vh] mx-auto max-w-2xl px-4 z-50">
-        <div className="bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[70vh]">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('title')} className="bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[70vh]">
 
           {/* Input */}
           <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100">

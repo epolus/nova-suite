@@ -9,23 +9,28 @@ import { LocaleProvider } from '@/context/LocaleProvider';
 import DarkModePreferenceSync from '@/components/DarkModePreferenceSync';
 import LocalePreferenceSync from '@/components/LocalePreferenceSync';
 import AppRoutes from '@/routes/AppRoutes';
+import ErrorBoundary from '@/components/ErrorBoundary';
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter useTransitions={false}>
-        <ThemeProvider>
-          <LocaleProvider>
-            <AuthProvider>
-              <LocalePreferenceSync />
-              <DarkModePreferenceSync />
-              <CartProvider>
-                <AppRoutes />
-              </CartProvider>
-            </AuthProvider>
-          </LocaleProvider>
-        </ThemeProvider>
-      </BrowserRouter>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter useTransitions={false}>
+          <ThemeProvider>
+            <LocaleProvider>
+              <AuthProvider>
+                <LocalePreferenceSync />
+                <DarkModePreferenceSync />
+                <CartProvider>
+                  <ErrorBoundary>
+                    <AppRoutes />
+                  </ErrorBoundary>
+                </CartProvider>
+              </AuthProvider>
+            </LocaleProvider>
+          </ThemeProvider>
+        </BrowserRouter>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }

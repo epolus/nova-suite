@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import type { Ref } from 'react';
+import { Suspense, lazy, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
 import type { TenantCredentialListItem } from '../../../api/client';
-import UnifiedAutomationDesigner from '../../../components/workflow/UnifiedAutomationDesigner';
+
+const UnifiedAutomationDesigner = lazy(() => import('../../../components/workflow/UnifiedAutomationDesigner'));
 import AutomationDryRunPanel from '../../../components/workflow/AutomationDryRunPanel';
 import { validateAutomationConfig } from '@nova-suite/shared';
 import {
@@ -104,10 +105,12 @@ export default function AutomationConfigField({
       </div>
       {showVisualBuilder && (
         <div className="mb-3">
-          <UnifiedAutomationDesigner
-            initialConfigJson={value}
-            onApply={onApplyVisualBuilder}
-          />
+          <Suspense fallback={null}>
+            <UnifiedAutomationDesigner
+              initialConfigJson={value}
+              onApply={onApplyVisualBuilder}
+            />
+          </Suspense>
         </div>
       )}
       <textarea

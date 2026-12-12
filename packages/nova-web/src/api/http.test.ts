@@ -95,7 +95,7 @@ describe('api/http', () => {
     vi.stubGlobal('location', location);
     respond(401);
     await expect(request('/incidents')).rejects.toThrow('Unauthorized');
-    expect(location.href).toBe('/login');
+    expect(location.href).toBe('/login?next=%2Fincidents');
     expect(getSessionUserId()).toBeNull();
   });
 });
