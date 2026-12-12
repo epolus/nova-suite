@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
-import path from 'path';
-import fs from 'fs';
 import crypto from 'crypto';
 import { authenticate, setTenantRLS, releaseTenantClient, getRequestClient } from '../../middleware/auth';
 import { config } from '../../config';
@@ -10,11 +8,10 @@ import { logger } from '../../logger';
 import {
   assertPathSegment,
   assertUuidParam,
-  resolveUploadPath,
   safeAttachmentExtension,
-  UnsafeUploadPathError,
 } from '../../data/upload-path';
 import { assertAttachmentAccess, canDeleteAttachment } from './access';
+import { deleteStoredObject, getStoredObject, putStoredObject, tenantObjectKey } from '../../data/object-store';
 
 const router = Router();
 router.use(authenticate);
@@ -66,10 +63,6 @@ function contentDisposition(fileName: string, mimeType: string): string {
   return `${disposition}; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
-function ensureDir(dir: string) {
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-}
-
 // ─── POST /api/attachments/upload ───
 router.post('/upload', upload.single('file'), setTenantRLS, releaseTenantClient,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -104,11 +97,8 @@ router.post('/upload', upload.single('file'), setTenantRLS, releaseTenantClient,
         return;
       }
       const safeMime = normalizeAttachmentMime(rawMime);
-      const storageKey = `${safeType}/${safeId}/${crypto.randomUUID()}${ext}`;
-      const fullPath = resolveUploadPath(config.uploads.dir, storageKey);
-
-      ensureDir(path.dirname(fullPath));
-      fs.writeFileSync(fullPath, file.buffer);
+      const storageKey = tenantObjectKey(req.user!.tenant_id, `${safeType}/${safeId}/${crypto.randomUUID()}${ext}`);
+      await putStoredObject(storageKey, file.buffer);
 
       const result = await client.query(
         `INSERT INTO attachments (tenant_id, entity_type, entity_id, file_name, mime_type, size_bytes, storage_key, uploaded_by)
@@ -194,25 +184,16 @@ router.get('/:id/download', setTenantRLS, releaseTenantClient,
 
       const att = result.rows[0];
       await assertAttachmentAccess(client, req, att.entity_type as string, att.entity_id as string, 'read');
-      let fullPath: string;
-      try {
-        fullPath = resolveUploadPath(config.uploads.dir, att.storage_key as string);
-      } catch (err) {
-        if (err instanceof UnsafeUploadPathError) {
-          res.status(404).json({ error: 'File not found on disk' }); return;
-        }
-        throw err;
-      }
-
-      if (!fs.existsSync(fullPath)) { res.status(404).json({ error: 'File not found on disk' }); return; }
+      const stored = await getStoredObject(att.storage_key as string);
+      if (!stored) { res.status(404).json({ error: 'File not found on disk' }); return; }
 
       const safeMime = normalizeAttachmentMime(att.mime_type as string);
       res.setHeader('Content-Type', safeMime);
       res.setHeader('Content-Disposition', contentDisposition(att.file_name as string, safeMime));
       res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('Content-Length', String(att.size_bytes));
-      fs.createReadStream(fullPath).pipe(res);
+      res.setHeader('Content-Length', String(stored.length));
+      res.end(stored);
     } catch (err) {
       next(err);
     }
@@ -233,18 +214,8 @@ router.delete('/:id', setTenantRLS, releaseTenantClient,
       if (!canDeleteAttachment(req, att.entity_type as string, att.uploaded_by as string)) {
         res.status(403).json({ error: 'Only the uploader or staff can delete this attachment' }); return;
       }
-      let fullPath: string | null = null;
-      try {
-        fullPath = resolveUploadPath(config.uploads.dir, att.storage_key as string);
-      } catch {
-        /* stored key is invalid; still delete the row */
-      }
-
       await client.query('DELETE FROM attachments WHERE id = $1', [req.params.id]);
-
-      if (fullPath) {
-        try { fs.unlinkSync(fullPath); } catch { /* file may already be gone */ }
-      }
+      await deleteStoredObject(att.storage_key as string);
 
       res.json({ success: true });
     } catch (err) {

@@ -7,12 +7,18 @@ import {
 import { Pool, PoolClient } from 'pg';
 import { config } from './config';
 
+function postgresSsl(): { rejectUnauthorized: boolean } | undefined {
+  if (!config.db.sslMode || config.db.sslMode === 'disable') return undefined;
+  return { rejectUnauthorized: config.db.sslMode === 'verify-full' || config.db.sslMode === 'verify-ca' };
+}
+
 const pool = new Pool({
   host: config.db.host,
   port: config.db.port,
   database: config.db.database,
   user: config.db.user,
   password: config.db.password,
+  ssl: postgresSsl(),
   max: config.db.poolMax,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
@@ -75,7 +81,7 @@ export function assertRuntimeRoleCannotBypassRls(): Promise<void> {
 }
 
 export function checkSchemaCompatibility(expectedVersion: string): Promise<SchemaCompatibilityCheck> {
-  return checkSchema(pool, expectedVersion);
+  return checkSchema(pool, expectedVersion, undefined, config.db.minSchemaVersion);
 }
 
 export async function shutdown(): Promise<void> {

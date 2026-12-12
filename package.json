@@ -12,7 +12,7 @@
   ],
   "scripts": {
     "dev": "npm run dev --workspace=packages/nova-engine",
-    "build": "npm run --ws --if-present build",
+    "build": "npm run build --workspace=packages/nova-shared && npm run build --workspace=packages/nova-engine && npm run build --workspace=packages/nova-worker && npm run build --workspace=packages/nova-web",
     "start": "npm run start --workspace=packages/nova-engine",
     "test": "npm run build --workspace=packages/nova-shared && npm run --ws --if-present test",
     "test:integration": "npm run test:integration --workspace=packages/nova-engine",

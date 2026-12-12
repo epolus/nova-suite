@@ -11,6 +11,7 @@ import { authenticate, requireRole, setTenantRLS, releaseTenantClient } from '..
 import { validateBody } from '../../middleware/validate';
 import { cacheDel, cacheGetJson, cacheMetrics, cacheSetJson, resetCacheMetrics } from '../../cache/redis';
 import { resolveUploadPath, safeImageExtension, UnsafeUploadPathError } from '../../data/upload-path';
+import { resolveLoginTenant } from '../../tenancy/resolve';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.uploads.maxFileSize } });
@@ -64,18 +65,19 @@ async function invalidateSettingsCache(tenantId: string): Promise<void> {
 }
 
 // ─── GET /api/settings/theme (public – no auth, used on login page) ───
-router.get('/theme', async (_req: Request, res: Response, next: NextFunction) => {
+router.get('/theme', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const cacheKey = themeCacheKey(config.tenancy.primaryTenantId);
+    const tenantId = (await resolveLoginTenant(req)).id;
+    const cacheKey = themeCacheKey(tenantId);
     const cached = await cacheGetJson<Record<string, string>>(cacheKey);
     if (cached) {
       res.json({ settings: cached });
       return;
     }
 
-    const rows = await db.withTenantContext(config.tenancy.primaryTenantId, SYSTEM_USER_ID, 'user', () => db.getMany<{ key: string; value: string }>(
+    const rows = await db.withTenantContext(tenantId, SYSTEM_USER_ID, 'user', () => db.getMany<{ key: string; value: string }>(
       `SELECT key, value FROM tenant_settings WHERE tenant_id = $1 AND key = ANY($2::text[])`,
-      [config.tenancy.primaryTenantId, PUBLIC_THEME_KEYS],
+      [tenantId, PUBLIC_THEME_KEYS],
     ));
     const settings: Record<string, string> = {};
     rows.forEach((r) => { settings[r.key] = r.value; });
@@ -87,11 +89,12 @@ router.get('/theme', async (_req: Request, res: Response, next: NextFunction) =>
 });
 
 // ─── GET /api/settings/logo (public – serves logo image) ───
-router.get('/logo', async (_req: Request, res: Response, next: NextFunction) => {
+router.get('/logo', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const row = await db.withTenantContext(config.tenancy.primaryTenantId, SYSTEM_USER_ID, 'user', () => db.getOne<{ value: string }>(
+    const tenantId = (await resolveLoginTenant(req)).id;
+    const row = await db.withTenantContext(tenantId, SYSTEM_USER_ID, 'user', () => db.getOne<{ value: string }>(
       `SELECT value FROM tenant_settings WHERE tenant_id = $1 AND key = 'logo_url'`,
-      [config.tenancy.primaryTenantId],
+      [tenantId],
     ));
     if (!row || !row.value) { res.status(204).end(); return; }
 
@@ -236,6 +239,64 @@ router.post(
 
       await invalidateSettingsCache(tenantId);
       res.json({ logo_url: storageKey });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+const providerSettingsSchema = z.object({
+  config: z.record(z.string(), z.unknown()),
+});
+
+router.get(
+  '/providers/:kind',
+  ...adminSettings,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const kind = String(req.params.kind);
+      if (!['oidc', 'smtp', 'ai'].includes(kind)) {
+        res.status(400).json({ error: 'Unknown provider kind' });
+        return;
+      }
+      const row = await db.getOne<{ kind: string; config: Record<string, unknown>; updated_at: string }>(
+        'SELECT kind, config, updated_at FROM tenant_provider_settings WHERE kind = $1',
+        [kind],
+      );
+      if (!row) {
+        res.json({ kind, config: null });
+        return;
+      }
+      const stored = { ...row.config };
+      for (const secretKey of ['clientSecret', 'client_secret', 'password', 'apiKey', 'api_key']) {
+        if (secretKey in stored) stored[secretKey] = '********';
+      }
+      res.json({ kind: row.kind, config: stored, updatedAt: row.updated_at });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.put(
+  '/providers/:kind',
+  ...adminSettings,
+  validateBody(providerSettingsSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const kind = String(req.params.kind);
+      if (!['oidc', 'smtp', 'ai'].includes(kind)) {
+        res.status(400).json({ error: 'Unknown provider kind' });
+        return;
+      }
+      await db.query(
+        `INSERT INTO tenant_provider_settings (tenant_id, kind, config, updated_at)
+         VALUES ($1, $2, $3::jsonb, now())
+         ON CONFLICT (tenant_id, kind)
+         DO UPDATE SET config = EXCLUDED.config, updated_at = now()`,
+        [req.user!.tenant_id, kind, JSON.stringify(req.body.config)],
+      );
+      res.json({ kind, stored: true });
     } catch (err) {
       next(err);
     }

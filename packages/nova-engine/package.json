@@ -11,8 +11,8 @@
     "test": "vitest run",
     "test:integration": "NOVA_INTEGRATION=1 vitest run",
     "test:watch": "vitest",
-    "lint": "eslint src --ext .ts",
-    "typecheck": "tsc --noEmit"
+    "lint": "eslint src",
+    "typecheck": "npm run build --prefix ../nova-shared && tsc --noEmit"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
@@ -36,7 +36,6 @@
     "redis": "^5.12.1",
     "ssh2-sftp-client": "^13.0.1",
     "swagger-ui-express": "^5.0.1",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
   },
   "devDependencies": {

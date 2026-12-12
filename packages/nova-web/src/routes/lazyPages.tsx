@@ -50,6 +50,7 @@ export const MyGroupsTodoPage = lazy(() => import('@/pages/MyGroupsTodoPage'));
 export const WorkbenchPage = lazy(() => import('@/pages/workbench/WorkbenchPage'));
 
 export const CIClassesPage = lazy(() => import('@/pages/admin/CIClassesPage'));
+export const PlatformTenantsPage = lazy(() => import('@/pages/admin/PlatformTenantsPage'));
 export const UsersPage = lazy(() => import('@/pages/admin/UsersPage'));
 export const UserDetailPage = lazy(() => import('@/pages/admin/UserDetailPage'));
 export const DepartmentsPage = lazy(() => import('@/pages/admin/DepartmentsPage'));

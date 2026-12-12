@@ -43,7 +43,9 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json",
-    "test": "vitest run src"
+    "test": "vitest run src",
+    "lint": "tsc -p tsconfig.esm.json --noEmit --pretty false",
+    "typecheck": "tsc -p tsconfig.esm.json --noEmit && tsc -p tsconfig.cjs.json --noEmit"
   },
   "dependencies": {
     "zod": "^4.6.7"

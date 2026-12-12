@@ -1072,6 +1072,18 @@ CREATE POLICY tenant_isolation_data_management_jobs ON data_management_jobs
   );
 ALTER TABLE data_management_jobs FORCE ROW LEVEL SECURITY;
 
+ALTER TABLE tenant_provider_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tenant_provider_settings FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_provider_settings_select ON tenant_provider_settings;
+CREATE POLICY tenant_provider_settings_select ON tenant_provider_settings
+  FOR SELECT
+  USING (tenant_id = current_tenant_id());
+DROP POLICY IF EXISTS tenant_provider_settings_write ON tenant_provider_settings;
+CREATE POLICY tenant_provider_settings_write ON tenant_provider_settings
+  FOR ALL
+  USING (tenant_id = current_tenant_id() AND current_user_has_role('admin', 'platform_admin'))
+  WITH CHECK (tenant_id = current_tenant_id() AND current_user_has_role('admin', 'platform_admin'));
+
 -- ============================================================
 -- DONE – RLS policies active
 -- ============================================================

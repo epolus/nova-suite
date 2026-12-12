@@ -1,13 +1,14 @@
 # ─── Nova Suite – Caddy Reverse Proxy ───
 #
-# Local / compose default: listen on :80 (NOVA_SITE_ADDRESS unset or ":80").
-# Production TLS: set NOVA_SITE_ADDRESS to your hostname (e.g. nova.example.com).
-# Caddy then obtains and renews a Let's Encrypt certificate automatically.
+# Local / compose default: listen on :8080 (NOVA_SITE_ADDRESS unset or ":8080").
+# Host ports 80 and 443 map onto 8080 and 8443 so Caddy can run as non-root.
+# Production TLS: set NOVA_SITE_ADDRESS to your hostname with HTTPS on 8443,
+# or terminate TLS in front of the proxy.
 #
 # Override the baked file in the proxy image by mounting a custom Caddyfile
 # at /etc/caddy/Caddyfile when you need extra routes or a different policy.
 
-{$NOVA_SITE_ADDRESS::80} {
+{$NOVA_SITE_ADDRESS::8080} {
 	# Security headers for every response (SPA, API, and docs).
 	header {
 		X-Content-Type-Options "nosniff"

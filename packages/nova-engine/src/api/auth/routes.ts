@@ -18,6 +18,7 @@ import {
 import { AppError } from '../../middleware/errorHandler';
 import { recordAuditEvent } from '../../audit/events';
 import { getClientIp } from '../../middleware/client-ip';
+import { resolveLoginTenant } from '../../tenancy/resolve';
 
 const router = Router();
 
@@ -38,6 +39,10 @@ router.post(
       }
 
       const { email, password } = req.body;
+      const loginTenant = await resolveLoginTenant(req);
+      if (loginTenant.status !== 'active') {
+        throw new AppError(403, 'This tenant is not available for sign-in');
+      }
 
       // Pre-auth: SECURITY DEFINER lookup (FORCE RLS would hide all rows otherwise)
       const user = await db.getOne<{
@@ -52,7 +57,7 @@ router.post(
         locked_out: boolean;
       }>(
         'SELECT id, tenant_id, email, password_hash, display_name, time_format, date_format, is_active, locked_out FROM lookup_user_for_login($1, $2)',
-        [email, config.tenancy.primaryTenantId],
+        [email, loginTenant.id],
       );
 
       if (!user || !user.is_active || user.locked_out) {

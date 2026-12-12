@@ -195,6 +195,11 @@ export async function setTenantRLS(req: Request, _res: Response, next: NextFunct
     return;
   }
 
+  const actAs = String(req.headers['x-act-as-tenant'] ?? '').trim();
+  if (actAs && req.user.roles.includes('platform_admin') && /^[0-9a-f-]{36}$/i.test(actAs)) {
+    req.user.tenant_id = actAs.toLowerCase();
+  }
+
   try {
     // Set session-level GUC variables so RLS policies pick up the tenant
     const client = await db.getClient();

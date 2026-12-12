@@ -37,6 +37,7 @@ export type SchemaCompatibilityCheck = {
   actualVersion: string | null;
   reason:
     | 'match'
+    | 'compatible'
     | 'older_than_expected'
     | 'newer_than_expected'
     | 'no_migrations'
@@ -64,6 +65,7 @@ export async function checkSchemaCompatibility(
   db: Queryable,
   expectedVersion: string,
   onError?: (err: unknown) => void,
+  minSchemaVersion?: string,
 ): Promise<SchemaCompatibilityCheck> {
   const fail = (
     reason: SchemaCompatibilityCheck['reason'],
@@ -81,8 +83,18 @@ export async function checkSchemaCompatibility(
     if (actualVersion === expectedVersion) {
       return { ok: true, expectedVersion, actualVersion, reason: 'match' };
     }
+    const minVersion = minSchemaVersion && SCHEMA_VERSION_PATTERN.test(minSchemaVersion)
+      ? minSchemaVersion
+      : expectedVersion;
+    const comparison = compareSchemaVersions(actualVersion, expectedVersion);
+    // Newer schema stays compatible so an older process can keep serving
+    // while a rolling upgrade finishes. Older schema stays compatible down
+    // to minSchemaVersion so a new process can start before every replica restarts.
+    if (comparison > 0 || compareSchemaVersions(actualVersion, minVersion) >= 0) {
+      return { ok: true, expectedVersion, actualVersion, reason: 'compatible' };
+    }
     return fail(
-      compareSchemaVersions(actualVersion, expectedVersion) < 0 ? 'older_than_expected' : 'newer_than_expected',
+      comparison < 0 ? 'older_than_expected' : 'newer_than_expected',
       actualVersion,
     );
   } catch (err) {

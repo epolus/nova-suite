@@ -16,9 +16,19 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   publish:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     env:
       # All five components share one Docker Hub repository and are told apart by
       # a tag prefix, e.g. nova-suite:engine-0.1.6 and nova-suite:web-0.1.6.
@@ -39,20 +49,20 @@ jobs:
             dockerfile: infra/postgres/Dockerfile
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Log in to Docker Hub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Derive tags
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ env.IMAGE }}
           # latest=false is required: semver's automatic "latest" would be
@@ -66,7 +76,7 @@ jobs:
             type=sha,format=short,prefix=${{ matrix.component }}-sha-
 
       - name: Build image (local load for scan)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}
@@ -80,24 +90,24 @@ jobs:
 
       - name: Trivy vulnerability scan (application images)
         if: matrix.component != 'postgres'
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: local/nova-suite:${{ matrix.component }}-scan
           format: table
           exit-code: "1"
-          severity: CRITICAL
+          severity: HIGH,CRITICAL
           scanners: vuln
           vuln-type: os,library
           ignore-unfixed: true
 
       - name: Trivy vulnerability scan (postgres image)
         if: matrix.component == 'postgres'
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: local/nova-suite:${{ matrix.component }}-scan
           format: table
           exit-code: "1"
-          severity: CRITICAL
+          severity: HIGH,CRITICAL
           scanners: vuln
           # postgres base image includes helper binaries like gosu that may trigger
           # Go stdlib findings unrelated to Nova runtime code paths.
@@ -105,7 +115,7 @@ jobs:
           ignore-unfixed: true
 
       - name: Generate CycloneDX SBOM
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: local/nova-suite:${{ matrix.component }}-scan
           format: cyclonedx
@@ -113,14 +123,14 @@ jobs:
           severity: "UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL"
 
       - name: Upload SBOM
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: sbom-${{ matrix.component }}
           path: sbom-${{ matrix.component }}.cdx.json
           if-no-files-found: error
 
       - name: Push image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}
@@ -128,8 +138,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # Docker Hub lists attestation manifests as "unknown/unknown"; keep
-          # registry tags clean and publish the SBOM as a workflow artifact above.
-          provenance: false
-          sbom: false
+          provenance: true
+          sbom: true
           cache-from: type=gha,scope=${{ matrix.component }}
