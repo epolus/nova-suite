@@ -16,6 +16,7 @@ const ENTITY_KEYS = [
   'assignment_groups',
   'cmdb',
   'incidents',
+  'knowledge_articles',
 ] as const;
 
 type WizardStep = 'upload' | 'mapping' | 'review' | 'result';

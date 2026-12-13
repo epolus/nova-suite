@@ -3052,7 +3052,8 @@
           "users": "Users",
           "assignment_groups": "Assignment Groups",
           "cmdb": "CMDB / Configuration Items",
-          "incidents": "Incidents"
+          "incidents": "Incidents",
+          "knowledge_articles": "Knowledge Articles"
         }
       },
       "dataManagement": {
@@ -3194,7 +3195,8 @@
           "users": "Users",
           "assignment_groups": "Assignment Groups",
           "cmdb": "CMDB",
-          "incidents": "Incidents"
+          "incidents": "Incidents",
+          "knowledge_articles": "Knowledge Articles"
         },
         "table": {
           "date": "Date",

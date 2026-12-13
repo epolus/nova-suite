@@ -12,3 +12,5 @@ export * from './chat-inbound';
 export * from './alert-inbound';
 export * from './problem-recurrence';
 export * from './data-management';
+export * from './html-to-markdown';
+export * from './knowledge-import';

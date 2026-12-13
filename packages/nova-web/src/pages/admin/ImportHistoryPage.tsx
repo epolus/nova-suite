@@ -42,6 +42,7 @@ export default function ImportHistoryPage() {
     assignment_groups: t('entities.assignment_groups'),
     cmdb: t('entities.cmdb'),
     incidents: t('entities.incidents'),
+    knowledge_articles: t('entities.knowledge_articles'),
   };
 
   if (loading) return <Spinner />;

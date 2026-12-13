@@ -17,6 +17,7 @@ import {
   fetchValidatedPublicHttp,
   loadCredentialSecretsBySlugs,
 } from '@nova-suite/shared/node';
+import { writeKnowledgeArticle } from '@nova-suite/shared';
 
 interface SourceConfig {
   url?: string;
@@ -786,6 +787,7 @@ const ENTITY_FK_FIELDS: Record<string, { field: string; table: string; matchCol:
   ],
   departments: [],
   cost_centers: [],
+  knowledge_articles: [],
 };
 
 async function buildFkCaches(
@@ -831,6 +833,7 @@ const ENTITY_TABLES: Record<string, string> = {
   assignment_groups: 'assignment_groups',
   cmdb: 'configuration_items',
   incidents: 'incidents',
+  knowledge_articles: 'knowledge_articles',
 };
 
 const DEFAULT_UPSERT_KEYS: Record<string, string> = {
@@ -839,6 +842,7 @@ const DEFAULT_UPSERT_KEYS: Record<string, string> = {
   users: 'email',
   assignment_groups: 'name',
   cmdb: 'name',
+  knowledge_articles: 'external_id',
 };
 
 const ALLOWED_UPSERT_KEYS: Record<string, Set<string>> = {
@@ -848,6 +852,7 @@ const ALLOWED_UPSERT_KEYS: Record<string, Set<string>> = {
   assignment_groups: new Set(['name']),
   cmdb: new Set(['name', 'external_id_1', 'external_id_2']),
   incidents: new Set(['number']),
+  knowledge_articles: new Set(['external_id', 'title']),
 };
 
 async function upsertRow(
@@ -857,6 +862,15 @@ async function upsertRow(
   _tenantId: string,
   customUpsertKey?: string | null,
 ): Promise<boolean> {
+  if (entityType === 'knowledge_articles') {
+    await writeKnowledgeArticle(client, data, {
+      authorId: null,
+      mode: 'upsert',
+      upsertKey: customUpsertKey || 'external_id',
+    });
+    return true;
+  }
+
   const table = ENTITY_TABLES[entityType];
   if (!table) {
     await insertRow(client, entityType, data, _tenantId);
@@ -1077,6 +1091,10 @@ async function insertRow(
       );
       break;
     }
+
+    case 'knowledge_articles':
+      await writeKnowledgeArticle(client, data, { authorId: null, mode: 'insert' });
+      break;
 
     default:
       throw new Error(`Unsupported entity type: ${entityType}`);

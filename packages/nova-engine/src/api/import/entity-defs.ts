@@ -125,6 +125,20 @@ export const ENTITY_DEFS: Record<string, EntityDef> = {
       { key: 'configuration_item', label: 'CI (name)', resolve: { table: 'configuration_items', matchColumn: 'name' }, aliases: ['ci', 'ci_name'] },
     ],
   },
+
+  knowledge_articles: {
+    key: 'knowledge_articles',
+    label: 'Knowledge Articles',
+    fields: [
+      { key: 'title', label: 'Title', required: true, aliases: ['subject', 'name', 'short_description', 'article_title'] },
+      { key: 'content', label: 'Content', required: true, aliases: ['body', 'text', 'article', 'html', 'description', 'markdown'] },
+      { key: 'content_format', label: 'Content Format', type: 'enum', enumValues: ['auto', 'markdown', 'html'], aliases: ['format', 'body_format'] },
+      { key: 'category', label: 'Category (name)', aliases: ['category_name', 'kb_category', 'topic'] },
+      { key: 'assignment_group', label: 'Assignment Group (name)', aliases: ['group', 'support_group', 'assignment_group_name'] },
+      { key: 'status', label: 'Status', type: 'enum', enumValues: ['draft', 'review', 'published', 'retired'], aliases: ['workflow_state', 'state'] },
+      { key: 'external_id', label: 'External ID', aliases: ['externalid', 'sys_id', 'source_id', 'article_id'] },
+    ],
+  },
 };
 
 /** Build a suggested column mapping from file columns to entity fields */

@@ -9,6 +9,7 @@ import { config } from '../../config';
 import { db } from '../../data/db';
 import { authenticate, requireRole, setTenantRLS, releaseTenantClient, getRequestClient } from '../../middleware/auth';
 import { ENTITY_DEFS, suggestMapping } from './entity-defs';
+import { writeKnowledgeArticle } from '@nova-suite/shared';
 import type { FieldDef } from './entity-defs';
 
 const router = Router();
@@ -244,6 +245,16 @@ router.post('/:id/validate', setTenantRLS, releaseTenantClient,
               errors.push({ field: field.key, message: `${field.label} must be one of: ${field.enumValues.join(', ')}` });
             } else {
               mapped[field.key] = val.toLowerCase();
+            }
+          }
+
+          if (job.entity_type === 'knowledge_articles' && field.key === 'assignment_group' && val) {
+            const group = await client.query(
+              `SELECT id FROM assignment_groups WHERE lower(name) = lower($1) LIMIT 1`,
+              [val],
+            );
+            if (group.rows.length === 0) {
+              warnings.push({ field: field.key, message: `${field.label}: "${val}" not found` });
             }
           }
 
@@ -653,6 +664,16 @@ async function commitRow(
           data.configuration_item_id || null, slaDueAt.toISOString(),
         ],
       );
+      break;
+    }
+
+    case 'knowledge_articles': {
+      const externalId = typeof data.external_id === 'string' ? data.external_id.trim() : '';
+      await writeKnowledgeArticle(client, data, {
+        authorId: user.id,
+        mode: externalId ? 'upsert' : 'insert',
+        upsertKey: 'external_id',
+      });
       break;
     }
 
