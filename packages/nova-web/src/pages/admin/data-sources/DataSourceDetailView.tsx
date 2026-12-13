@@ -16,6 +16,8 @@ interface DataSourceDetailViewProps {
   onBack: () => void;
   onRun: (ds: DataSource) => void;
   onEdit: (ds: DataSource) => void;
+  onCopy: (ds: DataSource) => void;
+  copying: boolean;
   onDelete: (id: string) => void;
   onRefresh: () => void;
   onToggleExpand: (id: string | null) => void;
@@ -30,6 +32,8 @@ export default function DataSourceDetailView({
   onBack,
   onRun,
   onEdit,
+  onCopy,
+  copying,
   onDelete,
   onRefresh,
   onToggleExpand,
@@ -67,6 +71,14 @@ export default function DataSourceDetailView({
               className="px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
             >
               {tActions('edit')}
+            </button>
+            <button
+              type="button"
+              onClick={() => onCopy(selectedDs)}
+              disabled={copying}
+              className="px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              {copying ? t('copying') : t('copy')}
             </button>
             <button
               type="button"

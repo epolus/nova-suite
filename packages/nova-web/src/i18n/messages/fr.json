@@ -2193,6 +2193,12 @@
           "failed": "Failed"
         },
         "confirmDelete": "Delete this data source and all run history?",
+        "deleteTitle": "Supprimer la source de données",
+        "deleteConfirm": "Supprimer",
+        "deleteFailed": "Échec de la suppression de la source de données",
+        "copy": "Copier",
+        "copying": "Copie...",
+        "copyFailed": "Échec de la copie de la source de données",
         "testFailed": "Test source failed",
         "detailDescription": "Data source details and run history",
         "backToList": "Back to List",

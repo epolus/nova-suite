@@ -705,6 +705,66 @@ router.patch('/:id', async (req: Request, res: Response, next: NextFunction): Pr
   } catch (err) { next(err); }
 });
 
+// ─── POST /api/datasources/:id/copy ───
+router.post('/:id/copy', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const tenantId = req.user!.tenant_id;
+    const source = await db.getOne<{
+      name: string;
+      description: string | null;
+      entity_type: string;
+      source_type: string;
+      source_config: Record<string, unknown>;
+      column_mapping: Record<string, unknown>;
+      schedule_cron: string;
+      import_mode: string;
+      upsert_key: string | null;
+    }>(
+      `SELECT name, description, entity_type, source_type, source_config, column_mapping,
+              schedule_cron, import_mode, upsert_key
+       FROM data_sources WHERE id = $1 AND tenant_id = $2`,
+      [req.params.id, tenantId],
+    );
+    if (!source) { res.status(404).json({ error: 'Data source not found' }); return; }
+
+    const existingNames = await db.getMany<{ name: string }>(
+      `SELECT name FROM data_sources WHERE tenant_id = $1`,
+      [tenantId],
+    );
+    const taken = new Set(existingNames.map((row) => row.name.toLowerCase()));
+    const baseName = `Copy of ${source.name}`.slice(0, 240);
+    let copyName = baseName;
+    let suffix = 2;
+    while (taken.has(copyName.toLowerCase())) {
+      copyName = `${baseName} (${suffix})`;
+      suffix += 1;
+    }
+
+    const created = await db.getOne<{ id: string }>(
+      `INSERT INTO data_sources (
+        tenant_id, name, description, entity_type, source_type, source_config,
+        column_mapping, schedule_cron, schedule_enabled, import_mode, upsert_key, created_by
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, $10, $11)
+      RETURNING id`,
+      [
+        tenantId,
+        copyName,
+        source.description,
+        source.entity_type,
+        source.source_type,
+        JSON.stringify(source.source_config || {}),
+        JSON.stringify(source.column_mapping || {}),
+        source.schedule_cron || '0 2 * * *',
+        source.import_mode || 'insert',
+        source.upsert_key,
+        req.user!.id,
+      ],
+    );
+
+    res.status(201).json({ id: created!.id, name: copyName });
+  } catch (err) { next(err); }
+});
+
 // ─── DELETE /api/datasources/:id ───
 router.delete('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {

@@ -48,6 +48,10 @@ export function registerDatasourcePaths(registry: OpenAPIRegistry): void {
   registerOp(registry, 'patch', '/datasources/{id}', 'Data sources', 'Update a data source', {
     200: { description: 'Updated' },
   }, { params: uuidParam, ...jsonBody(datasourceBody) });
+  registerOp(registry, 'post', '/datasources/{id}/copy', 'Data sources', 'Copy a data source', {
+    201: { description: 'Copied' },
+    404: { description: 'Not found' },
+  }, { params: uuidParam });
   registerOp(registry, 'delete', '/datasources/{id}', 'Data sources', 'Delete a data source', {
     200: { description: 'Deleted' },
   }, { params: uuidParam });
