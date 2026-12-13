@@ -1,6 +1,6 @@
 {
   "name": "@nova-suite/worker",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Nova Suite Temporal worker – workflow definitions and activity implementations",
   "license": "AGPL-3.0",
   "main": "dist/worker.js",
@@ -13,7 +13,7 @@
     "typecheck": "npm run build --prefix ../nova-shared && tsc --noEmit"
   },
   "dependencies": {
-    "@nova-suite/shared": "0.1.6",
+    "@nova-suite/shared": "0.1.7",
     "@temporalio/activity": "^1.27.0",
     "@temporalio/worker": "^1.27.0",
     "@temporalio/workflow": "^1.27.0",
