@@ -11,6 +11,7 @@ import ImportReviewStep from './ImportReviewStep';
 
 const ENTITY_KEYS = [
   'departments',
+  'locations',
   'cost_centers',
   'users',
   'assignment_groups',

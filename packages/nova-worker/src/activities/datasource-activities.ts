@@ -17,7 +17,7 @@ import {
   fetchValidatedPublicHttp,
   loadCredentialSecretsBySlugs,
 } from '@nova-suite/shared/node';
-import { writeKnowledgeArticle } from '@nova-suite/shared';
+import { writeKnowledgeArticle, writeLocation } from '@nova-suite/shared';
 
 interface SourceConfig {
   url?: string;
@@ -787,6 +787,7 @@ const ENTITY_FK_FIELDS: Record<string, { field: string; table: string; matchCol:
   ],
   departments: [],
   cost_centers: [],
+  locations: [],
   knowledge_articles: [],
 };
 
@@ -834,6 +835,7 @@ const ENTITY_TABLES: Record<string, string> = {
   cmdb: 'configuration_items',
   incidents: 'incidents',
   knowledge_articles: 'knowledge_articles',
+  locations: 'locations',
 };
 
 const DEFAULT_UPSERT_KEYS: Record<string, string> = {
@@ -843,6 +845,7 @@ const DEFAULT_UPSERT_KEYS: Record<string, string> = {
   assignment_groups: 'name',
   cmdb: 'name',
   knowledge_articles: 'external_id',
+  locations: 'code',
 };
 
 const ALLOWED_UPSERT_KEYS: Record<string, Set<string>> = {
@@ -853,6 +856,7 @@ const ALLOWED_UPSERT_KEYS: Record<string, Set<string>> = {
   cmdb: new Set(['name', 'external_id_1', 'external_id_2']),
   incidents: new Set(['number']),
   knowledge_articles: new Set(['external_id', 'title']),
+  locations: new Set(['code', 'name']),
 };
 
 async function upsertRow(
@@ -862,6 +866,15 @@ async function upsertRow(
   _tenantId: string,
   customUpsertKey?: string | null,
 ): Promise<boolean> {
+  if (entityType === 'locations') {
+    await writeLocation(client, data, {
+      mode: 'upsert',
+      upsertKey: customUpsertKey || 'code',
+      source: 'datasource',
+    });
+    return true;
+  }
+
   if (entityType === 'knowledge_articles') {
     await writeKnowledgeArticle(client, data, {
       authorId: null,
@@ -965,6 +978,10 @@ async function insertRow(
          VALUES (current_tenant_id(), $1, $2, $3)`,
         [data.name, data.description || null, data.is_active ?? true],
       );
+      break;
+
+    case 'locations':
+      await writeLocation(client, data, { mode: 'insert', source: 'datasource' });
       break;
 
     case 'cost_centers':

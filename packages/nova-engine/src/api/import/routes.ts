@@ -9,7 +9,7 @@ import { config } from '../../config';
 import { db } from '../../data/db';
 import { authenticate, requireRole, setTenantRLS, releaseTenantClient, getRequestClient } from '../../middleware/auth';
 import { ENTITY_DEFS, suggestMapping } from './entity-defs';
-import { writeKnowledgeArticle } from '@nova-suite/shared';
+import { writeKnowledgeArticle, writeLocation } from '@nova-suite/shared';
 import type { FieldDef } from './entity-defs';
 
 const router = Router();
@@ -245,6 +245,27 @@ router.post('/:id/validate', setTenantRLS, releaseTenantClient,
               errors.push({ field: field.key, message: `${field.label} must be one of: ${field.enumValues.join(', ')}` });
             } else {
               mapped[field.key] = val.toLowerCase();
+            }
+          }
+
+          if (job.entity_type === 'locations' && field.key === 'company' && val) {
+            const company = await client.query(
+              `SELECT id FROM companies
+               WHERE lower(name) = lower($1) OR lower(code) = lower($1) OR id::text = lower($1)
+               LIMIT 1`,
+              [val],
+            );
+            if (company.rows.length === 0) {
+              warnings.push({ field: field.key, message: `${field.label}: "${val}" not found` });
+            }
+          }
+          if (job.entity_type === 'locations' && field.key === 'parent_location' && val) {
+            const parent = await client.query(
+              `SELECT id FROM locations WHERE lower(code) = lower($1) OR lower(name) = lower($1) LIMIT 1`,
+              [val],
+            );
+            if (parent.rows.length === 0) {
+              warnings.push({ field: field.key, message: `${field.label}: "${val}" not found` });
             }
           }
 
@@ -493,6 +514,10 @@ async function commitRow(
         `INSERT INTO departments (tenant_id, name, description, is_active) VALUES (current_tenant_id(), $1, $2, $3)`,
         [data.name, data.description || null, data.is_active ?? true],
       );
+      break;
+
+    case 'locations':
+      await writeLocation(client, data, { mode: 'insert', source: 'import' });
       break;
 
     case 'cost_centers':

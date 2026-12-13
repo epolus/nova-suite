@@ -29,6 +29,24 @@ export const ENTITY_DEFS: Record<string, EntityDef> = {
     ],
   },
 
+  locations: {
+    key: 'locations',
+    label: 'Locations',
+    fields: [
+      { key: 'code', label: 'Code', required: true, unique: { table: 'locations', column: 'code' }, aliases: ['location_code', 'site_code', 'loc_code'] },
+      { key: 'name', label: 'Name', required: true, aliases: ['location', 'location_name', 'site', 'site_name'] },
+      { key: 'description', label: 'Description', aliases: ['desc'] },
+      { key: 'country', label: 'Country', aliases: ['country_code'] },
+      { key: 'state', label: 'State', aliases: ['province', 'region'] },
+      { key: 'city', label: 'City', aliases: ['town'] },
+      { key: 'zip', label: 'ZIP', aliases: ['postal_code', 'postcode', 'zip_code'] },
+      { key: 'street', label: 'Street', aliases: ['address', 'address_line', 'street_address'] },
+      { key: 'parent_location', label: 'Parent Location (code or name)', aliases: ['parent', 'parent_code', 'parent_location_code'] },
+      { key: 'company', label: 'Company (id/name/code)', aliases: ['organization', 'org', 'company_name', 'company_code'] },
+      { key: 'is_active', label: 'Active', type: 'boolean', aliases: ['active', 'enabled'] },
+    ],
+  },
+
   cost_centers: {
     key: 'cost_centers',
     label: 'Cost Centers',

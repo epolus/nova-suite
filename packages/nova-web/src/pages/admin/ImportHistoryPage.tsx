@@ -37,6 +37,7 @@ export default function ImportHistoryPage() {
 
   const entityLabels: Record<string, string> = {
     departments: t('entities.departments'),
+    locations: t('entities.locations'),
     cost_centers: t('entities.cost_centers'),
     users: t('entities.users'),
     assignment_groups: t('entities.assignment_groups'),

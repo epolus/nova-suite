@@ -113,7 +113,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                 {!form.upsert_key && form.entity_type && (
                   <span className="text-indigo-500">
                     {' '}{t('upsertDefaultKey', {
-                      key: { departments: 'name', cost_centers: 'code', users: 'email', assignment_groups: 'name', cmdb: 'name', knowledge_articles: 'external_id' }[form.entity_type] || tStates('none').toLowerCase(),
+                      key: { departments: 'name', locations: 'code', cost_centers: 'code', users: 'email', assignment_groups: 'name', cmdb: 'name', knowledge_articles: 'external_id' }[form.entity_type] || tStates('none').toLowerCase(),
                     })}
                   </span>
                 )}

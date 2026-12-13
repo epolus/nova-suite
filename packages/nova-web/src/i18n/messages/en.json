@@ -3054,6 +3054,7 @@
         "commitFailed": "Commit failed",
         "entities": {
           "departments": "Departments",
+          "locations": "Locations",
           "cost_centers": "Cost Centers",
           "users": "Users",
           "assignment_groups": "Assignment Groups",
@@ -3197,6 +3198,7 @@
         "loadFailed": "Failed to load import history",
         "entities": {
           "departments": "Departments",
+          "locations": "Locations",
           "cost_centers": "Cost Centers",
           "users": "Users",
           "assignment_groups": "Assignment Groups",
