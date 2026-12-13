@@ -12,6 +12,7 @@ import {
   type TenantCredentialListItem,
 } from '../../api/client';
 import Spinner from '../../components/Spinner';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import DataSourceListView from './data-sources/DataSourceListView';
 import DataSourceDetailView from './data-sources/DataSourceDetailView';
 import DataSourceFormView from './data-sources/DataSourceFormView';
@@ -237,6 +238,10 @@ export default function DataSourcesPage() {
   const [runningId, setRunningId] = useState<string | null>(null);
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
   const [vaultCreds, setVaultCreds] = useState<TenantCredentialListItem[]>([]);
+  const [pendingDelete, setPendingDelete] = useState<DataSource | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [copyingId, setCopyingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
 
   const loadSources = useCallback(async () => {
     try {
@@ -284,11 +289,41 @@ export default function DataSourcesPage() {
     navigate(LIST_PATH, { replace: true });
   }, [loading, routeId, isNew, sources, navigate]);
 
-  const handleDelete = async (id: string) => {
-    if (!confirm(t('confirmDelete'))) return;
-    await api.delete(id);
-    if (routeId === id) navigate(LIST_PATH);
-    await loadSources();
+  const handleDelete = (id: string) => {
+    const target = sources.find((ds) => ds.id === id) ?? null;
+    setActionError('');
+    setPendingDelete(target);
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    setActionError('');
+    try {
+      await api.delete(pendingDelete.id);
+      const deletedId = pendingDelete.id;
+      setPendingDelete(null);
+      if (routeId === deletedId) navigate(LIST_PATH);
+      await loadSources();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : t('deleteFailed'));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleCopy = async (ds: DataSource) => {
+    setCopyingId(ds.id);
+    setActionError('');
+    try {
+      const copied = await api.copy(ds.id);
+      await loadSources();
+      navigate(`${LIST_PATH}/${copied.id}/edit`);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : t('copyFailed'));
+    } finally {
+      setCopyingId(null);
+    }
   };
 
   const handleRun = async (ds: DataSource) => {
@@ -322,22 +357,45 @@ export default function DataSourcesPage() {
 
   if (loading) return <Spinner />;
 
+  const deleteDialog = (
+    <ConfirmDialog
+      open={pendingDelete != null}
+      title={t('deleteTitle')}
+      message={pendingDelete ? (actionError ? `${t('confirmDelete')} ${actionError}` : t('confirmDelete')) : ''}
+      confirmLabel={t('deleteConfirm')}
+      variant="danger"
+      loading={deleting}
+      onConfirm={() => { void confirmDelete(); }}
+      onCancel={() => { if (!deleting) setPendingDelete(null); }}
+    />
+  );
+
   if (view === 'detail') {
     if (!selectedDs) return <Spinner />;
     return (
-      <DataSourceDetailView
-        selectedDs={selectedDs}
-        runs={runs}
-        runsLoading={runsLoading}
-        runningId={runningId}
-        expandedRunId={expandedRunId}
-        onBack={showList}
-        onRun={handleRun}
-        onEdit={(ds) => navigate(`${LIST_PATH}/${ds.id}/edit`)}
-        onDelete={handleDelete}
-        onRefresh={refreshRuns}
-        onToggleExpand={setExpandedRunId}
-      />
+      <>
+        {actionError && (
+          <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+            {actionError}
+          </div>
+        )}
+        <DataSourceDetailView
+          selectedDs={selectedDs}
+          runs={runs}
+          runsLoading={runsLoading}
+          runningId={runningId}
+          expandedRunId={expandedRunId}
+          onBack={showList}
+          onRun={handleRun}
+          onEdit={(ds) => navigate(`${LIST_PATH}/${ds.id}/edit`)}
+          onCopy={handleCopy}
+          copying={copyingId === selectedDs.id}
+          onDelete={handleDelete}
+          onRefresh={refreshRuns}
+          onToggleExpand={setExpandedRunId}
+        />
+        {deleteDialog}
+      </>
     );
   }
 

@@ -2103,6 +2103,12 @@
           "failed": "Failed"
         },
         "confirmDelete": "Delete this data source and all run history?",
+        "deleteTitle": "Delete data source",
+        "deleteConfirm": "Delete",
+        "deleteFailed": "Failed to delete data source",
+        "copy": "Copy",
+        "copying": "Copying...",
+        "copyFailed": "Failed to copy data source",
         "testFailed": "Test source failed",
         "detailDescription": "Data source details and run history",
         "backToList": "Back to List",
@@ -3048,11 +3054,13 @@
         "commitFailed": "Commit failed",
         "entities": {
           "departments": "Departments",
+          "locations": "Locations",
           "cost_centers": "Cost Centers",
           "users": "Users",
           "assignment_groups": "Assignment Groups",
           "cmdb": "CMDB / Configuration Items",
-          "incidents": "Incidents"
+          "incidents": "Incidents",
+          "knowledge_articles": "Knowledge Articles"
         }
       },
       "dataManagement": {
@@ -3190,11 +3198,13 @@
         "loadFailed": "Failed to load import history",
         "entities": {
           "departments": "Departments",
+          "locations": "Locations",
           "cost_centers": "Cost Centers",
           "users": "Users",
           "assignment_groups": "Assignment Groups",
           "cmdb": "CMDB",
-          "incidents": "Incidents"
+          "incidents": "Incidents",
+          "knowledge_articles": "Knowledge Articles"
         },
         "table": {
           "date": "Date",

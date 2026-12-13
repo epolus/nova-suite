@@ -10,6 +10,8 @@ export const dataSources = {
     request<{ id: string }>('/datasources', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: Partial<DataSource>) =>
     request<{ success: boolean }>(`/datasources/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  copy: (id: string) =>
+    request<{ id: string; name: string }>(`/datasources/${id}/copy`, { method: 'POST' }),
   delete: (id: string) =>
     request<{ success: boolean }>(`/datasources/${id}`, { method: 'DELETE' }),
   run: (id: string) =>

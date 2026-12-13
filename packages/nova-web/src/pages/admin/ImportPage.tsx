@@ -11,11 +11,13 @@ import ImportReviewStep from './ImportReviewStep';
 
 const ENTITY_KEYS = [
   'departments',
+  'locations',
   'cost_centers',
   'users',
   'assignment_groups',
   'cmdb',
   'incidents',
+  'knowledge_articles',
 ] as const;
 
 type WizardStep = 'upload' | 'mapping' | 'review' | 'result';
