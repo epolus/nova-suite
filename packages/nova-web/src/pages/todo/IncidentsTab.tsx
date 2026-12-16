@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useMemo, useCallback } from 'react';
+import { useMemo, useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslations } from 'use-intl';
 import { incidents as incidentsApi } from '@/api/client';
@@ -26,18 +26,32 @@ export function IncidentsTab({ config }: { config: TodoScopeConfig }) {
   const tTodo = useTranslations('pages.todo');
   const tList = useTranslations('common.list');
   const tTable = useTranslations('common.table');
+  const tSla = useTranslations('common.sla');
   const fieldLabel = useFieldLabel();
   const priorityLabel = usePriorityLabel();
   const statusLabel = useStatusLabel();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const listLabels = useMemo<IncidentListLabels>(
     () => ({
       field: fieldLabel,
       priority: priorityLabel,
       emDash: tTable('emDash'),
-      slaBreached: tList('breached'),
       unassigned: tTodo('unassigned'),
+      sla: {
+        breached: tSla('breached'),
+        at_risk: tSla('atRisk'),
+        on_track: tSla('onTrack'),
+        paused: tSla('paused'),
+        none: tSla('none'),
+      },
+      slaOverdue: (duration) => tSla('overdue', { duration }),
+      slaLeft: (duration) => tSla('left', { duration }),
     }),
-    [fieldLabel, priorityLabel, tTable, tList, tTodo],
+    [fieldLabel, priorityLabel, tTable, tSla, tTodo],
   );
 
   const { user } = useAuth();
@@ -79,7 +93,7 @@ export function IncidentsTab({ config }: { config: TodoScopeConfig }) {
   const selectionKey = `${params.page}|${isFetching}|${JSON.stringify(apiParams)}`;
   const [selectedIds, setSelectedIds] = useResettingState<string[]>([], selectionKey);
 
-  const columns = useMemo(() => buildColumns(getListParams(), listLabels), [getListParams, listLabels]);
+  const columns = useMemo(() => buildColumns(getListParams(), listLabels, now), [getListParams, listLabels, now]);
 
   const hasActiveFilter = !!params.search || statusFilter !== '' || Object.values(params.columnFilters).some(Boolean);
 
@@ -107,10 +121,10 @@ export function IncidentsTab({ config }: { config: TodoScopeConfig }) {
             <button
               key={s}
               onClick={() => setFilter('status', s)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              className={`inline-flex h-control-compact items-center rounded-full px-3 text-xs font-medium transition-colors ${
                 statusFilter === s
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'border border-border bg-card text-muted-foreground hover:bg-muted'
               }`}
             >
               {s === '' ? tTodo('filters.allOpen') : statusLabel(s)}

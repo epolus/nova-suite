@@ -177,6 +177,25 @@
       "group": "Group",
       "completed": "Completed"
     },
+    "records": {
+      "incident": "Incident",
+      "request": "Demande",
+      "change": "Changement",
+      "problem": "Problème",
+      "configurationItem": "Élément de configuration"
+    },
+    "toast": {
+      "saved": "Enregistré"
+    },
+    "sla": {
+      "breached": "Dépassé",
+      "overdue": "retard de {duration}",
+      "left": "{duration} restant",
+      "paused": "En pause",
+      "atRisk": "À risque",
+      "onTrack": "Dans les temps",
+      "none": "Aucun SLA"
+    },
     "table": {
       "number": "Nombre",
       "actions": "Actes",
@@ -707,6 +726,12 @@
         "assignedToMeActive": "Assigned to me active ×",
         "slaBreachedActive": "SLA breached ×"
       },
+      "tabs": {
+        "conversation": "Conversation",
+        "work": "Travail",
+        "links": "Liens"
+      },
+      "properties": "Propriétés",
       "searchPlaceholder": "Search by number, title, description, category...",
       "empty": "No incidents found.",
       "emptySearch": "No incidents matching \"{query}\""

@@ -2,10 +2,16 @@
 import { useState } from 'react';
 import { majorIncidents as majorIncidentsApi } from '../../api/client';
 import { useInvalidateMajorIncidents } from '../../hooks/queries';
+import Badge from '../../components/Badge';
+import { RecordHeader } from '../../components/RecordHeader';
 import { Button } from '../../components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { canCreateMajorIncidentRecord } from '../../utils/roles';
+import { usePriorityLabel } from '@/i18n/hooks';
 import { useTranslations } from 'use-intl';
 import type { IncidentDetailState } from './incidentDetailShared';
+import { IncidentMajorLinkCard } from './IncidentMajorLinkCard';
+import { IncidentSummaryCard } from './incidentFormCards';
 
 export function IncidentDetailHeader({ d }: { d: IncidentDetailState }) {
   const {
@@ -17,6 +23,8 @@ export function IncidentDetailHeader({ d }: { d: IncidentDetailState }) {
   const tIncidents = useTranslations('pages.incidents');
   const tActions = useTranslations('common.actions');
   const tMaster = useTranslations('common.masterData');
+  const tRecords = useTranslations('common.records');
+  const priorityLabel = usePriorityLabel();
 
   const [declareMajorBusy, setDeclareMajorBusy] = useState(false);
   const [declareMajorErr, setDeclareMajorErr] = useState('');
@@ -58,70 +66,90 @@ export function IncidentDetailHeader({ d }: { d: IncidentDetailState }) {
 
   return (
     <>
-      <h1 className="mb-3 text-2xl font-bold text-gray-900 truncate">
-        {inc.number} — {inc.title}
-      </h1>
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {showPromoteButton && (
-          <Button
-            type="button"
-            className="bg-orange-600 hover:bg-orange-500 text-white border-0"
-            onClick={handleDeclareMajor}
-            disabled={declareMajorBusy}
-          >
-            {declareMajorBusy ? tIncidents('promoting') : tIncidents('promoteToMajor')}
-          </Button>
-        )}
-        {isResolved && (isFulfiller || isCaller) && (
-          <Button type="button" onClick={handleReopen} disabled={saving} variant="warning">
-            {tIncidents('reopenIncident')}
-          </Button>
-        )}
-        {!isClosed && isCaller && !isResolved && (
-          <Button type="button" onClick={handleCancel} disabled={saving} variant="outline">
-            {tIncidents('cancelIncident')}
-          </Button>
-        )}
-        {!readonly && (
+      <RecordHeader
+        backTo="/incidents"
+        backLabel={tIncidents('backToList')}
+        eyebrow={tRecords('incident')}
+        number={inc.number}
+        title={inc.title}
+        meta={
+          <>
+            <Badge value={fields.status || inc.status} />
+            <span>{priorityLabel(inc.priority)}</span>
+          </>
+        }
+        details={<IncidentSummaryCard d={d} />}
+        secondary={
+          <>
+            {showPromoteButton && (
+              <Button type="button" variant="warning" onClick={handleDeclareMajor} disabled={declareMajorBusy}>
+                {declareMajorBusy ? tIncidents('promoting') : tIncidents('promoteToMajor')}
+              </Button>
+            )}
+            {isResolved && (isFulfiller || isCaller) && (
+              <Button type="button" onClick={handleReopen} disabled={saving} variant="warning">
+                {tIncidents('reopenIncident')}
+              </Button>
+            )}
+            {!isClosed && isCaller && !isResolved && (
+              <Button type="button" onClick={handleCancel} disabled={saving} variant="outline">
+                {tIncidents('cancelIncident')}
+              </Button>
+            )}
+            {!readonly && !isClosed && !isResolved && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  if (fields.status === 'pending') {
+                    setField('status', inc.status === 'pending' ? 'in_progress' : inc.status);
+                    setField('pendingReason', '');
+                  } else {
+                    setField('status', 'pending');
+                  }
+                }}
+              >
+                {fields.status === 'pending' ? tIncidents('undoPending') : tIncidents('setPending')}
+              </Button>
+            )}
+            {!readonly && !isClosed && !isResolved && (
+              <Button type="button" variant="outline" onClick={() => setField('status', 'resolved')}>
+                {tActions('resolve')}
+              </Button>
+            )}
+            {!readonly && !isClosed && !isResolved && (
+              <Button type="button" variant="outline" onClick={() => setKbResolveOpen(true)}>
+                {tIncidents('resolveWithKb')}
+              </Button>
+            )}
+          </>
+        }
+        primary={!readonly ? (
           <Button type="button" onClick={handleUpdate} disabled={saving}>
             {saving ? tActions('saving') : tMaster('saveChanges')}
           </Button>
-        )}
-        {!readonly && !isClosed && !isResolved && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              if (fields.status === 'pending') {
-                // If pending was already saved, restore to in_progress (not back to pending).
-                setField('status', inc.status === 'pending' ? 'in_progress' : inc.status);
-                setField('pendingReason', '');
-              } else {
-                setField('status', 'pending');
-              }
-            }}
-          >
-            {fields.status === 'pending' ? tIncidents('undoPending') : tIncidents('setPending')}
-          </Button>
-        )}
-        {!readonly && !isClosed && !isResolved && (
-          <Button type="button" variant="outline" onClick={() => setField('status', 'resolved')}>
-            {tActions('resolve')}
-          </Button>
-        )}
-        {!readonly && !isClosed && !isResolved && (
-          <Button type="button" variant="outline" onClick={() => setKbResolveOpen(true)}>
-            {tIncidents('resolveWithKb')}
-          </Button>
-        )}
-        <Button type="button" onClick={() => prevId && goTo(prevId)} disabled={!prevId} title={tIncidents('previousIncident')} variant="outline" size="icon">&#8592;</Button>
-        <Button type="button" onClick={() => nextId && goTo(nextId)} disabled={!nextId} title={tIncidents('nextIncident')} variant="outline" size="icon">&#8594;</Button>
-        <Button type="button" variant="outline" onClick={() => setIntelligenceOpen((prev) => !prev)} title={intelligenceOpen ? tIncidents('hideIntelligentSidebar') : tIncidents('showIntelligentSidebar')}>
-          {intelligenceOpen ? tIncidents('hideInsights') : tIncidents('showInsights')}
-        </Button>
-        <Button type="button" variant="outline" onClick={() => navigate('/incidents')}>{tIncidents('backToList')}</Button>
-      </div>
+        ) : undefined}
+        icons={
+          <>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="outline">
+                  {tIncidents('majorIncident')}
+                  {linkedMajor.length > 0 ? ` (${linkedMajor.length})` : ''}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-[28rem] p-2">
+                <IncidentMajorLinkCard d={d} />
+              </PopoverContent>
+            </Popover>
+            <Button type="button" size="icon" variant="outline" onClick={() => prevId && goTo(prevId)} disabled={!prevId} title={tIncidents('previousIncident')} aria-label={tIncidents('previousIncident')}>&#8592;</Button>
+            <Button type="button" size="icon" variant="outline" onClick={() => nextId && goTo(nextId)} disabled={!nextId} title={tIncidents('nextIncident')} aria-label={tIncidents('nextIncident')}>&#8594;</Button>
+            <Button type="button" variant="outline" onClick={() => setIntelligenceOpen((prev) => !prev)} title={intelligenceOpen ? tIncidents('hideIntelligentSidebar') : tIncidents('showIntelligentSidebar')}>
+              {intelligenceOpen ? tIncidents('hideInsights') : tIncidents('showInsights')}
+            </Button>
+          </>
+        }
+      />
 
       {declareMajorErr && (
         <div className="mb-4 px-4 py-3 bg-orange-50 border border-orange-200 rounded-lg text-sm text-orange-800 font-medium">

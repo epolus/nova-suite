@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
 import { checklists as checklistsApi, incidents as incidentsApi, knowledge as knowledgeApi } from '../../api/client';
 import type { Incident, JournalEntry } from '../../api/client';
 import { buildIncidentUpdates, type EMPTY_FIELDS } from './incidentDetailFields';
@@ -52,6 +54,7 @@ export function useIncidentDetailActions({
   refresh,
   withSave,
 }: ActionParams) {
+  const tToast = useTranslations('common.toast');
   const handleUpdate = useCallback(async (): Promise<boolean> => {
     if (!id || !inc) return false;
     setFormError(null);
@@ -97,6 +100,7 @@ export function useIncidentDetailActions({
 
         if (Object.keys(updates).length > 0 || currentPrimaryProblemId !== nextPrimaryProblemId) {
           await refresh();
+          toast.success(tToast('saved'));
         }
       });
       return true;
@@ -104,7 +108,7 @@ export function useIncidentDetailActions({
       setFormError(err instanceof Error ? err.message : 'Failed to save incident');
       return false;
     }
-  }, [customFields, fields, id, inc, linkedProblemIds, readonly, refresh, setFormError, withSave]);
+  }, [customFields, fields, id, inc, linkedProblemIds, readonly, refresh, setFormError, tToast, withSave]);
 
   const handleReopen = useCallback(
     () =>

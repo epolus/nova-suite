@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+import { useSearchParams } from 'react-router';
 import { attachments as attachmentsApi } from '../../api/client';
 import { AttachmentCard } from '../../components/AttachmentCard';
 import PageHeader from '../../components/PageHeader';
@@ -13,13 +14,14 @@ import { useIncidentDetail } from './useIncidentDetail';
 import { useSetAiContext } from '../../components/ai/aiAssistantContext';
 import { useTranslations } from 'use-intl';
 import { IncidentDetailHeader } from './IncidentDetailHeader';
-import { IncidentMajorLinkCard } from './IncidentMajorLinkCard';
-import { IncidentSummaryCard, IncidentCallerCard, IncidentServiceContextCard } from './incidentFormCards';
+import { IncidentCallerCard, IncidentServiceContextCard } from './incidentFormCards';
 import { IncidentDetailsCard, IncidentJournalCard } from './incidentActivity';
 import { KbResolveModal } from './KbResolveModal';
 import { IncidentIntelligenceSidebar } from './IncidentIntelligenceSidebar';
 import { AiTriageSuggestions } from './AiTriageSuggestions';
 import UnsavedChangesDialog from '../../components/ui/UnsavedChangesDialog';
+import { DetailShell } from '../../components/DetailShell';
+import { EntityTabs } from '../../components/EntityTabs';
 
 export default function IncidentDetail() {
   const d = useIncidentDetail();
@@ -34,6 +36,15 @@ export default function IncidentDetail() {
   } = d;
 
   const tIncidents = useTranslations('pages.incidents');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const activeTab = requestedTab === 'work' || requestedTab === 'links' ? requestedTab : 'conversation';
+  const setTab = (next: string) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'conversation') nextParams.delete('tab');
+    else nextParams.set('tab', next);
+    setSearchParams(nextParams, { replace: true });
+  };
 
   useSetAiContext(inc ? { incidentId: inc.id } : undefined);
 
@@ -55,105 +66,108 @@ export default function IncidentDetail() {
   }
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <IncidentDetailHeader d={d} />
-
-      <IncidentMajorLinkCard d={d} />
 
       {formError && (
         <div
           role="alert"
-          className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 font-medium"
+          className="px-4 py-3 rounded-lg border border-destructive/20 bg-destructive/10 text-sm font-medium text-destructive"
         >
           {formError}
         </div>
       )}
 
-      <div className={intelligenceOpen ? 'xl:flex xl:items-start xl:gap-6' : ''}>
-        <div className="min-w-0 flex-1">
+      {isFulfiller && id && (
+        <AiTriageSuggestions
+          incidentId={id}
+          readonly={readonly}
+          onApplied={refresh}
+        />
+      )}
 
-          {isFulfiller && id && (
-            <AiTriageSuggestions
-              incidentId={id}
-              readonly={readonly}
-              onApplied={refresh}
-            />
-          )}
-
-          <IncidentSummaryCard d={d} />
-
-          <div className="grid gap-6 grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)]">
-
-            {/* ── Left pane ── */}
-            <div className="space-y-6 lg:col-start-1">
+      <DetailShell
+        aside={
+          <Card className="divide-y divide-border lg:mt-10">
+            <div className="pb-6">
               <IncidentCallerCard d={d} />
+            </div>
+            <div className="pt-6">
               <IncidentServiceContextCard d={d} />
             </div>
+          </Card>
+        }
+        insights={intelligenceOpen ? <IncidentIntelligenceSidebar d={d} /> : undefined}
+      >
+        <EntityTabs
+          value={activeTab}
+          onChange={setTab}
+          tabs={[
+            { id: 'conversation', label: tIncidents('tabs.conversation') },
+            { id: 'work', label: tIncidents('tabs.work') },
+            { id: 'links', label: tIncidents('tabs.links') },
+          ]}
+        />
 
-            {/* ── Center pane ── */}
-            <div className="space-y-6 min-w-0 lg:col-start-2">
-              <IncidentDetailsCard d={d} />
-
-              <AttachmentCard
-                attachments={fileAttachments}
-                loading={attachmentsLoading}
-                uploading={uploading}
-                dragOver={dragOver}
-                fileInputRef={fileInputRef}
-                previewUrl={previewUrl}
-                previewName={previewName}
-                onDragOver={() => setDragOver(true)}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={handleDrop}
-                onClickZone={() => fileInputRef.current?.click()}
-                onFileChange={(files) => handleFileUpload(files)}
-                onPreview={handlePreview}
-                onDownload={(a) => attachmentsApi.download(a.id, a.file_name)}
-                onDelete={handleDeleteAttachment}
-                onClosePreview={closePreview}
-                formatSize={formatSize}
-              />
-
-              {id && (
-                <RelatedRecordsCard
-                  entityType="incident"
-                  entityId={id}
-                  readonly={readonly}
-                />
-              )}
-
-              {id && <WorkLogsCard entityType="incident" entityId={id} readonly={readonly} />}
-
-              {id && (
-                <ChecklistsCard
-                  entityType="incident"
-                  entityId={id}
-                  readonly={readonly || inc.status === 'resolved' || inc.status === 'closed'}
-                />
-              )}
-
-              {id && (inc.status === 'resolved' || inc.status === 'closed') && (
-                <SatisfactionCard incidentId={id} />
-              )}
-
-              <IncidentJournalCard d={d} />
-            </div>
+        {activeTab === 'conversation' && (
+          <div className="space-y-6">
+            <IncidentDetailsCard d={d} />
+            <IncidentJournalCard d={d} />
           </div>
-        </div>
-
-        {/* ── Resolve with KB Modal ── */}
-        {kbResolveOpen && (
-          <KbResolveModal
-            kbSuggestions={kbSuggestions}
-            saving={saving}
-            onResolve={handleResolveWithKb}
-            onClose={() => setKbResolveOpen(false)}
-          />
         )}
 
-        {/* ── Intelligence Sidebar ── */}
-        {intelligenceOpen && <IncidentIntelligenceSidebar d={d} />}
-      </div>
+        {activeTab === 'work' && (
+          <div className="space-y-6">
+            <AttachmentCard
+              attachments={fileAttachments}
+              loading={attachmentsLoading}
+              uploading={uploading}
+              dragOver={dragOver}
+              fileInputRef={fileInputRef}
+              previewUrl={previewUrl}
+              previewName={previewName}
+              onDragOver={() => setDragOver(true)}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={handleDrop}
+              onClickZone={() => fileInputRef.current?.click()}
+              onFileChange={(files) => handleFileUpload(files)}
+              onPreview={handlePreview}
+              onDownload={(a) => attachmentsApi.download(a.id, a.file_name)}
+              onDelete={handleDeleteAttachment}
+              onClosePreview={closePreview}
+              formatSize={formatSize}
+            />
+            {id && <WorkLogsCard entityType="incident" entityId={id} readonly={readonly} />}
+            {id && (
+              <ChecklistsCard
+                entityType="incident"
+                entityId={id}
+                readonly={readonly || inc.status === 'resolved' || inc.status === 'closed'}
+              />
+            )}
+            {id && (inc.status === 'resolved' || inc.status === 'closed') && (
+              <SatisfactionCard incidentId={id} />
+            )}
+          </div>
+        )}
+
+        {activeTab === 'links' && id && (
+          <RelatedRecordsCard
+            entityType="incident"
+            entityId={id}
+            readonly={readonly}
+          />
+        )}
+      </DetailShell>
+
+      {kbResolveOpen && (
+        <KbResolveModal
+          kbSuggestions={kbSuggestions}
+          saving={saving}
+          onResolve={handleResolveWithKb}
+          onClose={() => setKbResolveOpen(false)}
+        />
+      )}
 
       <UnsavedChangesDialog
         open={unsavedDialogOpen}
@@ -162,6 +176,6 @@ export default function IncidentDetail() {
         onLeave={leaveWithoutSaving}
         onSaveAndLeave={saveAndLeave}
       />
-    </>
+    </div>
   );
 }

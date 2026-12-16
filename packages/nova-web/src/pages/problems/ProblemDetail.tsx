@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { attachments as attachmentsApi, knowledge as knowledgeApi, problems as problemsApi } from '@/api/client';
 import type { Attachment, KnownError, ProblemTask } from '@/api/client';
 import { useProblemDetail } from './useProblemDetail';
-import PageHeader from '../../components/PageHeader';
+import { RecordHeader } from '../../components/RecordHeader';
+import Badge from '../../components/Badge';
 import Spinner from '../../components/Spinner';
 import UnsavedChangesDialog from '../../components/ui/UnsavedChangesDialog';
 import { Button } from '../../components/ui/button';
@@ -51,6 +52,7 @@ export default function ProblemDetail() {
   const tProblems = useTranslations('pages.problems');
   const tActions = useTranslations('common.actions');
   const tMaster = useTranslations('common.masterData');
+  const tRecords = useTranslations('common.records');
 
   const [incidentSearch, setIncidentSearch] = useState('');
   const [incidentResults, setIncidentResults] = useState<Array<{ id: string; number: string; title: string; status: string }>>([]);
@@ -329,11 +331,7 @@ export default function ProblemDetail() {
   const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden';
   const selectCls = `${inputCls} bg-white`;
   const textareaCls = `${inputCls} resize-none`;
-  const pageTitle = isNew
-    ? tProblems('newProblem')
-    : problem?.number
-      ? `${problem.number} — ${form.title || problem.title || ''}`.trim()
-      : form.title || tProblems('title');
+  const pageTitle = isNew ? tProblems('newProblem') : (form.title || problem?.title || tProblems('title'));
 
   return (
     <>
@@ -344,17 +342,29 @@ export default function ProblemDetail() {
         onLeave={leaveWithoutSaving}
         onSaveAndLeave={saveAndLeave}
       />
-      <PageHeader
+      <RecordHeader
+        onBack={() => guardNavigate('/problems')}
+        backLabel={tProblems('backToList')}
+        eyebrow={tRecords('problem')}
+        number={isNew ? null : problem?.number}
         title={pageTitle}
-        action={
-          <div className="flex items-center gap-2">
-            <Button onClick={save} disabled={saving || !form.title || !form.assignment_group_id}>
-              {saving ? tActions('saving') : isNew ? tProblems('createProblem') : tMaster('saveChanges')}
-            </Button>
-            <Button variant="outline" size="icon" onClick={() => prevId && goTo(prevId)} disabled={!prevId} title={tProblems('previousRecord')}>&#8592;</Button>
-            <Button variant="outline" size="icon" onClick={() => nextId && goTo(nextId)} disabled={!nextId} title={tProblems('nextRecord')}>&#8594;</Button>
-            <Button variant="outline" onClick={() => guardNavigate('/problems')}>{tProblems('backToList')}</Button>
-          </div>
+        meta={problem ? (
+          <>
+            <Badge value={problem.status} />
+            <Badge value={problem.priority} />
+            {problem.assigned_to_name ? <span>{problem.assigned_to_name}</span> : null}
+          </>
+        ) : undefined}
+        primary={
+          <Button size="sm" onClick={save} disabled={saving || !form.title || !form.assignment_group_id}>
+            {saving ? tActions('saving') : isNew ? tProblems('createProblem') : tMaster('saveChanges')}
+          </Button>
+        }
+        icons={
+          <>
+            <Button variant="outline" size="icon" onClick={() => prevId && goTo(prevId)} disabled={!prevId || isNew} title={tProblems('previousRecord')} aria-label={tProblems('previousRecord')}>&#8592;</Button>
+            <Button variant="outline" size="icon" onClick={() => nextId && goTo(nextId)} disabled={!nextId || isNew} title={tProblems('nextRecord')} aria-label={tProblems('nextRecord')}>&#8594;</Button>
+          </>
         }
       />
 

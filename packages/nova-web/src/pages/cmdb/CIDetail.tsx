@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useTranslations } from 'use-intl';
 import PageHeader from '../../components/PageHeader';
+import { RecordHeader } from '../../components/RecordHeader';
+import Badge from '../../components/Badge';
+import { Button } from '../../components/ui/button';
 import Card from '../../components/Card';
 import Spinner from '../../components/Spinner';
-import { CiClassIcon } from '../../components/CiClassIcon';
 import UnsavedChangesDialog from '../../components/ui/UnsavedChangesDialog';
 import { useCIDetail } from './useCIDetail';
 import CiDetailsTab from './CiDetailsTab';
@@ -53,6 +55,7 @@ export default function CIDetail() {
 
   const tCmdb = useTranslations('pages.cmdb');
   const tActions = useTranslations('common.actions');
+  const tRecords = useTranslations('common.records');
 
   if (loading) return <Spinner />;
   if (!ci) {
@@ -91,51 +94,30 @@ export default function CIDetail() {
         onStay={stayOnPage}
         onLeave={leaveWithoutSaving}
       />
-      <PageHeader
-        title={
-          <span className="inline-flex items-center gap-2">
-            <CiClassIcon name={ci.class_icon} className="w-6 h-6 text-gray-500" />
-            <span>{ci.display_name || ci.name}</span>
-          </span>
+      <RecordHeader
+        onBack={() => guardNavigate('/cmdb')}
+        backLabel={tCmdb('backToCmdb')}
+        eyebrow={tRecords('configurationItem')}
+        number={ci.name}
+        title={ci.display_name || ci.name}
+        meta={
+          <>
+            <Badge value={ci.status} />
+            {ci.class_display_name ? <span>{ci.class_display_name}</span> : null}
+            {ci.assigned_to_name ? <span>{ci.assigned_to_name}</span> : null}
+          </>
         }
-        description={`${ci.class_display_name} · ${ci.name}`}
-        action={
-          <div className="flex gap-2 items-center">
-            {(prevId || nextId) && (
-              <>
-                <button
-                  disabled={!prevId}
-                  onClick={() => prevId && navigateTo(prevId)}
-                  className="p-2 border border-gray-200 rounded-lg text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed"
-                  title={tCmdb('previousCi')}
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-                  </svg>
-                </button>
-                <button
-                  disabled={!nextId}
-                  onClick={() => nextId && navigateTo(nextId)}
-                  className="p-2 border border-gray-200 rounded-lg text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed"
-                  title={tCmdb('nextCi')}
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-              </>
-            )}
-            {canEdit && (
-              <button
-                onClick={() => guardNavigate(`/cmdb/${id}/edit`)}
-                className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
-              >
-                {tActions('edit')}
-              </button>
-            )}
-            <button onClick={() => guardNavigate('/cmdb')} className="px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">&larr; {tActions('back')}</button>
-          </div>
-        }
+        primary={canEdit ? (
+          <Button type="button" size="sm" onClick={() => guardNavigate(`/cmdb/${id}/edit`)}>
+            {tActions('edit')}
+          </Button>
+        ) : undefined}
+        icons={(prevId || nextId) ? (
+          <>
+            <Button type="button" size="icon" variant="outline" disabled={!prevId} title={tCmdb('previousCi')} aria-label={tCmdb('previousCi')} onClick={() => prevId && navigateTo(prevId)}>&#8592;</Button>
+            <Button type="button" size="icon" variant="outline" disabled={!nextId} title={tCmdb('nextCi')} aria-label={tCmdb('nextCi')} onClick={() => nextId && navigateTo(nextId)}>&#8594;</Button>
+          </>
+        ) : undefined}
       />
 
       {/* Tabs */}

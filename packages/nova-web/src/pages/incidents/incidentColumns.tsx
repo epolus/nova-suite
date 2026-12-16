@@ -4,17 +4,40 @@ import type { Incident } from '../../api/client';
 import Badge from '../../components/Badge';
 import { type DataColumnDef } from '../../components/DataTable';
 import { formatDate } from '../../utils/dateTime';
+import { compactDuration, slaClock, type SlaClockState } from '../../utils/slaDisplay';
+import { toneClass, type Tone } from '../../components/ui/tones';
 import type { useFieldLabel, usePriorityLabel } from '@/i18n/hooks';
 
 export type IncidentListLabels = {
   field: ReturnType<typeof useFieldLabel>;
   priority: ReturnType<typeof usePriorityLabel>;
   emDash: string;
-  slaBreached: string;
+  sla: Record<SlaClockState, string>;
+  slaOverdue: (duration: string) => string;
+  slaLeft: (duration: string) => string;
   unassigned?: string;
 };
 
-export function buildColumns(listParams: Record<string, string>, labels: IncidentListLabels): DataColumnDef<Incident>[] {
+const SLA_TONE: Record<SlaClockState, Tone> = {
+  breached: 'danger',
+  at_risk: 'warning',
+  on_track: 'success',
+  paused: 'neutral',
+  none: 'neutral',
+};
+
+function slaDetail(state: SlaClockState, remainingMs: number | null, labels: IncidentListLabels): string | null {
+  if (remainingMs == null) return null;
+  if (state === 'breached' && remainingMs < 0) return labels.slaOverdue(compactDuration(remainingMs));
+  if (state === 'at_risk' || state === 'on_track') return labels.slaLeft(compactDuration(remainingMs));
+  return null;
+}
+
+export function buildColumns(
+  listParams: Record<string, string>,
+  labels: IncidentListLabels,
+  now = Date.now(),
+): DataColumnDef<Incident>[] {
   return [
   {
     key: 'number',
@@ -25,7 +48,7 @@ export function buildColumns(listParams: Record<string, string>, labels: Inciden
       <Link
         to={`/incidents/${inc.id}`}
         state={{ listParams }}
-        className="text-indigo-600 font-medium hover:text-indigo-800"
+        className="font-medium text-primary hover:text-primary/80"
         onClick={(e) => e.stopPropagation()}
       >
         {inc.number}
@@ -38,7 +61,7 @@ export function buildColumns(listParams: Record<string, string>, labels: Inciden
     sortable: true,
     defaultVisible: true,
     className: 'max-w-xs truncate',
-    render: (inc) => <span className="text-gray-900">{inc.title}</span>,
+    render: (inc) => <span className="text-foreground">{inc.title}</span>,
   },
   {
     key: 'priority',
@@ -102,14 +125,22 @@ export function buildColumns(listParams: Record<string, string>, labels: Inciden
     label: labels.field('sla'),
     sortable: true,
     defaultVisible: true,
-    render: (inc) =>
-      inc.sla_breached ? (
-        <span className="text-xs font-bold text-red-600">{labels.slaBreached}</span>
-      ) : inc.sla_due_at ? (
-        <span className="text-xs text-gray-500">{formatDate(inc.sla_due_at)}</span>
-      ) : (
-        <span className="text-gray-400">{labels.emDash}</span>
-      ),
+    render: (inc) => {
+      const clock = slaClock(
+        { dueAt: inc.sla_due_at, breached: inc.sla_breached, pausedAt: inc.sla_paused_at },
+        now,
+      );
+      if (clock.state === 'none') return <span className="text-muted-foreground">{labels.emDash}</span>;
+      const detail = slaDetail(clock.state, clock.remainingMs, labels);
+      return (
+        <span className="inline-flex flex-col">
+          <span className={`inline-flex w-fit rounded-full border px-2 py-0.5 text-xs font-medium ${toneClass(SLA_TONE[clock.state])}`}>
+            {labels.sla[clock.state]}
+          </span>
+          {detail ? <span className="mt-0.5 text-xs text-muted-foreground">{detail}</span> : null}
+        </span>
+      );
+    },
   },
   {
     key: 'created_at',

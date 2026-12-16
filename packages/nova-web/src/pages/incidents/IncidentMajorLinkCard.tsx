@@ -47,14 +47,10 @@ export function IncidentMajorLinkCard({ d }: { d: IncidentDetailState }) {
   const linkedMajorIds = new Set(linkedMajor.map((m) => m.id));
   const linkChoices = linkableMajors.filter((m) => !linkedMajorIds.has(m.id));
 
-  if (!(linkedMajor.length > 0 || showLinkUi)) {
-    return null;
-  }
-
   return (
     <Card
       padding={false}
-      className="mb-3 border-l-[3px] border-l-indigo-500 border-y border-r border-gray-200 rounded-lg bg-indigo-50/25 px-3 py-2 dark:border-gray-600 dark:border-l-indigo-400 dark:bg-indigo-950/55"
+      className="border-l-[3px] border-l-indigo-500 border-y border-r border-gray-200 rounded-lg bg-indigo-50/25 px-3 py-2 dark:border-gray-600 dark:border-l-indigo-400 dark:bg-indigo-950/55"
     >
       {linkedMajor.length === 0 && showLinkUi && linkChoices.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2">

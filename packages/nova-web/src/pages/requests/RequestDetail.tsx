@@ -5,6 +5,9 @@ import { requests as requestsApi } from '../../api/client';
 import type { ServiceRequest, RequestTask, FormField } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import PageHeader from '../../components/PageHeader';
+import { RecordHeader } from '../../components/RecordHeader';
+import Badge from '../../components/Badge';
+import { Button } from '../../components/ui/button';
 import Card from '../../components/Card';
 import RelatedRecordsCard from '../../components/RelatedRecordsCard';
 import Spinner from '../../components/Spinner';
@@ -24,7 +27,7 @@ export default function RequestDetail() {
   const location = useLocation();
   const tRequests = useTranslations('pages.requests');
   const tActions = useTranslations('common.actions');
-  const tMaster = useTranslations('common.masterData');
+  const tRecords = useTranslations('common.records');
   const fieldLabel = useFieldLabel();
   const [req, setReq] = useState<ServiceRequest | null>(null);
   const [tasks, setTasks] = useState<RequestTask[]>([]);
@@ -207,40 +210,24 @@ export default function RequestDetail() {
         onStay={stayOnPage}
         onLeave={leaveWithoutSaving}
       />
-      <PageHeader
-        title={`${tRequests('request')} ${req.number}`}
-        description={(prevId || nextId) ? tMaster('navigateRecords') : undefined}
-        action={
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={!prevId}
-              onClick={() => prevId && guardNavigate(`/requests/${prevId}`, { state: location.state })}
-              className="p-2 border border-gray-200 rounded-lg text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed"
-              title={tRequests('previousRequest')}
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              disabled={!nextId}
-              onClick={() => nextId && guardNavigate(`/requests/${nextId}`, { state: location.state })}
-              className="p-2 border border-gray-200 rounded-lg text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed"
-              title={tRequests('nextRequest')}
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-              </svg>
-            </button>
-            <button
-              onClick={() => guardNavigate(-1)}
-              className="px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              &larr; {tActions('back')}
-            </button>
-          </div>
+      <RecordHeader
+        onBack={() => guardNavigate(-1)}
+        backLabel={tActions('back')}
+        eyebrow={tRecords('request')}
+        number={req.number}
+        title={req.service_item_name || req.number}
+        meta={
+          <>
+            <Badge value={req.status} />
+            <Badge value={req.priority} />
+            {req.requester_name ? <span>{req.requester_name}</span> : null}
+          </>
+        }
+        icons={
+          <>
+            <Button type="button" size="icon" variant="outline" disabled={!prevId} title={tRequests('previousRequest')} aria-label={tRequests('previousRequest')} onClick={() => prevId && guardNavigate(`/requests/${prevId}`, { state: location.state })}>&#8592;</Button>
+            <Button type="button" size="icon" variant="outline" disabled={!nextId} title={tRequests('nextRequest')} aria-label={tRequests('nextRequest')} onClick={() => nextId && guardNavigate(`/requests/${nextId}`, { state: location.state })}>&#8594;</Button>
+          </>
         }
       />
 
