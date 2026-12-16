@@ -153,3 +153,23 @@ jobs:
           provenance: false
           sbom: false
           cache-from: type=gha,scope=${{ matrix.component }}
+
+  # Retargeting mutable tags (engine-latest, …) leaves the previous digests
+  # untagged on Docker Hub. Delete those orphans after every successful publish.
+  prune-untagged:
+    needs: publish
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || github.repository_owner }}
+      DOCKERHUB_REPOSITORY: nova-suite
+      GRACE_DAYS: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Prune untagged Docker Hub manifests
+        run: bash scripts/ci/dockerhub-prune-untagged.sh

@@ -4,26 +4,39 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: List sha tags without deleting them
+        description: List targets without deleting them
         type: boolean
         default: false
+      grace_days:
+        description: Only prune untagged manifests older than this many days
+        type: string
+        default: "0"
+      delete_sha_tags:
+        description: Also delete historical component-sha-* tags
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 jobs:
-  delete-sha-tags:
+  cleanup:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
       DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || github.repository_owner }}
       DOCKERHUB_REPOSITORY: nova-suite
       DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+      GRACE_DAYS: ${{ inputs.grace_days }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Delete historical component-sha-* tags
+        if: ${{ inputs.delete_sha_tags }}
         run: bash scripts/ci/dockerhub-delete-sha-tags.sh
+
+      - name: Prune untagged manifests
+        run: bash scripts/ci/dockerhub-prune-untagged.sh
