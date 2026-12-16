@@ -35,10 +35,12 @@ fi
 openssl genrsa -out "${PRIVATE_KEY}" 2048
 openssl rsa -in "${PRIVATE_KEY}" -pubout -out "${PUBLIC_KEY}"
 # Owner-only permissions on the private signing key; public key may be world-readable.
+# The engine container runs as uid 1001, so that user must own the private key.
 chmod 600 "${PRIVATE_KEY}"
 chmod 644 "${PUBLIC_KEY}"
-if command -v chown >/dev/null 2>&1; then
-  chown 1001:1001 "${PRIVATE_KEY}" "${PUBLIC_KEY}" 2>/dev/null || true
+if ! chown 1001:1001 "${PRIVATE_KEY}" "${PUBLIC_KEY}" 2>/dev/null; then
+  echo "Warning: could not give uid 1001 the JWT keys. The engine container cannot read a mode 600 key owned by another user." >&2
+  echo "Run: sudo chown 1001:1001 ${PRIVATE_KEY} ${PUBLIC_KEY}" >&2
 fi
 
 echo "Created:"

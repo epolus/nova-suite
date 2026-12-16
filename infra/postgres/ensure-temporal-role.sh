@@ -12,6 +12,13 @@ if [ -z "$TEMPORAL_PASSWORD" ]; then
   exit 1
 fi
 
+case "$TEMPORAL_USER" in
+  ''|*[!A-Za-z0-9_]*)
+    echo "ensure-temporal-role.sh: TEMPORAL_DB_USER must be a plain identifier" >&2
+    exit 1
+    ;;
+esac
+
 sql_literal() {
   printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g")"
 }
@@ -46,6 +53,20 @@ BEGIN
 END
 \$\$;
 EOSQL
+
+# Temporal auto-setup skips CREATE DATABASE when the database name equals the
+# role name (both default to "temporal"), expecting the Postgres image to have
+# created that database. This image only creates POSTGRES_DB, so create the
+# Temporal databases here. CREATE DATABASE cannot run inside the DO block above.
+for dbname in temporal temporal_visibility; do
+  exists=$(psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER}" --dbname "${POSTGRES_DB}" -At \
+    -c "SELECT 1 FROM pg_database WHERE datname = '${dbname}'")
+  if [ "$exists" != "1" ]; then
+    echo "Creating database ${dbname} owned by ${TEMPORAL_USER}"
+    psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER}" --dbname "${POSTGRES_DB}" \
+      -c "CREATE DATABASE \"${dbname}\" OWNER \"${TEMPORAL_USER}\""
+  fi
+done
 
 # Existing installs created Temporal tables as the bootstrap role. Database
 # ownership alone does not transfer those tables, so schema setup then fails
