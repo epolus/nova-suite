@@ -51,7 +51,10 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:18-alpine
+        # Pull via Google's Docker Hub mirror. Service containers are fetched
+        # before job steps run, so docker/login cannot help, and anonymous Hub
+        # pulls from shared Actions IPs hit 429s.
+        image: mirror.gcr.io/library/postgres:18-alpine
         env:
           POSTGRES_DB: nova
           POSTGRES_USER: nova_app
