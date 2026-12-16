@@ -117,8 +117,10 @@ generate_jwt_keys() {
   openssl rsa -in "${private_key}" -pubout -out "${public_key}"
   chmod 600 "${private_key}"
   chmod 644 "${public_key}"
-  if command -v chown >/dev/null 2>&1; then
-    chown 1001:1001 "${private_key}" "${public_key}" 2>/dev/null || true
+  # The engine container runs as uid 1001, so that user must own the private key.
+  if ! chown 1001:1001 "${private_key}" "${public_key}" 2>/dev/null; then
+    echo "Warning: could not give uid 1001 the JWT keys. The engine container cannot read a mode 600 key owned by another user." >&2
+    echo "Run: sudo chown 1001:1001 ${private_key} ${public_key}" >&2
   fi
   echo "  ${private_key} (mode 600)"
   echo "  ${public_key} (mode 644)"
