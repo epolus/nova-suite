@@ -65,7 +65,6 @@ For each component you get:
 | `engine-latest` | Latest commit on `main`. Moves often — pin a version for production. |
 | `engine-0.1.7` | Exact release. Immutable. |
 | `engine-0.1`, `engine-0` | Moving tags following the newest patch / minor in that line. |
-| `engine-sha-a1b2c3d` | Exact commit, for traceability. |
 
 There is deliberately **no bare `latest`**, since five different components share the repository. Pin a release by setting a single variable:
 

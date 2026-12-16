@@ -82,7 +82,6 @@ jobs:
             type=match,pattern=v(.*),group=1,prefix=${{ matrix.component }}-
             type=semver,pattern={{major}}.{{minor}},prefix=${{ matrix.component }}-
             type=semver,pattern={{major}},prefix=${{ matrix.component }}-
-            type=sha,format=short,prefix=${{ matrix.component }}-sha-
 
       - name: Build image (local load for scan)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -147,6 +146,10 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          provenance: true
-          sbom: true
+          # Provenance/SBOM attestations attach as unknown/unknown manifests.
+          # When mutable tags (e.g. engine-latest) move, Docker Hub leaves those
+          # digests untagged and they pile up. SBOMs already ship as Trivy
+          # CycloneDX artifacts above.
+          provenance: false
+          sbom: false
           cache-from: type=gha,scope=${{ matrix.component }}
