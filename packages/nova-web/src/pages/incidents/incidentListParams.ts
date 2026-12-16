@@ -25,6 +25,7 @@ export function createIncidentListParams(args: {
   statusFilter: string;
   assignedToMe: boolean;
   slaBreached: boolean;
+  slaState: string;
   search: string;
   sort: string;
   dir: string;
@@ -39,9 +40,8 @@ export function createIncidentListParams(args: {
   } else if (args.statusFilter !== 'all') {
     apiParams.status = args.statusFilter;
   }
-  if (args.slaBreached) {
-    apiParams.sla_breached = 'true';
-  }
+  const slaState = args.slaState || (args.slaBreached ? 'breached' : '');
+  if (slaState) apiParams.sla_state = slaState;
   if (args.search) apiParams.search = args.search;
   if (args.sort) {
     const sortKey = args.sort === 'sla' ? 'sla_due_at' : args.sort;

@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import Card from '../../components/Card';
 import Badge from '../../components/Badge';
 import CustomFieldsSection from '../../components/CustomFieldsSection';
 import { SearchableDropdown } from '../../components/SearchableDropdown';
@@ -22,9 +21,8 @@ export function IncidentSummaryCard({ d }: { d: IncidentDetailState }) {
   if (!inc) return null;
   const selectCls = getInputCls(readonly);
   return (
-    <Card className="mb-6">
-      <h3 className="font-semibold text-gray-900 mb-4">{tIncidents('summary')}</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <section>
+      <div className="grid min-w-0 grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 [&>*]:min-w-0">
         <div>
           <FieldCaption htmlFor={INCIDENT_FIELD.assignmentGroupId} hasControl={!readonly} className={`block text-xs font-medium mb-1 ${requiredFieldMissing.assignment_group ? 'text-red-600' : 'text-gray-500'}`}>
             {fieldLabel('assignmentGroup')} <span className="text-red-500">*</span>
@@ -85,10 +83,7 @@ export function IncidentSummaryCard({ d }: { d: IncidentDetailState }) {
         </div>
         <div>
           <span className="block text-xs font-medium text-gray-500 mb-1">{tIncidents('openTime')}</span>
-          <div className="flex items-center gap-2">
-            <p className="text-sm text-gray-900 mt-0.5">{formatDateTime(inc.created_at)}</p>
-            <Badge value={fields.status || inc.status} />
-          </div>
+          <p className="text-sm text-gray-900 mt-0.5">{formatDateTime(inc.created_at)}</p>
         </div>
         <div>
           <span className="block text-xs font-medium text-gray-500 mb-1">{tIncidents('responseDueDate')}</span>
@@ -167,7 +162,7 @@ export function IncidentSummaryCard({ d }: { d: IncidentDetailState }) {
           readonly={readonly}
         />
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -182,7 +177,7 @@ export function IncidentCallerCard({ d }: { d: IncidentDetailState }) {
   if (!inc) return null;
   const inputCls = getInputCls(readonly);
   return (
-    <Card>
+    <section>
       <h3 className="font-semibold text-gray-900 mb-4">{tIncidents('callerProfile')}</h3>
       <div className="grid grid-cols-1 gap-4">
         <div>
@@ -264,7 +259,7 @@ export function IncidentCallerCard({ d }: { d: IncidentDetailState }) {
           readonly={readonly}
         />
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -280,7 +275,7 @@ export function IncidentServiceContextCard({ d }: { d: IncidentDetailState }) {
   if (!inc) return null;
   const inputCls = getInputCls(readonly);
   return (
-    <Card>
+    <section>
       <h3 className="font-semibold text-gray-900 mb-4">{tIncidents('serviceCiContext')}</h3>
       <dl className="space-y-3 text-sm">
         <div>
@@ -383,6 +378,6 @@ export function IncidentServiceContextCard({ d }: { d: IncidentDetailState }) {
           readonly={readonly}
         />
       </dl>
-    </Card>
+    </section>
   );
 }

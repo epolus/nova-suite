@@ -37,7 +37,7 @@ export function IncidentIntelligenceSidebar({ d }: { d: IncidentDetailState }) {
   };
 
   return (
-    <div className="mt-6 xl:mt-0 xl:w-[320px] xl:shrink-0">
+    <div className="min-w-0">
       <UiCard>
         <CardHeader>
           <CardTitle>{tIncidents('intelligentSidebar')}</CardTitle>

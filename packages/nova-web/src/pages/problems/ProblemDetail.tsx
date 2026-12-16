@@ -3,18 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { attachments as attachmentsApi, knowledge as knowledgeApi, problems as problemsApi } from '@/api/client';
 import type { Attachment, KnownError, ProblemTask } from '@/api/client';
 import { useProblemDetail } from './useProblemDetail';
-import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
 import UnsavedChangesDialog from '../../components/ui/UnsavedChangesDialog';
-import { Button } from '../../components/ui/button';
-import { useTranslations } from 'use-intl';
 import {
   type TaskFormState,
   type KnownErrorFormState,
   type KbArticleSearchResult,
 } from './ProblemDetailTabs';
-import { ProblemSummaryCard } from './ProblemSummaryCard';
 import { ProblemDetailBody } from './ProblemDetailBody';
+import { ProblemDetailHeader } from './ProblemDetailHeader';
 
 export default function ProblemDetail() {
   const {
@@ -48,9 +45,6 @@ export default function ProblemDetail() {
     leaveWithoutSaving,
     saveAndLeave,
   } = useProblemDetail();
-  const tProblems = useTranslations('pages.problems');
-  const tActions = useTranslations('common.actions');
-  const tMaster = useTranslations('common.masterData');
 
   const [incidentSearch, setIncidentSearch] = useState('');
   const [incidentResults, setIncidentResults] = useState<Array<{ id: string; number: string; title: string; status: string }>>([]);
@@ -329,11 +323,6 @@ export default function ProblemDetail() {
   const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden';
   const selectCls = `${inputCls} bg-white`;
   const textareaCls = `${inputCls} resize-none`;
-  const pageTitle = isNew
-    ? tProblems('newProblem')
-    : problem?.number
-      ? `${problem.number} — ${form.title || problem.title || ''}`.trim()
-      : form.title || tProblems('title');
 
   return (
     <>
@@ -344,34 +333,26 @@ export default function ProblemDetail() {
         onLeave={leaveWithoutSaving}
         onSaveAndLeave={saveAndLeave}
       />
-      <PageHeader
-        title={pageTitle}
-        action={
-          <div className="flex items-center gap-2">
-            <Button onClick={save} disabled={saving || !form.title || !form.assignment_group_id}>
-              {saving ? tActions('saving') : isNew ? tProblems('createProblem') : tMaster('saveChanges')}
-            </Button>
-            <Button variant="outline" size="icon" onClick={() => prevId && goTo(prevId)} disabled={!prevId} title={tProblems('previousRecord')}>&#8592;</Button>
-            <Button variant="outline" size="icon" onClick={() => nextId && goTo(nextId)} disabled={!nextId} title={tProblems('nextRecord')}>&#8594;</Button>
-            <Button variant="outline" onClick={() => guardNavigate('/problems')}>{tProblems('backToList')}</Button>
-          </div>
-        }
+      <ProblemDetailHeader
+        isNew={isNew}
+        problem={problem}
+        form={form}
+        setForm={setForm}
+        groups={groups}
+        ciItems={ciItems}
+        inputCls={inputCls}
+        selectCls={selectCls}
+        saving={saving}
+        onSave={save}
+        onBack={() => guardNavigate('/problems')}
+        prevId={prevId}
+        nextId={nextId}
+        onGoTo={goTo}
       />
 
       {error && (
         <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 font-medium">{error}</div>
       )}
-
-      {/* ── Summary ── */}
-      <ProblemSummaryCard
-        form={form}
-        setForm={setForm}
-        problem={problem}
-        groups={groups}
-        ciItems={ciItems}
-        inputCls={inputCls}
-        selectCls={selectCls}
-      />
 
       <ProblemDetailBody
         problem={problem}

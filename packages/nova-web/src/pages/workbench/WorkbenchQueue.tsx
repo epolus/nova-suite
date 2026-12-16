@@ -86,22 +86,26 @@ export default function WorkbenchQueue({
               type="button"
               variant={index === highlight ? 'secondary' : 'ghost'}
               data-queue-highlight={index === highlight ? 'true' : 'false'}
-              className="h-auto w-full items-start justify-start px-2 py-2 text-left"
+              className="!h-auto w-full whitespace-normal items-start justify-start px-2 py-2 text-left"
               onClick={() => onOpen(item)}
             >
               <span className="flex w-full min-w-0 flex-col gap-1">
-                <span className="flex flex-wrap items-center gap-1">
-                  <span className="font-medium">{item.number}</span>
-                  {item.priority != null && (
-                    <Badge variant="outline">P{item.priority}</Badge>
-                  )}
-                  {item.vip && <Badge>{t('vip')}</Badge>}
-                  <SlaBadge dueAt={item.sla_due_at} breached={item.sla_breached} now={now} />
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate font-medium">{item.number}</span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    {item.priority != null && (
+                      <Badge variant="outline">P{item.priority}</Badge>
+                    )}
+                    {item.vip && <Badge>{t('vip')}</Badge>}
+                  </span>
                 </span>
-                <span className="truncate text-xs text-muted-foreground">{item.title}</span>
-                <span className="truncate text-[11px] text-muted-foreground">
-                  {item.status}
-                  {item.assignment_group_name ? ` · ${item.assignment_group_name}` : ''}
+                <span className="line-clamp-2 text-xs text-foreground">{item.title}</span>
+                <span className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <span className="truncate">
+                    {item.status}
+                    {item.assignment_group_name ? ` · ${item.assignment_group_name}` : ''}
+                  </span>
+                  <SlaBadge dueAt={item.sla_due_at} breached={item.sla_breached} now={now} />
                 </span>
               </span>
             </Button>

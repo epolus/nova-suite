@@ -57,6 +57,7 @@ export function isNavItemActive(itemTo: string, pathname: string | undefined, fa
 
 export function useFullWidthContent(pathname: string): boolean {
   if (isWorkflowEditorPath(pathname)) return true;
+  if (isIncidentDetailPath(pathname)) return true;
   if (pathname === '/admin/catalog-tasks' || pathname.startsWith('/admin/catalog-tasks/')) return true;
   if (pathname === '/admin/data-sources' || pathname.startsWith('/admin/data-sources/')) return true;
   if (pathname === '/admin/data-management' || pathname.startsWith('/admin/data-management/')) return true;
@@ -80,6 +81,11 @@ export function useFullWidthContent(pathname: string): boolean {
     '/admin/service-items',
   ]);
   return fullWidthPaths.has(pathname);
+}
+
+/** Agent incident record, not the list (`/incidents`) or the create form (`/incidents/new`). */
+export function isIncidentDetailPath(pathname: string): boolean {
+  return /^\/incidents\/(?!new$)[^/]+$/.test(pathname);
 }
 
 /** Pages that should fill the main content pane instead of scrolling the whole page. */

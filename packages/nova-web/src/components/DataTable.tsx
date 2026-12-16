@@ -216,7 +216,7 @@ export default function DataTable<T extends { id: string }>({
               {data.length === 0 ? (
                 <tr>
                   <td colSpan={visible.length + (rowActions ? 1 : 0) + (selectable ? 1 : 0) + 1} className="py-12">
-                    <EmptyState message={resolvedEmptyMessage} />
+                    <EmptyState message={resolvedEmptyMessage} compact />
                   </td>
                 </tr>
               ) : (

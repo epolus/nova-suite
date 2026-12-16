@@ -79,6 +79,7 @@ const incidentListQuerySchema = paginationSchema.merge(
       assigned_to: uuidSchema.optional(),
       priority: z.coerce.number().int().optional(),
       sla_breached: z.enum(['true', 'false']).optional(),
+      sla_state: z.enum(['breached', 'at_risk', 'on_track', 'paused', 'none']).optional(),
       assigned_to_me: z.enum(['true', 'false']).optional(),
       my_groups: z.enum(['true', 'false']).optional(),
       unassigned: z.enum(['true', 'false']).optional(),

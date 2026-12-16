@@ -2,13 +2,10 @@
 import { useEffect, useState } from 'react';
 import type { ChangeTransitionInput } from '@nova-suite/shared/schemas';
 import { changes } from '@/api/client';
-import type { Change } from '@/api/client';
 import { useAuth } from '../../context/AuthContext';
 import { hasRole } from '../../utils/roles';
 import { pirFailureCategory, useChangeDetail } from './useChangeDetail';
-import PageHeader from '../../components/PageHeader';
-import Card from '../../components/Card';
-import CustomFieldsSection from '../../components/CustomFieldsSection';
+import { RecordHeader } from '../../components/RecordHeader';
 import RelatedRecordsCard from '../../components/RelatedRecordsCard';
 import WorkLogsCard from '../../components/WorkLogsCard';
 import ChecklistsCard from '../../components/ChecklistsCard';
@@ -17,10 +14,9 @@ import Badge from '../../components/Badge';
 import Spinner from '../../components/Spinner';
 import UnsavedChangesDialog from '../../components/ui/UnsavedChangesDialog';
 import { Button } from '../../components/ui/button';
-import { formatDateTime } from '../../utils/dateTime';
-import { useFieldLabel, useStatusLabel } from '@/i18n/hooks';
 import { useTranslations } from 'use-intl';
 import { ChangeAssessmentForm } from './ChangeAssessmentForm';
+import { ChangeHeaderDetails } from './ChangeHeaderDetails';
 import {
   ChangeApprovalsPanel,
   ChangePlanningPanel,
@@ -34,8 +30,7 @@ export default function ChangeDetailPage() {
   const tChanges = useTranslations('pages.changes');
   const tActions = useTranslations('common.actions');
   const tMaster = useTranslations('common.masterData');
-  const fieldLabel = useFieldLabel();
-  const statusLabel = useStatusLabel();
+  const tRecords = useTranslations('common.records');
   const {
     id,
     isNew,
@@ -166,11 +161,6 @@ export default function ChangeDetailPage() {
   const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden';
   const selectCls = `${inputCls} bg-white`;
   const textareaCls = `${inputCls} resize-none`;
-  const pageTitle = isNew
-    ? tChanges('newChange')
-    : change?.number
-      ? `${change.number} — ${form.title || change.title || ''}`.trim()
-      : form.title || tChanges('title');
 
   const tabs = [
     { key: 'overview' as const, label: tChanges('tabs.assessment') },
@@ -216,15 +206,36 @@ export default function ChangeDetailPage() {
         onLeave={leaveWithoutSaving}
         onSaveAndLeave={saveAndLeave}
       />
-      <PageHeader
-        title={pageTitle}
-        action={
-          <div className="flex items-center gap-2">
-            <Button onClick={save} disabled={saving || !hasRequiredFields}>
-              {saving ? tActions('saving') : isNew ? tChanges('createChange') : tMaster('saveChanges')}
-            </Button>
+      <RecordHeader
+        onBack={() => guardNavigate('/changes')}
+        backLabel={tChanges('backToList')}
+        eyebrow={tRecords('change')}
+        number={isNew ? null : change?.number}
+        title={isNew ? tChanges('newChange') : (form.title || change?.title || tChanges('title'))}
+        meta={change ? (
+          <>
+            <Badge value={change.status} />
+            <Badge value={change.priority} />
+          </>
+        ) : undefined}
+        details={
+          <ChangeHeaderDetails
+            change={change}
+            isNew={isNew}
+            form={form}
+            setForm={setForm}
+            types={types}
+            templateOptions={templateOptions}
+            groups={groups}
+            customFields={customFields}
+            setCustomFields={setCustomFields}
+            applyTemplate={applyTemplate}
+          />
+        }
+        secondary={
+          <>
             {canOverrideBlocking && (
-              <label className="flex items-center gap-2 text-xs text-gray-600 mr-2">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
                 <input
                   type="checkbox"
                   checked={overrideBlocking}
@@ -241,17 +252,24 @@ export default function ChangeDetailPage() {
                 <Button
                   key={typedAction}
                   variant={meta.variant || 'outline'}
-                  size="sm"
                   onClick={() => runTransition(typedAction)}
                 >
                   {meta.label}
                 </Button>
               );
             })}
-            <Button variant="outline" size="icon" onClick={() => prevId && goTo(prevId)} disabled={!prevId} title={tMaster('previousEntity', { entity: tChanges('title') })}>&#8592;</Button>
-            <Button variant="outline" size="icon" onClick={() => nextId && goTo(nextId)} disabled={!nextId} title={tMaster('nextEntity', { entity: tChanges('title') })}>&#8594;</Button>
-            <Button variant="outline" onClick={() => guardNavigate('/changes')}>{tChanges('backToList')}</Button>
-          </div>
+          </>
+        }
+        primary={
+          <Button onClick={save} disabled={saving || !hasRequiredFields}>
+            {saving ? tActions('saving') : isNew ? tChanges('createChange') : tMaster('saveChanges')}
+          </Button>
+        }
+        icons={
+          <>
+            <Button variant="outline" size="icon" onClick={() => prevId && goTo(prevId)} disabled={!prevId || isNew} title={tMaster('previousEntity', { entity: tChanges('title') })} aria-label={tMaster('previousEntity', { entity: tChanges('title') })}>&#8592;</Button>
+            <Button variant="outline" size="icon" onClick={() => nextId && goTo(nextId)} disabled={!nextId || isNew} title={tMaster('nextEntity', { entity: tChanges('title') })} aria-label={tMaster('nextEntity', { entity: tChanges('title') })}>&#8594;</Button>
+          </>
         }
       />
 
@@ -267,73 +285,6 @@ export default function ChangeDetailPage() {
           )}
         </div>
       )}
-
-      {/* ── Summary ── */}
-      <Card className="mb-6">
-        <h3 className="font-semibold text-gray-900 mb-4">{tChanges('summary')}</h3>
-        {change && (
-          <div className="flex items-center gap-3 mb-4 pb-4 border-b border-gray-100 flex-wrap">
-            <Badge value={change.status} />
-            <Badge value={change.stage} />
-            {change.change_type_name && <span className="text-sm text-gray-600">{change.change_type_name}</span>}
-            <span className="text-xs text-gray-400 ml-auto">{tChanges('updatedAt', { time: formatDateTime(change.updated_at) })}</span>
-          </div>
-        )}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{tChanges('changeType')} <span className="text-red-500">*</span></label>
-            <select value={form.change_type_id} onChange={(e) => setForm((p) => ({ ...p, change_type_id: e.target.value, standard_change_id: '' }))} className={selectCls}>
-              <option value="">{tChanges('selectType')}</option>
-              {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{tChanges('standardTemplate')}</label>
-            <select value={form.standard_change_id} onChange={(e) => applyTemplate(e.target.value)} className={selectCls}>
-              <option value="">{tChanges('noTemplate')}</option>
-              {templateOptions.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.success_rate == null
-                    ? t.name
-                    : tChanges('templateWithRate', { name: t.name, rate: Number(t.success_rate).toFixed(2) })}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{tChanges('risk')}</label>
-            <select value={form.risk_level} onChange={(e) => setForm((p) => ({ ...p, risk_level: e.target.value as Change['risk_level'] }))} className={selectCls}>
-              {['low', 'medium', 'high', 'very_high'].map((x) => <option key={x} value={x}>{tChanges(`riskLevels.${x === 'very_high' ? 'veryHigh' : x}` as 'riskLevels.low')}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{fieldLabel('priority')}</label>
-            <select value={form.priority} onChange={(e) => setForm((p) => ({ ...p, priority: e.target.value as Change['priority'] }))} className={selectCls}>
-              {['low', 'medium', 'high', 'critical'].map((x) => <option key={x} value={x}>{statusLabel(x)}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{fieldLabel('assignmentGroup')} <span className="text-red-500">*</span></label>
-            <select value={form.assignment_group_id} onChange={(e) => setForm((p) => ({ ...p, assignment_group_id: e.target.value }))} className={selectCls}>
-              <option value="">{tChanges('selectAssignmentGroup')}</option>
-              {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{fieldLabel('category')}</label>
-            <input value={form.category} onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))} className={inputCls} placeholder={fieldLabel('category')} />
-          </div>
-        </div>
-        <div className="mt-4">
-          <CustomFieldsSection
-            entityType="change"
-            section="summary"
-            values={customFields}
-            onChange={setCustomFields}
-            mode={isNew ? 'create' : 'all'}
-          />
-        </div>
-      </Card>
 
       {/* ── Tab navigation (existing changes only) ── */}
       {!isNew && (

@@ -192,15 +192,15 @@ export default function WorkbenchPage() {
 
   return (
     <div className="flex min-h-[70vh] flex-1 flex-col xl:h-full xl:min-h-0">
-      <div className="mb-2 flex items-center justify-between gap-3">
+        <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">{t('title')}</h2>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {canCreate && (
             <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
               {t('newIncident')}
             </Button>
           )}
-          <p className="text-xs text-muted-foreground">{t('shortcutHint')}</p>
+          <p className="hidden truncate text-xs text-muted-foreground xl:block">{t('shortcutHint')}</p>
         </div>
       </div>
       <div className="mb-2 flex gap-1 overflow-x-auto">
@@ -232,7 +232,7 @@ export default function WorkbenchPage() {
         defaultLayout={layout.defaultLayout}
         onLayoutChanged={layout.onLayoutChanged}
       >
-        <ResizablePanel id="queue" defaultSize="22%" minSize="12%" collapsible collapsedSize="0%" className="min-h-0">
+        <ResizablePanel id="queue" defaultSize="24%" minSize="18%" collapsible collapsedSize="0%" className="min-h-0 min-w-0">
           <WorkbenchQueue
             bucket={url.queue}
             onBucket={url.setQueue}
@@ -245,7 +245,7 @@ export default function WorkbenchPage() {
           />
         </ResizablePanel>
         <ResizableHandle withHandle />
-        <ResizablePanel id="stream" defaultSize="50%" minSize="30%" className="min-h-0">
+        <ResizablePanel id="stream" defaultSize="48%" minSize="30%" className="min-h-0 min-w-0">
           <WorkbenchStream
             activeNumber={url.active}
             record={active}
@@ -271,7 +271,7 @@ export default function WorkbenchPage() {
           />
         </ResizablePanel>
         <ResizableHandle withHandle />
-        <ResizablePanel id="inspector" defaultSize="28%" minSize="16%" collapsible collapsedSize="0%" className="min-h-0">
+        <ResizablePanel id="inspector" defaultSize="28%" minSize="18%" collapsible collapsedSize="0%" className="min-h-0 min-w-0">
           <WorkbenchInspector
             kind={active?.kind ?? null}
             incident={incident}

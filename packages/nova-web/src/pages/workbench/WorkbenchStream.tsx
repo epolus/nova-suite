@@ -194,15 +194,15 @@ export default function WorkbenchStream({
                 <p className="text-sm text-muted-foreground">{t('activityEmpty')}</p>
               )}
               {activity.map((item) => (
-                <article key={item.id} className="rounded-md border p-3">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <article key={item.id} className="min-w-0 rounded-md border p-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <Badge variant="outline">{t(`activityKind.${item.kind}`)}</Badge>
-                    <span>{item.actor}</span>
-                    <span>{formatDateTime(item.at)}</span>
+                    <span className="truncate">{item.actor}</span>
+                    <span className="shrink-0">{formatDateTime(item.at)}</span>
                     {item.kind === 'work_log' && <span>{t('workLogMinutes', { minutes: item.summary })}</span>}
-                    {item.kind !== 'work_log' && item.summary && <span>{item.summary}</span>}
+                    {item.kind !== 'work_log' && item.summary && <span className="truncate">{item.summary}</span>}
                   </div>
-                  {item.body && <p className="mt-2 whitespace-pre-wrap text-sm">{item.body}</p>}
+                  {item.body && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.body}</p>}
                 </article>
               ))}
             </div>

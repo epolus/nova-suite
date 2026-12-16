@@ -107,6 +107,37 @@ describe('buildIncidentListFilters', () => {
     expect(f.params).toEqual(['user-1']);
   });
 
+  it('filters the SLA clock by state and keeps the breached flag for older links', () => {
+    const breached = buildIncidentListFilters(
+      { sla_state: 'breached' },
+      USER,
+      { isFulfiller: true, sort: 'list' },
+    );
+    expect(breached.conditions).toEqual(['i.sla_breached = true']);
+
+    const atRisk = buildIncidentListFilters(
+      { sla_state: 'at_risk' },
+      USER,
+      { isFulfiller: true, sort: 'list' },
+    );
+    expect(atRisk.conditions[0]).toContain("interval '1 hour'");
+    expect(atRisk.conditions[0]).toContain('i.sla_paused_at IS NULL');
+
+    const legacy = buildIncidentListFilters(
+      { sla_breached: 'true' },
+      USER,
+      { isFulfiller: true, sort: 'list' },
+    );
+    expect(legacy.conditions).toEqual(['i.sla_breached = true']);
+
+    const ignored = buildIncidentListFilters(
+      { sla_state: 'nope' },
+      USER,
+      { isFulfiller: true, sort: 'list' },
+    );
+    expect(ignored.conditions).toEqual([]);
+  });
+
   it('only applies known cf.* columns', () => {
     const f = buildIncidentListFilters(
       { 'cf.title': 'net', 'cf.bogus': 'x' },

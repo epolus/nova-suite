@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { incidents as incidentsApi } from '../../api/client';
 import type { Incident } from '../../api/client';
@@ -26,7 +26,10 @@ import {
 } from './incidentListParams';
 import IncidentBulkBar from './IncidentBulkBar';
 import { useFieldLabel, usePriorityLabel, useStatusLabel } from '@/i18n/hooks';
+import { type SlaClockState } from '@/utils/slaDisplay';
 import { useTranslations } from 'use-intl';
+
+const SLA_FILTERS: SlaClockState[] = ['breached', 'at_risk', 'on_track', 'paused', 'none'];
 
 export default function IncidentsPage() {
   const tIncidents = useTranslations('pages.incidents');
@@ -35,21 +38,35 @@ export default function IncidentsPage() {
   const priorityLabel = usePriorityLabel();
   const statusLabel = useStatusLabel();
   const tTable = useTranslations('common.table');
+  const tSla = useTranslations('common.sla');
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const listLabels = useMemo<IncidentListLabels>(
     () => ({
       field: fieldLabel,
       priority: priorityLabel,
       emDash: tTable('emDash'),
-      slaBreached: tList('breached'),
+      sla: {
+        breached: tSla('breached'),
+        at_risk: tSla('atRisk'),
+        on_track: tSla('onTrack'),
+        paused: tSla('paused'),
+        none: tSla('none'),
+      },
+      slaOverdue: (duration) => tSla('overdue', { duration }),
+      slaLeft: (duration) => tSla('left', { duration }),
     }),
-    [fieldLabel, priorityLabel, tTable, tList],
+    [fieldLabel, priorityLabel, tTable, tSla],
   );
   const { user } = useAuth();
   const isEss = !isAgentRole(user?.roles);
 
   const { params, setSearch, setSort, setCols, setPage, setFilter, setColumnFilter, update } = useListParams({
     defaultCols: DEFAULT_COLS,
-    filterKeys: ['status', 'assigned_to_me', 'sla_breached'],
+    filterKeys: ['status', 'assigned_to_me', 'sla_breached', 'sla_state'],
     storageKey: 'incidents',
   });
 
@@ -61,12 +78,14 @@ export default function IncidentsPage() {
   const statusFilter = rawStatusFilter || 'active';
   const assignedToMeFilter = params.filters.assigned_to_me === 'true';
   const slaBreachedFilter = params.filters.sla_breached === 'true';
+  const slaState = params.filters.sla_state || (slaBreachedFilter ? 'breached' : '');
   const apiParams = useMemo(
     () =>
       createIncidentListParams({
         statusFilter,
         assignedToMe: assignedToMeFilter,
         slaBreached: slaBreachedFilter,
+        slaState,
         search: params.search,
         sort: params.sort,
         dir: params.dir,
@@ -76,6 +95,7 @@ export default function IncidentsPage() {
       statusFilter,
       assignedToMeFilter,
       slaBreachedFilter,
+      slaState,
       params.search,
       params.sort,
       params.dir,
@@ -109,9 +129,9 @@ export default function IncidentsPage() {
     }
   }, [slaBreachedFilter, params.columnFilters, searchParams, setSearchParams, update]);
 
-  const hasActiveFilter = !!params.search || statusFilter !== 'active' || Object.values(params.columnFilters).some(Boolean);
+  const hasActiveFilter = !!params.search || statusFilter !== 'active' || !!slaState || Object.values(params.columnFilters).some(Boolean);
 
-  const columns = useMemo(() => buildColumns(apiParams, listLabels), [apiParams, listLabels]);
+  const columns = useMemo(() => buildColumns(apiParams, listLabels, now), [apiParams, listLabels, now]);
 
   return (
     <>
@@ -120,12 +140,9 @@ export default function IncidentsPage() {
         title={tIncidents('title')}
         description={tIncidents('description')}
         action={
-          <Link
-            to="/incidents/new"
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
-          >
-            + {tIncidents('newIncident')}
-          </Link>
+          <Button asChild>
+            <Link to="/incidents/new">+ {tIncidents('newIncident')}</Link>
+          </Button>
         }
       />
 
@@ -152,13 +169,33 @@ export default function IncidentsPage() {
             <button
               key={s}
               onClick={() => setFilter('status', s === 'active' ? '' : s)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors capitalize ${
+              className={`inline-flex h-control-compact items-center rounded-full px-3 text-xs font-medium capitalize transition-colors ${
                 statusFilter === s
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'border border-border bg-card text-muted-foreground hover:bg-muted'
               }`}
             >
               {statusLabel(s)}
+            </button>
+          ))}
+          {SLA_FILTERS.map((state) => (
+            <button
+              key={state}
+              type="button"
+              onClick={() => {
+                const next = slaState === state ? '' : state;
+                update({
+                  filters: { ...params.filters, sla_state: next, sla_breached: '' },
+                  page: 1,
+                });
+              }}
+              className={`inline-flex h-control-compact items-center rounded-full px-3 text-xs font-medium transition-colors ${
+                slaState === state
+                  ? 'bg-primary text-primary-foreground'
+                  : 'border border-border bg-card text-muted-foreground hover:bg-muted'
+              }`}
+            >
+              {tSla(state === 'at_risk' ? 'atRisk' : state === 'on_track' ? 'onTrack' : state)}
             </button>
           ))}
           <Button
@@ -173,18 +210,11 @@ export default function IncidentsPage() {
           </Button>
           {assignedToMeFilter && (
             <button
+              type="button"
               onClick={() => setFilter('assigned_to_me', '')}
-              className="px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+              className="inline-flex h-control-compact items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
             >
               {tIncidents('filters.assignedToMeActive')}
-            </button>
-          )}
-          {slaBreachedFilter && (
-            <button
-              onClick={() => setFilter('sla_breached', '')}
-              className="px-3 py-1.5 rounded-full text-xs font-medium bg-red-50 text-red-700 border border-red-200 hover:bg-red-100"
-            >
-              {tIncidents('filters.slaBreachedActive')}
             </button>
           )}
         </div>

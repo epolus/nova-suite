@@ -10,6 +10,7 @@ import DarkModePreferenceSync from '@/components/DarkModePreferenceSync';
 import LocalePreferenceSync from '@/components/LocalePreferenceSync';
 import AppRoutes from '@/routes/AppRoutes';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { AppToaster } from '@/components/ui/toaster';
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <BrowserRouter useTransitions={false}>
           <ThemeProvider>
+            <AppToaster />
             <LocaleProvider>
               <AuthProvider>
                 <LocalePreferenceSync />

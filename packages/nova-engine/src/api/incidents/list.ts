@@ -14,6 +14,28 @@ export const INCIDENT_CF_MAP: Record<string, string> = {
   impact: 'i.impact::text', urgency: 'i.urgency::text',
 };
 
+/**
+ * List filters share the same 1 hour at-risk window as
+ * `SLA_AT_RISK_MS` in packages/nova-web/src/utils/slaDisplay.ts.
+ * `sla_due_at` is the business-hours deadline, so this is wall-clock remaining time.
+ */
+function slaStateCondition(state: unknown): string | null {
+  switch (state) {
+    case 'breached':
+      return 'i.sla_breached = true';
+    case 'paused':
+      return 'i.sla_paused_at IS NOT NULL AND i.sla_breached = false';
+    case 'at_risk':
+      return "i.sla_breached = false AND i.sla_paused_at IS NULL AND i.sla_due_at IS NOT NULL AND i.sla_due_at > now() AND i.sla_due_at <= now() + interval '1 hour'";
+    case 'on_track':
+      return "i.sla_breached = false AND i.sla_paused_at IS NULL AND i.sla_due_at > now() + interval '1 hour'";
+    case 'none':
+      return 'i.sla_due_at IS NULL AND i.sla_breached = false';
+    default:
+      return null;
+  }
+}
+
 const ALLOWED_SORT_COLS: Record<string, string> = {
   number: 'i.number',
   title: 'i.title',
@@ -127,7 +149,10 @@ export function buildIncidentListFilters(
     conditions.push(`i.priority = $${paramIdx}`);
     params.push(parseInt(query.priority as string, 10));
   }
-  if (query.sla_breached === 'true') {
+  const slaState = slaStateCondition(query.sla_state);
+  if (slaState) {
+    conditions.push(slaState);
+  } else if (query.sla_breached === 'true') {
     conditions.push('i.sla_breached = true');
   }
   if (query.search) {
