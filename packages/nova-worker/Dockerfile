@@ -36,7 +36,8 @@ COPY --from=build /app/packages/nova-shared /app/packages/nova-shared
 # the Temporal Cargo.lock files that the publish scan treats as installed crates.
 RUN npm prune --omit=dev \
  && apt-get update \
- && apt-get upgrade -y \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends login passwd \
  && rm -rf /var/lib/apt/lists/* \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
  && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \

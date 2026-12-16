@@ -9,6 +9,6 @@ mkdir -p /out
 xcaddy build v2.11.9 \
   --output /out/caddy \
   --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \
-  --replace golang.org/x/net=golang.org/x/net@v0.62.0
+  --replace golang.org/x/net=golang.org/x/net@v0.64.0
 
 /out/caddy version
