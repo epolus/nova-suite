@@ -1,0 +1,29 @@
+name: Docker Hub Cleanup
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List sha tags without deleting them
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  delete-sha-tags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || github.repository_owner }}
+      DOCKERHUB_REPOSITORY: nova-suite
+      DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Delete historical component-sha-* tags
+        run: bash scripts/ci/dockerhub-delete-sha-tags.sh
