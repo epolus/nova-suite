@@ -731,7 +731,6 @@
         "work": "Arbeit",
         "links": "Verknüpfungen"
       },
-      "properties": "Eigenschaften",
       "searchPlaceholder": "Search by number, title, description, category...",
       "empty": "No incidents found.",
       "emptySearch": "No incidents matching \"{query}\""

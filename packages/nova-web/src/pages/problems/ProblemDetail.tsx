@@ -352,11 +352,21 @@ export default function ProblemDetail() {
           <>
             <Badge value={problem.status} />
             <Badge value={problem.priority} />
-            {problem.assigned_to_name ? <span>{problem.assigned_to_name}</span> : null}
           </>
         ) : undefined}
+        details={
+          <ProblemSummaryCard
+            form={form}
+            setForm={setForm}
+            problem={problem}
+            groups={groups}
+            ciItems={ciItems}
+            inputCls={inputCls}
+            selectCls={selectCls}
+          />
+        }
         primary={
-          <Button size="sm" onClick={save} disabled={saving || !form.title || !form.assignment_group_id}>
+          <Button onClick={save} disabled={saving || !form.title || !form.assignment_group_id}>
             {saving ? tActions('saving') : isNew ? tProblems('createProblem') : tMaster('saveChanges')}
           </Button>
         }
@@ -371,17 +381,6 @@ export default function ProblemDetail() {
       {error && (
         <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 font-medium">{error}</div>
       )}
-
-      {/* ── Summary ── */}
-      <ProblemSummaryCard
-        form={form}
-        setForm={setForm}
-        problem={problem}
-        groups={groups}
-        ciItems={ciItems}
-        inputCls={inputCls}
-        selectCls={selectCls}
-      />
 
       <ProblemDetailBody
         problem={problem}

@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import type { Dispatch, SetStateAction } from 'react';
 import type { AssignmentGroupItem, CI, Problem } from '@/api/client';
-import Card from '../../components/Card';
 import { formatDateTime } from '../../utils/dateTime';
 import { useFieldLabel, useImpactUrgencyLabel, useStatusLabel } from '@/i18n/hooks';
 import { useTranslations } from 'use-intl';
@@ -37,9 +36,7 @@ export function ProblemSummaryCard({
   };
 
   return (
-    <Card className="mb-6">
-      <h3 className="font-semibold text-gray-900 mb-4">{tProblems('summary')}</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="grid min-w-0 grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 [&>*]:min-w-0">
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">{fieldLabel('status')}</label>
           <select value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value as Problem['status'] }))} className={selectCls}>
@@ -92,7 +89,6 @@ export function ProblemSummaryCard({
             </div>
           </>
         )}
-      </div>
-    </Card>
+    </div>
   );
 }

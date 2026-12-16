@@ -87,8 +87,19 @@ export default function IncidentDetail() {
       )}
 
       <DetailShell
+        lead={
+          <EntityTabs
+            value={activeTab}
+            onChange={setTab}
+            tabs={[
+              { id: 'conversation', label: tIncidents('tabs.conversation') },
+              { id: 'work', label: tIncidents('tabs.work') },
+              { id: 'links', label: tIncidents('tabs.links') },
+            ]}
+          />
+        }
         aside={
-          <Card className="divide-y divide-border lg:mt-10">
+          <Card className="divide-y divide-border">
             <div className="pb-6">
               <IncidentCallerCard d={d} />
             </div>
@@ -99,16 +110,6 @@ export default function IncidentDetail() {
         }
         insights={intelligenceOpen ? <IncidentIntelligenceSidebar d={d} /> : undefined}
       >
-        <EntityTabs
-          value={activeTab}
-          onChange={setTab}
-          tabs={[
-            { id: 'conversation', label: tIncidents('tabs.conversation') },
-            { id: 'work', label: tIncidents('tabs.work') },
-            { id: 'links', label: tIncidents('tabs.links') },
-          ]}
-        />
-
         {activeTab === 'conversation' && (
           <div className="space-y-6">
             <IncidentDetailsCard d={d} />
