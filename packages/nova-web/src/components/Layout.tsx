@@ -6,6 +6,7 @@ import { useCart } from '../context/CartContext';
 import { useTheme } from '../context/ThemeContext';
 import { useApiObjectUrl } from '../hooks/useApiObjectUrl';
 import GlobalSearch from './GlobalSearch';
+import { CreateMenu } from './CreateMenu';
 import NotificationBell from './NotificationBell';
 import {
   agentNav,
@@ -282,6 +283,7 @@ export default function Layout() {
 
         {/* User profile */}
         <div className="flex items-center gap-2">
+          <CreateMenu />
           <NavLink
             to="/cart"
             title={tCommon('cart.label')}

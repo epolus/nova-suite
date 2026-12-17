@@ -184,6 +184,10 @@
       "problem": "Problema",
       "configurationItem": "Elemento di configurazione"
     },
+    "createMenu": {
+      "label": "Nuovo",
+      "more": "Altri tipi di record"
+    },
     "toast": {
       "saved": "Salvato"
     },
@@ -3965,6 +3969,7 @@
         "searching": "Searching...",
         "searchFailed": "Search failed",
         "noResultsFor": "No results for \"{query}\"",
+        "askAssistant": "Chiedi all'assistente",
         "quickAccess": "Quick access",
         "open": "Open",
         "cards": {
@@ -4485,6 +4490,7 @@
       "footerSelect": "select",
       "footerClose": "close",
       "footerCommands": "Type {slash} for commands",
+      "askAssistant": "Chiedi all'assistente",
       "enterHint": "↵ enter",
       "types": {
         "incident": "Incident",

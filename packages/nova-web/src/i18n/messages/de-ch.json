@@ -184,6 +184,10 @@
       "problem": "Problem",
       "configurationItem": "Konfigurationselement"
     },
+    "createMenu": {
+      "label": "Neu",
+      "more": "Weitere Datensatztypen"
+    },
     "toast": {
       "saved": "Gespeichert"
     },
@@ -3965,6 +3969,7 @@
         "searching": "Searching...",
         "searchFailed": "Search failed",
         "noResultsFor": "No results for \"{query}\"",
+        "askAssistant": "Assistent fragen",
         "quickAccess": "Quick access",
         "open": "Open",
         "cards": {
@@ -4485,6 +4490,7 @@
       "footerSelect": "select",
       "footerClose": "close",
       "footerCommands": "Type {slash} for commands",
+      "askAssistant": "Assistent fragen",
       "enterHint": "↵ enter",
       "types": {
         "incident": "Incident",

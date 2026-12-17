@@ -1,28 +1,32 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { ai, type AiConversationContext, type AiPersona } from '../../api/client';
+import type { AiConversationContext, AiPersona } from '../../api/client';
+import type { AiDraftRequest } from './aiAssistantContext';
 import ChatPanel from './ChatPanel';
 
 interface AiAssistantWidgetProps {
   persona: AiPersona;
   context?: AiConversationContext;
   onApplyAutomation?: (config: Record<string, unknown>) => void;
+  available: boolean;
+  draftRequest: AiDraftRequest | null;
 }
 
-export default function AiAssistantWidget({ persona, context, onApplyAutomation }: AiAssistantWidgetProps) {
+export default function AiAssistantWidget({
+  persona,
+  context,
+  onApplyAutomation,
+  available,
+  draftRequest,
+}: AiAssistantWidgetProps) {
   const t = useTranslations('common.ai');
-  const [available, setAvailable] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    ai.status()
-      .then((s) => {
-        const personaOk = persona === 'ess' ? s.ess_enabled : s.agent_enabled;
-        setAvailable(s.enabled && s.provider_configured && personaOk);
-      })
-      .catch(() => setAvailable(false));
-  }, [persona]);
+    if (!draftRequest) return;
+    setOpen(true);
+  }, [draftRequest]);
 
   if (!available) return null;
 
@@ -33,6 +37,7 @@ export default function AiAssistantWidget({ persona, context, onApplyAutomation 
           <ChatPanel
             persona={persona}
             context={context}
+            draftRequest={draftRequest}
             onClose={() => setOpen(false)}
             onApplyAutomation={onApplyAutomation}
           />

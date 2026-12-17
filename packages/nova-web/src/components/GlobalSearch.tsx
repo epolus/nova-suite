@@ -12,6 +12,7 @@ import {
   canViewOnCallRota,
   hasReportingViewRole,
 } from '../utils/roles';
+import { useAiAssistant } from './ai/aiAssistantContext';
 import { AppIcon } from './globalSearchIcons';
 import GlobalSearchPanel from './GlobalSearchPanel';
 import {
@@ -38,6 +39,7 @@ function canSeeNavItem(item: NavItemDef, roles: string[] | undefined): boolean {
 // ─── Component ───────────────────────────────────────────────
 export default function GlobalSearch() {
   const t = useTranslations('components.globalSearch');
+  const assistant = useAiAssistant();
   const { user } = useAuth();
   const navigate = useNavigate();
   const roles = user?.roles;
@@ -96,9 +98,11 @@ export default function GlobalSearch() {
       ? navItems.slice(0, 6)
       : [];
 
-  const totalItems = isPalette
+  const askQuery = (isActiveFilter ? (parsed?.term ?? '') : !parsed ? query : '').trim();
+  const showAsk = Boolean(assistant?.assistantAvailable && askQuery && !isPalette && !isHelpCmd);
+  const totalItems = (isPalette
     ? cmdSuggestions.length
-    : navResults.length + results.length;
+    : navResults.length + results.length) + (showAsk ? 1 : 0);
   const selectedIndex = hasExplicitSelection
     ? (totalItems <= 0 || activeIndex < 0 ? -1 : Math.min(activeIndex, totalItems - 1))
     : -1;
@@ -226,6 +230,10 @@ export default function GlobalSearch() {
       setActiveIndex((i) => Math.max(i - 1, 0));
     } else if (e.key === 'Enter') {
       e.preventDefault();
+      if (showAsk && selectedIndex === totalItems - 1) {
+        askAssistant();
+        return;
+      }
       if (selectedIndex < 0) {
         openGroupedResults();
         return;
@@ -258,6 +266,12 @@ export default function GlobalSearch() {
 
   const selectResult = (r: SearchResult) => {
     navigate(r.path);
+    setOpen(false);
+  };
+
+  const askAssistant = () => {
+    if (!askQuery) return;
+    assistant?.openWithDraft(askQuery);
     setOpen(false);
   };
 
@@ -365,6 +379,8 @@ export default function GlobalSearch() {
             selectResult={selectResult}
             query={query}
             loading={loading}
+            showAsk={showAsk}
+            askAssistant={askAssistant}
           />
 
           {/* Footer */}

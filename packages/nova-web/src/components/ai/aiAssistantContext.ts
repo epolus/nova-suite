@@ -3,9 +3,16 @@ import { createContext, useContext, useEffect } from 'react';
 import type { AiConversationContext } from '../../api/client';
 import { useLatestRef } from '../../hooks/useLatestRef';
 
+export interface AiDraftRequest {
+  id: number;
+  text: string;
+}
+
 export interface AiAssistantContextValue {
   setPageContext: (ctx: AiConversationContext | undefined) => void;
   setApplyAutomation: (handler: ((config: Record<string, unknown>) => void) | undefined) => void;
+  assistantAvailable: boolean;
+  openWithDraft: (text: string) => void;
 }
 
 export const AiAssistantContext = createContext<AiAssistantContextValue | null>(null);
@@ -19,6 +26,10 @@ export function useRegisterAiAutomationApply(
     ctx.setApplyAutomation(handler);
     return () => ctx.setApplyAutomation(undefined);
   }, [ctx, handler]);
+}
+
+export function useAiAssistant() {
+  return useContext(AiAssistantContext);
 }
 
 export function useSetAiContext(context: AiConversationContext | undefined) {

@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { search as searchApi, type SearchResult } from '../../api/client';
 import { TYPE_ICON, normalizeResultType } from '../../components/globalSearchConfig';
 import { AppIcon } from '../../components/globalSearchIcons';
+import { useAiAssistant } from '../../components/ai/aiAssistantContext';
 
 function useGreeting(name: string): string {
   const t = useTranslations('pages.ess.home');
@@ -18,6 +19,7 @@ function useGreeting(name: string): string {
 function ESSSearchBar() {
   const t = useTranslations('pages.ess.home');
   const navigate = useNavigate();
+  const assistant = useAiAssistant();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -88,8 +90,20 @@ function ESSSearchBar() {
     debounceRef.current = setTimeout(() => doSearch(q), 250);
   };
 
+  const showAsk = Boolean(assistant?.assistantAvailable && query.trim().length >= 2);
+  const optionCount = results.length + (showAsk ? 1 : 0);
+
   const handleSelect = (r: SearchResult) => {
     navigate(r.path);
+    setQuery('');
+    setResults([]);
+    setFocused(false);
+  };
+
+  const askAssistant = () => {
+    const text = query.trim();
+    if (!text) return;
+    assistant?.openWithDraft(text);
     setQuery('');
     setResults([]);
     setFocused(false);
@@ -99,12 +113,18 @@ function ESSSearchBar() {
     if (!showDropdown) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIndex((i) => Math.min(i + 1, results.length - 1));
+      if (optionCount <= 0) return;
+      setActiveIndex((i) => Math.min(i + 1, optionCount - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
+      if (optionCount <= 0) return;
       setActiveIndex((i) => Math.max(i - 1, 0));
     } else if (e.key === 'Enter') {
       e.preventDefault();
+      if (showAsk && activeIndex === results.length) {
+        askAssistant();
+        return;
+      }
       const r = results[activeIndex];
       if (r) handleSelect(r);
     } else if (e.key === 'Escape') {
@@ -112,7 +132,7 @@ function ESSSearchBar() {
     }
   };
 
-  const showDropdown = focused && query.length >= 2 && (loading || results.length > 0 || !!searchError);
+  const showDropdown = focused && query.length >= 2 && (loading || results.length > 0 || !!searchError || showAsk);
 
   return (
     <div ref={wrapperRef} className="relative w-full max-w-2xl mx-auto">
@@ -187,6 +207,26 @@ function ESSSearchBar() {
                 </button>
               );
             })
+          )}
+          {showAsk && (
+            <button
+              type="button"
+              data-active={activeIndex === results.length ? 'true' : undefined}
+              onClick={askAssistant}
+              className={`w-full flex items-center gap-3 px-4 py-3 text-left border-t border-gray-100 transition-colors ${
+                activeIndex === results.length ? 'bg-indigo-50' : 'hover:bg-gray-50'
+              }`}
+            >
+              <span className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-700 flex items-center justify-center text-sm shrink-0">
+                <AppIcon name="help" />
+              </span>
+              <div className="min-w-0">
+                <p className={`text-sm font-medium truncate ${activeIndex === results.length ? 'text-indigo-700' : 'text-gray-800'}`}>
+                  {t('askAssistant')}
+                </p>
+                <p className="text-xs text-gray-400 truncate">{query.trim()}</p>
+              </div>
+            </button>
           )}
         </div>
       )}
