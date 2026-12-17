@@ -27,6 +27,8 @@ export default function GlobalSearchPanel({
   selectResult,
   query,
   loading,
+  showAsk = false,
+  askAssistant,
 }: {
   isHelpCmd: boolean;
   isPalette: boolean;
@@ -43,6 +45,8 @@ export default function GlobalSearchPanel({
   selectResult: (r: SearchResult) => void;
   query: string;
   loading: boolean;
+  showAsk?: boolean;
+  askAssistant?: () => void;
 }) {
   const t = useTranslations('components.globalSearch');
 
@@ -208,6 +212,27 @@ export default function GlobalSearchPanel({
             );
           })}
         </div>
+      )}
+
+      {showAsk && askAssistant && (
+        <button
+          type="button"
+          onClick={askAssistant}
+          tabIndex={-1}
+          className={`w-full flex items-center gap-3 px-4 py-2.5 text-left border-t border-gray-100 transition-colors ${
+            selectedIndex === navResults.length + results.length ? 'bg-indigo-50' : 'bg-white hover:bg-gray-50'
+          }`}
+        >
+          <span className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-700 flex items-center justify-center text-sm shrink-0">
+            <AppIcon name="help" />
+          </span>
+          <div className="min-w-0">
+            <p className={`text-sm font-medium truncate ${selectedIndex === navResults.length + results.length ? 'text-indigo-700' : 'text-gray-800'}`}>
+              {t('askAssistant')}
+            </p>
+            <p className="text-xs text-gray-400 truncate">{query.trim()}</p>
+          </div>
+        </button>
       )}
 
       {/* Active filter — no results */}

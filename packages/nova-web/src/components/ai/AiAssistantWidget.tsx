@@ -1,28 +1,29 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { ai, type AiConversationContext, type AiPersona } from '../../api/client';
+import type { AiConversationContext, AiPersona } from '../../api/client';
+import type { AiDraftRequest } from './aiAssistantContext';
 import ChatPanel from './ChatPanel';
 
 interface AiAssistantWidgetProps {
   persona: AiPersona;
   context?: AiConversationContext;
   onApplyAutomation?: (config: Record<string, unknown>) => void;
+  available: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  draftRequest: AiDraftRequest | null;
 }
 
-export default function AiAssistantWidget({ persona, context, onApplyAutomation }: AiAssistantWidgetProps) {
+export default function AiAssistantWidget({
+  persona,
+  context,
+  onApplyAutomation,
+  available,
+  open,
+  onOpenChange,
+  draftRequest,
+}: AiAssistantWidgetProps) {
   const t = useTranslations('common.ai');
-  const [available, setAvailable] = useState(false);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    ai.status()
-      .then((s) => {
-        const personaOk = persona === 'ess' ? s.ess_enabled : s.agent_enabled;
-        setAvailable(s.enabled && s.provider_configured && personaOk);
-      })
-      .catch(() => setAvailable(false));
-  }, [persona]);
 
   if (!available) return null;
 
@@ -33,14 +34,15 @@ export default function AiAssistantWidget({ persona, context, onApplyAutomation 
           <ChatPanel
             persona={persona}
             context={context}
-            onClose={() => setOpen(false)}
+            draftRequest={draftRequest}
+            onClose={() => onOpenChange(false)}
             onApplyAutomation={onApplyAutomation}
           />
         </div>
       )}
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => onOpenChange(!open)}
         className="fixed bottom-4 right-4 z-50 w-14 h-14 rounded-full shadow-lg text-white flex items-center justify-center hover:opacity-90 transition-opacity"
         style={{ backgroundColor: 'var(--color-primary)' }}
         title={t('title')}

@@ -184,6 +184,10 @@
       "problem": "Problem",
       "configurationItem": "Configuration item"
     },
+    "createMenu": {
+      "label": "New",
+      "more": "More record types"
+    },
     "toast": {
       "saved": "Saved"
     },
@@ -3907,6 +3911,7 @@
         "searching": "Searching...",
         "searchFailed": "Search failed",
         "noResultsFor": "No results for \"{query}\"",
+        "askAssistant": "Ask the assistant",
         "quickAccess": "Quick access",
         "open": "Open",
         "cards": {
@@ -4427,6 +4432,7 @@
       "footerSelect": "select",
       "footerClose": "close",
       "footerCommands": "Type {slash} for commands",
+      "askAssistant": "Ask the assistant",
       "enterHint": "↵ enter",
       "types": {
         "incident": "Incident",

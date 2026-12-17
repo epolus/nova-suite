@@ -11,6 +11,7 @@ import { useLocaleContext } from '../../context/LocaleContext';
 import { useTranslations } from 'use-intl';
 import { normalizeCatalogLinksInText } from '@nova-suite/shared';
 import ActionConfirmCard from './ActionConfirmCard';
+import type { AiDraftRequest } from './aiAssistantContext';
 
 interface ChatMessage {
   id: string;
@@ -21,6 +22,7 @@ interface ChatMessage {
 interface ChatPanelProps {
   persona: AiPersona;
   context?: AiConversationContext;
+  draftRequest?: AiDraftRequest | null;
   onClose: () => void;
   onApplyAutomation?: (config: Record<string, unknown>) => void;
 }
@@ -62,7 +64,7 @@ function ChatMessageContent({
   );
 }
 
-export default function ChatPanel({ persona, context, onClose, onApplyAutomation }: ChatPanelProps) {
+export default function ChatPanel({ persona, context, draftRequest, onClose, onApplyAutomation }: ChatPanelProps) {
   const t = useTranslations('common.ai');
   const { locale } = useLocaleContext();
   const navigate = useNavigate();
@@ -74,6 +76,8 @@ export default function ChatPanel({ persona, context, onClose, onApplyAutomation
   const [initError, setInitError] = useState('');
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const appliedDraftId = useRef<number | null>(null);
   const contextRef = useRef(context);
   contextRef.current = context;
 
@@ -81,6 +85,16 @@ export default function ChatPanel({ persona, context, onClose, onApplyAutomation
     () => (persona === 'ess' ? t('greetingEss') : t('greetingAgent')),
     [persona, t],
   );
+
+  useEffect(() => {
+    if (!draftRequest || appliedDraftId.current === draftRequest.id) return;
+    appliedDraftId.current = draftRequest.id;
+    setInput(draftRequest.text);
+    const focus = () => inputRef.current?.focus();
+    focus();
+    const timer = window.setTimeout(focus, 50);
+    return () => window.clearTimeout(timer);
+  }, [draftRequest]);
 
   // One conversation per panel open — do not recreate when page context object identity changes.
   useEffect(() => {
@@ -260,6 +274,7 @@ export default function ChatPanel({ persona, context, onClose, onApplyAutomation
 
       <div className="p-3 border-t border-gray-100 flex gap-2">
         <input
+          ref={inputRef}
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
