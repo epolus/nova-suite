@@ -17,6 +17,14 @@ import {
 import { db } from '../../data/db';
 import { config } from '../../config';
 import { requireAutomationSharedKey } from '../../middleware/automation-key';
+import { reconcileInboundEmailPollSchedule } from '../../temporal/workflow-start-queue';
+import { logger } from '../../logger';
+
+function scheduleInboundEmailPollReconcile(): void {
+  void reconcileInboundEmailPollSchedule().catch((err) => {
+    logger.warn({ err }, 'Inbound email poll schedule reconcile failed after mailbox change');
+  });
+}
 
 const EMAIL_MESSAGE_COLUMNS = `
   em.id, em.mailbox_id, em.message_id, em.from_address, em.to_addresses, em.subject,
@@ -140,6 +148,7 @@ mailboxesRouter.post('/', async (req: Request, res: Response, next: NextFunction
         req.body?.is_active !== false,
       ],
     );
+    scheduleInboundEmailPollReconcile();
     res.status(201).json(row.rows[0]);
   } catch (err) {
     next(err);
@@ -204,6 +213,7 @@ mailboxesRouter.patch('/:id', async (req: Request, res: Response, next: NextFunc
       vals,
     );
     if (result.rowCount === 0) throw new AppError(404, 'Mailbox not found');
+    scheduleInboundEmailPollReconcile();
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -219,6 +229,7 @@ mailboxesRouter.delete('/:id', async (req: Request, res: Response, next: NextFun
       [id],
     );
     if (result.rowCount === 0) throw new AppError(404, 'Mailbox not found');
+    scheduleInboundEmailPollReconcile();
     res.json({ success: true });
   } catch (err) {
     next(err);

@@ -270,3 +270,44 @@ describe('data source schedules', () => {
     expect(workflowTerminateMock).toHaveBeenCalledWith('Replaced by data source Schedule');
   });
 });
+
+describe('inbound email poll schedule', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    connectMock.mockResolvedValue(connectionMock);
+    connectionCloseMock.mockResolvedValue(undefined);
+    scheduleCreateMock.mockResolvedValue(undefined);
+    scheduleUpdateMock.mockResolvedValue(undefined);
+    scheduleDeleteMock.mockResolvedValue(undefined);
+  });
+
+  it('creates the inbound email poll schedule', async () => {
+    const { startInboundEmailPollSchedule, INBOUND_EMAIL_POLL_SCHEDULE_ID } = await import('./workflows');
+    const scheduleId = await startInboundEmailPollSchedule();
+    expect(scheduleId).toBe(INBOUND_EMAIL_POLL_SCHEDULE_ID);
+    expect(scheduleCreateMock).toHaveBeenCalledWith(expect.objectContaining({
+      scheduleId: INBOUND_EMAIL_POLL_SCHEDULE_ID,
+      spec: { cronExpressions: ['* * * * *'] },
+      action: expect.objectContaining({
+        type: 'startWorkflow',
+        workflowType: 'inboundEmailPoll',
+      }),
+    }));
+  });
+
+  it('deletes the inbound email poll schedule', async () => {
+    const { stopInboundEmailPollSchedule } = await import('./workflows');
+    await stopInboundEmailPollSchedule();
+    expect(scheduleDeleteMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores missing inbound email poll schedule on stop', async () => {
+    const { ScheduleNotFoundError } = await import('@temporalio/client');
+    scheduleDeleteMock.mockRejectedValueOnce(
+      new ScheduleNotFoundError('missing', 'inbound-email-poll-schedule'),
+    );
+    const { stopInboundEmailPollSchedule } = await import('./workflows');
+    await expect(stopInboundEmailPollSchedule()).resolves.toBeUndefined();
+  });
+});
