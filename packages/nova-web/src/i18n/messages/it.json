@@ -1629,6 +1629,15 @@
         "uploadLogo": "Carica logo",
         "removeLogo": "Rimuovi",
         "uploading": "Caricamento...",
+        "presetsTitle": "Preimpostazioni colore",
+        "presetsHint": "Applica una palette iniziale ai campi colore qui sotto. Nome app, logo e valuta restano invariati. Fai clic su Salva per mantenere le modifiche.",
+        "presets": {
+          "nova": { "name": "Nova", "description": "Accenti indaco su uno sfondo ardesia freddo" },
+          "ocean": { "name": "Oceano", "description": "Accenti verde acqua con sfondo cielo morbido" },
+          "mist": { "name": "Nebbia", "description": "Accenti pervinca soft su uno sfondo fresco e calmo" },
+          "sunset": { "name": "Tramonto", "description": "Accenti arancio caldi su grigio pietra" },
+          "slate": { "name": "Ardesia", "description": "Blu-grigio neutro con bordi più evidenti" }
+        },
         "colorsTitle": "Colori",
         "darkModeColors": "Colori modalità scura",
         "darkModeHint": "Questi colori vengono usati quando gli utenti attivano la modalità scura.",

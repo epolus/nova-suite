@@ -324,10 +324,10 @@ export default function GlobalSearch() {
 
       {/* Modal */}
       <div className="fixed inset-x-0 top-[10vh] mx-auto max-w-2xl px-4 z-50">
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('title')} className="bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[70vh]">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('title')} className="flex max-h-[70vh] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl">
 
           {/* Input */}
-          <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100">
+          <div className="flex items-center gap-3 border-b border-border px-4 py-3">
             {isActiveFilter ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-xs font-semibold shrink-0">
                 <AppIcon name={CMD_ICON[matchedCmd!.name] || 'help'} className="w-3.5 h-3.5" /> {matchedCmd!.label}
@@ -384,7 +384,7 @@ export default function GlobalSearch() {
           />
 
           {/* Footer */}
-          <div className="px-4 py-2 border-t border-gray-100 flex items-center gap-4 text-[10px] text-gray-400">
+          <div className="flex items-center gap-4 border-t border-border px-4 py-2 text-[10px] text-muted-foreground">
             <span><kbd className="font-mono bg-gray-100 px-1 py-0.5 rounded-sm">↑↓</kbd> {t('footerNavigate')}</span>
             <span><kbd className="font-mono bg-gray-100 px-1 py-0.5 rounded-sm">↵</kbd> {t('footerSelect')}</span>
             <span><kbd className="font-mono bg-gray-100 px-1 py-0.5 rounded-sm">ESC</kbd> {t('footerClose')}</span>

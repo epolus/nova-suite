@@ -53,7 +53,7 @@ export default function WorkbenchQueue({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="space-y-2 border-b p-2">
+      <div className="space-y-2 border-b border-border p-2">
         <Tabs value={bucket} onValueChange={(value) => {
           if (WORKBENCH_QUEUES.some((queue) => queue === value)) onBucket(value as WorkbenchQueue);
         }}>

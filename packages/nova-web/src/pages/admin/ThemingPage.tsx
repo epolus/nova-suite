@@ -10,6 +10,7 @@ import Spinner from '../../components/Spinner';
 import { normalizeCurrencyCode } from '../../utils/currency';
 import { ColorInput } from './ThemingColorInput';
 import { COLOR_FIELDS, DARK_COLOR_FIELDS } from './themingFields';
+import { THEME_PRESETS, type ThemePreset } from './themePresets';
 
 const DEFAULT_LOGO_SRC = '/default-logo.svg';
 const EDITABLE_THEME_KEYS = Object.keys(DEFAULT_THEME).filter((key) => key !== 'logo_url');
@@ -26,11 +27,12 @@ function pickThemeFields(form: Partial<ThemeSettings>): Record<string, string> {
 export default function ThemingPage() {
   const t = useTranslations('pages.admin.theming');
   const tActions = useTranslations('common.actions');
-  const { reload } = useTheme();
+  const { reload, applyTheme } = useTheme();
   const [form, setForm] = useState<Partial<ThemeSettings>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [logoPreview, setLogoPreview] = useState<string>(DEFAULT_LOGO_SRC);
   const logoPreviewRef = useRef(logoPreview);
   useEffect(() => {
@@ -67,11 +69,17 @@ export default function ThemingPage() {
   const handleSave = async () => {
     setSaving(true);
     setSaved(false);
+    setSaveError('');
+    const fields = pickThemeFields(form);
     try {
-      await settingsApi.update(pickThemeFields(form));
-      reload();
+      await settingsApi.update(fields);
+      // Apply immediately so chrome updates even if the follow-up theme fetch is slow/cached.
+      applyTheme(fields);
+      await reload();
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -84,7 +92,7 @@ export default function ThemingPage() {
       setHasLogo(true);
       const blob = new Blob([file], { type: file.type });
       replaceLogoPreview(URL.createObjectURL(blob));
-      reload();
+      await reload();
     } finally {
       setUploadingLogo(false);
     }
@@ -96,7 +104,7 @@ export default function ThemingPage() {
       await settingsApi.deleteLogo();
       setHasLogo(false);
       replaceLogoPreview(DEFAULT_LOGO_SRC);
-      reload();
+      await reload();
     } finally {
       setUploadingLogo(false);
     }
@@ -114,6 +122,10 @@ export default function ThemingPage() {
       });
       return next;
     });
+  };
+
+  const applyPreset = (preset: ThemePreset) => {
+    setForm((prev) => ({ ...prev, ...preset.colors }));
   };
 
   if (loading) return <Spinner />;
@@ -188,7 +200,7 @@ export default function ThemingPage() {
                   <button
                     onClick={() => fileRef.current?.click()}
                     disabled={uploadingLogo}
-                    className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                    className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
                   >
                     {uploadingLogo ? t('uploading') : t('uploadLogo')}
                   </button>
@@ -214,6 +226,39 @@ export default function ThemingPage() {
                   }}
                 />
               </div>
+            </div>
+          </Card>
+
+          {/* Presets */}
+          <Card>
+            <h3 className="font-semibold text-gray-900 mb-1">{t('presetsTitle')}</h3>
+            <p className="text-xs text-gray-500 mb-4">{t('presetsHint')}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {THEME_PRESETS.map((preset) => {
+                const { primary_color, sidebar_bg, content_bg } = preset.colors;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applyPreset(preset)}
+                    className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-left hover:bg-accent transition-colors"
+                  >
+                    <span className="flex shrink-0 overflow-hidden rounded-md border border-border shadow-xs">
+                      <span className="h-8 w-3" style={{ backgroundColor: sidebar_bg }} />
+                      <span className="h-8 w-3" style={{ backgroundColor: primary_color }} />
+                      <span className="h-8 w-5" style={{ backgroundColor: content_bg }} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-foreground">
+                        {t(`presets.${preset.labelKey}.name`)}
+                      </span>
+                      <span className="block text-xs text-muted-foreground truncate">
+                        {t(`presets.${preset.labelKey}.description`)}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </Card>
 
@@ -262,16 +307,21 @@ export default function ThemingPage() {
           </Card>
 
           {/* Save */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="px-6 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
-            >
-              {saving ? tActions('saving') : tActions('save')}
-            </button>
-            {saved && (
-              <span className="text-sm text-green-600 font-medium">{t('saved')}</span>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => { void handleSave(); }}
+                disabled={saving}
+                className="px-6 py-2.5 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
+              >
+                {saving ? tActions('saving') : tActions('save')}
+              </button>
+              {saved && (
+                <span className="text-sm text-green-600 font-medium">{t('saved')}</span>
+              )}
+            </div>
+            {saveError && (
+              <p role="alert" className="text-sm text-destructive">{saveError}</p>
             )}
           </div>
         </div>

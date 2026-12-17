@@ -3355,6 +3355,15 @@
         "uploadLogo": "Upload Logo",
         "removeLogo": "Remove",
         "uploading": "Uploading...",
+        "presetsTitle": "Color presets",
+        "presetsHint": "Apply a starting palette to the color fields below. App name, logo, and currency are unchanged. Click Save to keep the changes.",
+        "presets": {
+          "nova": { "name": "Nova", "description": "Indigo accents on a cool slate canvas" },
+          "ocean": { "name": "Ocean", "description": "Teal accents with a soft sky canvas" },
+          "mist": { "name": "Mist", "description": "Soft periwinkle accents on a calm cool canvas" },
+          "sunset": { "name": "Sunset", "description": "Warm orange accents on stone gray" },
+          "slate": { "name": "Slate", "description": "Neutral blue-gray with stronger borders" }
+        },
         "colorsTitle": "Colors",
         "darkModeColors": "Dark Mode Colors",
         "darkModeHint": "These colors are used when users enable dark mode with the toggle switch.",

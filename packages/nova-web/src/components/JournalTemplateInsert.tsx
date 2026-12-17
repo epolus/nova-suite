@@ -47,7 +47,7 @@ export default function JournalTemplateInsert({ content, onContentChange }: Prop
           const parts = [tpl.subject?.trim() ? `${tpl.subject.trim()}\n` : '', tpl.body || ''].join('');
           onContentChange(appendBlock(content, parts));
         }}
-        className="px-2 py-1 border border-gray-200 rounded-sm text-xs max-w-[12rem]"
+        className="max-w-[12rem] rounded-sm border border-border bg-card px-2 py-1 text-xs text-foreground"
         disabled={templates.length === 0}
       >
         <option value="">{templates.length === 0 ? t('noTemplates') : t('insertTemplate')}</option>
@@ -62,7 +62,7 @@ export default function JournalTemplateInsert({ content, onContentChange }: Prop
         disabled={!signatureBody}
         title={!signatureBody ? t('noSignature') : undefined}
         onClick={() => onContentChange(appendBlock(content, signatureBody))}
-        className="px-2 py-1 border border-gray-200 rounded-sm text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+        className="rounded-sm border border-border bg-card px-2 py-1 text-xs text-foreground hover:bg-muted disabled:opacity-40"
       >
         {t('appendSignature')}
       </button>

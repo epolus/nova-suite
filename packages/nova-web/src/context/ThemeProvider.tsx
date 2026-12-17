@@ -15,16 +15,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [isDark, setIsDarkState] = useState(() => readStoredDarkMode());
 
-  const load = useCallback(() => {
-    settingsApi.theme()
-      .then((res) => {
-        setTheme({ ...DEFAULT_THEME, ...res.settings });
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+  const load = useCallback(async () => {
+    try {
+      const res = await settingsApi.theme();
+      setTheme({ ...DEFAULT_THEME, ...res.settings });
+    } catch {
+      /* keep current theme on fetch failure */
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const applyTheme = useCallback((patch: Partial<ThemeSettings>) => {
+    setTheme((prev) => {
+      const next: ThemeSettings = { ...prev };
+      for (const [key, value] of Object.entries(patch)) {
+        if (typeof value === 'string') next[key] = value;
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
 
   const persistDarkToServer = useCallback((next: boolean) => {
     try {
@@ -90,7 +102,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <ThemeContext.Provider
-      value={{ theme, loading, reload: load, isDark, setIsDark, toggleDark, applyRemoteDarkMode }}
+      value={{ theme, loading, reload: load, applyTheme, isDark, setIsDark, toggleDark, applyRemoteDarkMode }}
     >
       {children}
     </ThemeContext.Provider>

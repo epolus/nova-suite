@@ -13,7 +13,7 @@ export const DARK_COLOR_FIELDS: { key: string; labelKey: string; default: string
   { key: 'dark_content_bg', labelKey: 'darkContentBg', default: '#0b1220' },
   { key: 'dark_surface_bg', labelKey: 'darkSurfaceBg', default: '#1e293b' },
   { key: 'dark_muted_bg', labelKey: 'darkMutedBg', default: '#111827' },
-  { key: 'dark_border_color', labelKey: 'darkBorderColor', default: '#475569' },
+  { key: 'dark_border_color', labelKey: 'darkBorderColor', default: '#64748b' },
   { key: 'dark_text_primary', labelKey: 'darkTextPrimary', default: '#f1f5f9' },
   { key: 'dark_text_muted', labelKey: 'darkTextMuted', default: '#94a3b8' },
 ];
