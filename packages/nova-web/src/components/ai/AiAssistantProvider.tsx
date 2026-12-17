@@ -17,6 +17,7 @@ export function AiAssistantProvider({
   >();
   const [assistantAvailable, setAssistantAvailable] = useState(false);
   const [draftRequest, setDraftRequest] = useState<AiDraftRequest | null>(null);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     ai.status()
@@ -31,6 +32,7 @@ export function AiAssistantProvider({
     const trimmed = text.trim();
     if (!trimmed) return;
     setDraftRequest({ id: Date.now(), text: trimmed });
+    setOpen(true);
   }, []);
 
   const value = useMemo(
@@ -51,6 +53,8 @@ export function AiAssistantProvider({
         context={pageContext}
         onApplyAutomation={applyAutomation}
         available={assistantAvailable}
+        open={open}
+        onOpenChange={setOpen}
         draftRequest={draftRequest}
       />
     </AiAssistantContext.Provider>

@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import type { AiConversationContext, AiPersona } from '../../api/client';
 import type { AiDraftRequest } from './aiAssistantContext';
@@ -10,6 +9,8 @@ interface AiAssistantWidgetProps {
   context?: AiConversationContext;
   onApplyAutomation?: (config: Record<string, unknown>) => void;
   available: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   draftRequest: AiDraftRequest | null;
 }
 
@@ -18,15 +19,11 @@ export default function AiAssistantWidget({
   context,
   onApplyAutomation,
   available,
+  open,
+  onOpenChange,
   draftRequest,
 }: AiAssistantWidgetProps) {
   const t = useTranslations('common.ai');
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!draftRequest) return;
-    setOpen(true);
-  }, [draftRequest]);
 
   if (!available) return null;
 
@@ -38,14 +35,14 @@ export default function AiAssistantWidget({
             persona={persona}
             context={context}
             draftRequest={draftRequest}
-            onClose={() => setOpen(false)}
+            onClose={() => onOpenChange(false)}
             onApplyAutomation={onApplyAutomation}
           />
         </div>
       )}
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => onOpenChange(!open)}
         className="fixed bottom-4 right-4 z-50 w-14 h-14 rounded-full shadow-lg text-white flex items-center justify-center hover:opacity-90 transition-opacity"
         style={{ backgroundColor: 'var(--color-primary)' }}
         title={t('title')}
