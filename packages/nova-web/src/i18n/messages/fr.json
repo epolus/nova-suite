@@ -1629,6 +1629,15 @@
         "uploadLogo": "Téléverser le logo",
         "removeLogo": "Supprimer",
         "uploading": "Téléversement...",
+        "presetsTitle": "Préréglages de couleurs",
+        "presetsHint": "Applique une palette de départ aux champs de couleur ci-dessous. Le nom de l'application, le logo et la devise restent inchangés. Cliquez sur Enregistrer pour conserver les modifications.",
+        "presets": {
+          "nova": { "name": "Nova", "description": "Accents indigo sur un fond ardoise froid" },
+          "ocean": { "name": "Océan", "description": "Accents sarcelle avec un fond ciel doux" },
+          "mist": { "name": "Brume", "description": "Accents pervenche doux sur un fond calme et frais" },
+          "sunset": { "name": "Coucher de soleil", "description": "Accents orange chauds sur gris pierre" },
+          "slate": { "name": "Ardoise", "description": "Bleu-gris neutre avec bordures plus marquées" }
+        },
         "colorsTitle": "Couleurs",
         "darkModeColors": "Couleurs du mode sombre",
         "darkModeHint": "Ces couleurs sont utilisées lorsque les utilisateurs activent le mode sombre.",

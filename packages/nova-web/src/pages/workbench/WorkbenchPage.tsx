@@ -228,58 +228,64 @@ export default function WorkbenchPage() {
       </div>
       <ResizablePanelGroup
         id="nova-workbench"
-        className="min-h-0 flex-1 rounded-md border"
+        className="min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-muted"
         defaultLayout={layout.defaultLayout}
         onLayoutChanged={layout.onLayoutChanged}
       >
         <ResizablePanel id="queue" defaultSize="24%" minSize="18%" collapsible collapsedSize="0%" className="min-h-0 min-w-0">
-          <WorkbenchQueue
-            bucket={url.queue}
-            onBucket={url.setQueue}
-            search={search}
-            onSearch={setSearch}
-            items={items}
-            loading={queueQuery.isLoading}
-            highlight={safeHighlight}
-            onOpen={openQueueItem}
-          />
+          <div className="flex h-full min-h-0 min-w-0 flex-col border-r border-border/80 bg-card">
+            <WorkbenchQueue
+              bucket={url.queue}
+              onBucket={url.setQueue}
+              search={search}
+              onSearch={setSearch}
+              items={items}
+              loading={queueQuery.isLoading}
+              highlight={safeHighlight}
+              onOpen={openQueueItem}
+            />
+          </div>
         </ResizablePanel>
-        <ResizableHandle withHandle />
+        <ResizableHandle withHandle className="w-1.5 bg-border" />
         <ResizablePanel id="stream" defaultSize="48%" minSize="30%" className="min-h-0 min-w-0">
-          <WorkbenchStream
-            activeNumber={url.active}
-            record={active}
-            resolving={resolveQuery.isLoading}
-            incident={incident}
-            incidentLoading={incidentQuery.isLoading}
-            problem={problemQuery.data}
-            change={changeQuery.data}
-            activity={activity}
-            activityLoading={journalQuery.isLoading || workLogQuery.isLoading || emailQuery.isLoading}
-            commands={commands}
-            draft={draft}
-            onDraft={setDraft}
-            entryType={entryType}
-            onEntryType={setEntryType}
-            composerRef={composerRef}
-            statusOpen={statusOpen}
-            onStatusOpen={setStatusOpen}
-            statusIntent={statusIntent}
-            templateOpen={templateOpen}
-            onTemplateOpen={setTemplateOpen}
-            onPosted={() => setDraft('')}
-          />
+          <div className="flex h-full min-h-0 min-w-0 flex-col bg-card shadow-[inset_0_1px_0_0_var(--border)]">
+            <WorkbenchStream
+              activeNumber={url.active}
+              record={active}
+              resolving={resolveQuery.isLoading}
+              incident={incident}
+              incidentLoading={incidentQuery.isLoading}
+              problem={problemQuery.data}
+              change={changeQuery.data}
+              activity={activity}
+              activityLoading={journalQuery.isLoading || workLogQuery.isLoading || emailQuery.isLoading}
+              commands={commands}
+              draft={draft}
+              onDraft={setDraft}
+              entryType={entryType}
+              onEntryType={setEntryType}
+              composerRef={composerRef}
+              statusOpen={statusOpen}
+              onStatusOpen={setStatusOpen}
+              statusIntent={statusIntent}
+              templateOpen={templateOpen}
+              onTemplateOpen={setTemplateOpen}
+              onPosted={() => setDraft('')}
+            />
+          </div>
         </ResizablePanel>
-        <ResizableHandle withHandle />
+        <ResizableHandle withHandle className="w-1.5 bg-border" />
         <ResizablePanel id="inspector" defaultSize="28%" minSize="18%" collapsible collapsedSize="0%" className="min-h-0 min-w-0">
-          <WorkbenchInspector
-            kind={active?.kind ?? null}
-            incident={incident}
-            change={changeQuery.data}
-            entityId={active?.id}
-            onOpenNumber={openNumber}
-            onOpenMajor={(id) => navigate(`/major-incidents/${id}`)}
-          />
+          <div className="flex h-full min-h-0 min-w-0 flex-col border-l border-border/80 bg-card">
+            <WorkbenchInspector
+              kind={active?.kind ?? null}
+              incident={incident}
+              change={changeQuery.data}
+              entityId={active?.id}
+              onOpenNumber={openNumber}
+              onOpenMajor={(id) => navigate(`/major-incidents/${id}`)}
+            />
+          </div>
         </ResizablePanel>
       </ResizablePanelGroup>
       <WorkbenchCommandPalette

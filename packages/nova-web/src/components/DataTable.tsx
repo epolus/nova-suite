@@ -132,7 +132,7 @@ export default function DataTable<T extends { id: string }>({
           <table className="w-full text-sm">
             <thead>
               {/* Header row */}
-              <tr className="border-b border-gray-100 text-left">
+              <tr className="border-b border-border text-left">
                 {selectable && (
                   <th className="pl-4 pr-2 py-3 w-10" onClick={(e) => e.stopPropagation()}>
                     <input
@@ -191,7 +191,7 @@ export default function DataTable<T extends { id: string }>({
 
               {/* Column filter row */}
               {hasColumnFilters && (
-                <tr className="border-b border-gray-100 bg-gray-50/50">
+                <tr className="border-b border-border bg-gray-50/50">
                   {selectable && <th className="pl-4 pr-2 py-1.5" />}
                   {visible.map((col) => (
                     <th key={col.key} className="px-6 py-1.5">
@@ -265,7 +265,7 @@ export default function DataTable<T extends { id: string }>({
       )}
 
       {pagination && (pagination.pages > 1 || pagination.onPageSizeChange) && (
-        <div className="px-6 py-3 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
+        <div className="px-6 py-3 border-t border-border flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-gray-500">
               {pagination.pageSize
@@ -282,7 +282,7 @@ export default function DataTable<T extends { id: string }>({
                 <select
                   value={pagination.pageSize}
                   onChange={(e) => pagination.onPageSizeChange?.(Number(e.target.value))}
-                  className="px-2 py-1 text-sm border border-gray-200 rounded-md bg-white text-gray-700 focus:ring-1 focus:ring-indigo-500 outline-hidden"
+                  className="rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground outline-hidden focus:ring-1 focus:ring-ring"
                 >
                   {pagination.pageSizeOptions.map((size) => (
                     <option key={size} value={size}>{size}</option>
@@ -297,7 +297,7 @@ export default function DataTable<T extends { id: string }>({
                 type="button"
                 disabled={pagination.page <= 1}
                 onClick={() => pagination.onPageChange(pagination.page - 1)}
-                className="px-3 py-1 text-sm border border-gray-200 rounded-md hover:bg-gray-50 disabled:opacity-40"
+                className="rounded-md border border-border bg-card px-3 py-1 text-sm hover:bg-muted disabled:opacity-40"
               >
                 {tTable('prev')}
               </button>
@@ -308,7 +308,7 @@ export default function DataTable<T extends { id: string }>({
                 type="button"
                 disabled={pagination.page >= pagination.pages}
                 onClick={() => pagination.onPageChange(pagination.page + 1)}
-                className="px-3 py-1 text-sm border border-gray-200 rounded-md hover:bg-gray-50 disabled:opacity-40"
+                className="rounded-md border border-border bg-card px-3 py-1 text-sm hover:bg-muted disabled:opacity-40"
               >
                 {tTable('next')}
               </button>

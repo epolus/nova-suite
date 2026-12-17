@@ -33,11 +33,11 @@ export function SimilarIncidentsSection({
             </>
           );
           return onGoTo ? (
-            <button key={si.id} type="button" className="w-full text-left rounded-md border border-gray-200 p-3 hover:bg-gray-50" onClick={() => onGoTo(si.id)}>
+            <button key={si.id} type="button" className="w-full text-left rounded-md border border-border bg-card p-3 hover:bg-muted" onClick={() => onGoTo(si.id)}>
               {inner}
             </button>
           ) : (
-            <div key={si.id} className="rounded-md border border-gray-200 p-3">
+            <div key={si.id} className="rounded-md border border-border bg-card p-3">
               {inner}
             </div>
           );
@@ -112,7 +112,7 @@ export function KbSuggestionsSection({
             <button
               key={article.id}
               type="button"
-              className="w-full text-left rounded-md border border-gray-200 p-3 hover:bg-gray-50"
+              className="w-full text-left rounded-md border border-border bg-card p-3 hover:bg-muted"
               onClick={() => onPreview(article.id)}
             >
               {inner}
@@ -121,7 +121,7 @@ export function KbSuggestionsSection({
             <Link
               key={article.id}
               to={`/knowledge?articleId=${article.id}`}
-              className="block rounded-md border border-gray-200 p-3 hover:bg-gray-50"
+              className="block rounded-md border border-border bg-card p-3 hover:bg-muted"
             >
               {inner}
             </Link>
@@ -158,9 +158,9 @@ export function CorrelationHintsSection({
             </>
           );
           return href ? (
-            <Link key={`${hint.source}-${hint.relatedEntityId}`} to={href} className="block rounded-md border border-gray-200 p-3 hover:bg-gray-50">{body}</Link>
+            <Link key={`${hint.source}-${hint.relatedEntityId}`} to={href} className="block rounded-md border border-border bg-card p-3 hover:bg-muted">{body}</Link>
           ) : (
-            <div key={`${hint.source}-${hint.summary}`} className="rounded-md border border-gray-200 p-3">{body}</div>
+            <div key={`${hint.source}-${hint.summary}`} className="rounded-md border border-border bg-card p-3">{body}</div>
           );
         })}
       </div>

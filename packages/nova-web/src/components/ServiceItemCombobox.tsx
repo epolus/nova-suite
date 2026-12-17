@@ -204,7 +204,7 @@ export default function ServiceItemCombobox({
           setOpen((o) => !o);
           setTimeout(() => inputRef.current?.focus(), 0);
         }}
-        className="flex w-full items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-left text-sm text-gray-900 shadow-xs hover:border-gray-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm text-foreground shadow-xs hover:bg-muted focus:outline-hidden focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
@@ -221,9 +221,9 @@ export default function ServiceItemCombobox({
         <div
           id={listId}
           role="listbox"
-          className="absolute z-30 mt-1 max-h-80 w-full overflow-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg"
+          className="absolute z-30 mt-1 max-h-80 w-full overflow-auto rounded-lg border border-border bg-popover py-1 text-popover-foreground shadow-lg"
         >
-          <div className="border-b border-gray-100 px-2 py-2">
+          <div className="border-b border-border px-2 py-2">
             <input
               ref={inputRef}
               type="text"
@@ -233,7 +233,7 @@ export default function ServiceItemCombobox({
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onInputKeyDown}
               placeholder={t('filterPlaceholder')}
-              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring"
             />
           </div>
           {rows.length === 0 ? (

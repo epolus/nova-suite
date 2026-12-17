@@ -1629,6 +1629,15 @@
         "uploadLogo": "Logo hochladen",
         "removeLogo": "Entfernen",
         "uploading": "Wird hochgeladen...",
+        "presetsTitle": "Farbvorlagen",
+        "presetsHint": "Übernimmt eine Startpalette in die Farbfelder unten. App-Name, Logo und Währung bleiben unverändert. Speichern, um die Änderungen zu behalten.",
+        "presets": {
+          "nova": { "name": "Nova", "description": "Indigo-Akzente auf kühlem Schieferhintergrund" },
+          "ocean": { "name": "Ozean", "description": "Petrol-Akzente mit weichem Himmelshintergrund" },
+          "mist": { "name": "Nebel", "description": "Sanfte Periwinkle-Akzente auf ruhigem, kühlem Hintergrund" },
+          "sunset": { "name": "Sonnenuntergang", "description": "Warme Orange-Akzente auf Steingrau" },
+          "slate": { "name": "Schiefer", "description": "Neutrales Blaugrau mit stärkeren Rändern" }
+        },
         "colorsTitle": "Farben",
         "darkModeColors": "Dark-Mode-Farben",
         "darkModeHint": "Diese Farben gelten, wenn Benutzer den Dark Mode aktivieren.",

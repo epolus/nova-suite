@@ -28,7 +28,7 @@ export const INCIDENT_FIELD = {
 } as const;
 
 export function getInputCls(readonly: boolean): string {
-  return `w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden${readonly ? ' bg-gray-50 text-gray-500 cursor-not-allowed' : ''}`;
+  return `w-full px-3 py-2 border border-border rounded-lg bg-card text-sm text-foreground focus:ring-2 focus:ring-ring focus:border-ring outline-hidden${readonly ? ' bg-muted text-muted-foreground cursor-not-allowed' : ''}`;
 }
 
 /** Read-only captions are spans so Chrome does not see an unlabeled <label>. */

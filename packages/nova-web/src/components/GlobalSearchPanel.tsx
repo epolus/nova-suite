@@ -87,7 +87,7 @@ export default function GlobalSearchPanel({
               </div>
             </button>
           ))}
-          <div className="px-4 py-3 border-t border-gray-100 mt-1">
+          <div className="px-4 py-3 border-t border-border mt-1">
             <p className="text-xs text-gray-400">
               {t('helpFooter', { slash: '/', ctrlK: 'Ctrl K' })}
             </p>
@@ -107,7 +107,7 @@ export default function GlobalSearchPanel({
               onClick={() => selectCommand(cmd)}
               tabIndex={-1}
               className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
-                selectedIndex === i ? 'bg-indigo-50' : 'bg-white'
+                selectedIndex === i ? 'bg-accent' : 'bg-popover'
               }`}
             >
               <span className="w-7 h-7 rounded-md bg-gray-100 flex items-center justify-center text-sm shrink-0">
@@ -150,7 +150,7 @@ export default function GlobalSearchPanel({
               onClick={() => selectNav(item)}
               tabIndex={-1}
               className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
-                selectedIndex === i ? 'bg-indigo-50' : 'bg-white'
+                selectedIndex === i ? 'bg-accent' : 'bg-popover'
               }`}
             >
               <span className="w-7 h-7 rounded-md bg-gray-100 flex items-center justify-center text-sm shrink-0">
@@ -185,7 +185,7 @@ export default function GlobalSearchPanel({
                 onClick={() => selectResult(r)}
                 tabIndex={-1}
                 className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
-                  selectedIndex === idx ? 'bg-indigo-50' : 'bg-white'
+                  selectedIndex === idx ? 'bg-accent' : 'bg-popover'
                 }`}
               >
                 <span className="w-7 h-7 rounded-md bg-gray-100 flex items-center justify-center text-sm shrink-0">
@@ -219,8 +219,8 @@ export default function GlobalSearchPanel({
           type="button"
           onClick={askAssistant}
           tabIndex={-1}
-          className={`w-full flex items-center gap-3 px-4 py-2.5 text-left border-t border-gray-100 transition-colors ${
-            selectedIndex === navResults.length + results.length ? 'bg-indigo-50' : 'bg-white hover:bg-gray-50'
+          className={`w-full flex items-center gap-3 px-4 py-2.5 text-left border-t border-border transition-colors ${
+            selectedIndex === navResults.length + results.length ? 'bg-accent' : 'bg-popover hover:bg-muted'
           }`}
         >
           <span className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-700 flex items-center justify-center text-sm shrink-0">

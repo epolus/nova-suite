@@ -48,19 +48,23 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    border-color: var(--border, currentcolor);
   }
 
   :root {
     --color-dark-content-bg: #0b1220;
     --color-dark-surface-bg: #1e293b;
     --color-dark-muted-bg: #111827;
-    --color-dark-border: #475569;
+    --color-dark-border: #64748b;
     --color-dark-text-primary: #f1f5f9;
     --color-dark-text-muted: #94a3b8;
 
-    /* Light defaults. ThemeProvider overwrites --primary and --ring with the tenant primary. */
-    --background: var(--color-content-bg, #f1f5f9);
+    /*
+      Light defaults. ThemeProvider sets --color-content-bg (page canvas) separately.
+      --background is the elevated control/surface color so selects/tabs do not blend
+      into the canvas. ThemeProvider overwrites --primary and --ring with the tenant primary.
+    */
+    --background: #ffffff;
     --foreground: #111827;
     --card: #ffffff;
     --card-foreground: #111827;
@@ -76,8 +80,8 @@
     --accent-foreground: #111827;
     --destructive: #dc2626;
     --destructive-foreground: #ffffff;
-    --border: #e5e7eb;
-    --input: #e5e7eb;
+    --border: #cbd5e1;
+    --input: #cbd5e1;
     --ring: #4f46e5;
     --chart-1: var(--primary);
     --chart-2: #16a34a;
@@ -87,17 +91,22 @@
   }
 
   html.dark {
-    --background: var(--color-dark-content-bg);
+    /*
+      Mirror light layering: content canvas stays on --color-content-bg,
+      while --background/--card are elevated surfaces so panes and controls
+      do not collapse into one flat color.
+    */
+    --background: var(--color-dark-surface-bg);
     --foreground: var(--color-dark-text-primary);
     --card: var(--color-dark-surface-bg);
     --card-foreground: var(--color-dark-text-primary);
-    --popover: var(--color-dark-surface-bg);
+    --popover: color-mix(in srgb, var(--color-dark-surface-bg) 88%, white 12%);
     --popover-foreground: var(--color-dark-text-primary);
-    --secondary: var(--color-dark-surface-bg);
+    --secondary: color-mix(in srgb, var(--color-dark-surface-bg) 82%, white 18%);
     --secondary-foreground: var(--color-dark-text-primary);
     --muted: var(--color-dark-muted-bg);
     --muted-foreground: var(--color-dark-text-muted);
-    --accent: var(--color-dark-muted-bg);
+    --accent: color-mix(in srgb, var(--color-dark-surface-bg) 78%, white 22%);
     --accent-foreground: var(--color-dark-text-primary);
     --border: var(--color-dark-border);
     --input: var(--color-dark-border);
