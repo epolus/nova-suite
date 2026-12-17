@@ -9,6 +9,7 @@ import Card from '../../components/Card';
 import Spinner from '../../components/Spinner';
 import { normalizeCurrencyCode } from '../../utils/currency';
 import { ColorInput } from './ThemingColorInput';
+import { ThemingPreview } from './ThemingPreview';
 import { COLOR_FIELDS, DARK_COLOR_FIELDS } from './themingFields';
 import { THEME_PRESETS, type ThemePreset } from './themePresets';
 
@@ -326,125 +327,8 @@ export default function ThemingPage() {
           </div>
         </div>
 
-        {/* Preview */}
         <div className="space-y-6">
-          <Card>
-            <h3 className="font-semibold text-gray-900 mb-4">{t('preview')}</h3>
-
-            {/* Sidebar preview */}
-            <div
-              className="rounded-xl overflow-hidden shadow-lg"
-              style={{ backgroundColor: form.sidebar_bg || '#0f172a' }}
-            >
-              <div className="px-4 py-3 border-b" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
-                <div className="flex items-center gap-2">
-                  {logoPreview && (
-                    <img src={logoPreview} alt="" className="w-6 h-6 object-contain rounded-sm" />
-                  )}
-                  <div>
-                    <h4 className="text-sm font-bold text-white">
-                      <span style={{ color: form.primary_color || '#4f46e5' }}>
-                        {(form.app_name || t('defaultAppName')).split(' ')[0]}
-                      </span>
-                      {' '}
-                      {(form.app_name || t('defaultAppName')).split(' ').slice(1).join(' ')}
-                    </h4>
-                    <p className="text-[10px] text-gray-400">{form.app_subtitle || t('defaultSubtitle')}</p>
-                  </div>
-                </div>
-              </div>
-              <div className="p-2 space-y-0.5">
-                <div
-                  className="px-3 py-2 rounded-md text-xs font-medium text-white"
-                  style={{ backgroundColor: form.sidebar_active_bg || '#4f46e5' }}
-                >
-                  {t('previewNav.dashboard')}
-                </div>
-                <div className="px-3 py-2 rounded-md text-xs font-medium text-gray-400">
-                  {t('previewNav.myTodo')}
-                </div>
-                <div className="px-3 py-2 rounded-md text-xs font-medium text-gray-400">
-                  {t('previewNav.incidents')}
-                </div>
-              </div>
-            </div>
-
-            {/* Login preview */}
-            <div className="mt-4">
-              <p className="text-xs text-gray-500 mb-2">{t('loginPageBackground')}</p>
-              <div
-                className="rounded-xl h-24 flex items-center justify-center"
-                style={{
-                  background: `linear-gradient(135deg, ${form.login_bg_from || '#0f172a'}, ${form.login_bg_to || '#1e1b4b'})`,
-                }}
-              >
-                <div className="text-center">
-                  <p className="text-sm font-bold text-white">
-                    <span style={{ color: form.primary_color || '#4f46e5' }}>
-                      {(form.app_name || t('defaultAppName')).split(' ')[0]}
-                    </span>
-                    {' '}
-                    {(form.app_name || t('defaultAppName')).split(' ').slice(1).join(' ')}
-                  </p>
-                  <p className="text-[10px] text-gray-400">{form.app_subtitle || t('defaultSubtitle')}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Button preview */}
-            <div className="mt-4">
-              <p className="text-xs text-gray-500 mb-2">{t('buttonPreview')}</p>
-              <button
-                className="px-4 py-2 text-white rounded-lg text-sm font-medium"
-                style={{ backgroundColor: form.primary_color || '#4f46e5' }}
-              >
-                {t('primaryButton')}
-              </button>
-            </div>
-
-            {/* Dark mode preview */}
-            <div className="mt-4">
-              <p className="text-xs text-gray-500 mb-2">{t('darkModePreview')}</p>
-              <div
-                className="rounded-xl p-3 border"
-                style={{
-                  backgroundColor: form.dark_content_bg || '#0b1220',
-                  borderColor: form.dark_border_color || '#475569',
-                }}
-              >
-                <div
-                  className="rounded-lg p-3 border"
-                  style={{
-                    backgroundColor: form.dark_surface_bg || '#1e293b',
-                    borderColor: form.dark_border_color || '#475569',
-                  }}
-                >
-                  <p
-                    className="text-sm font-semibold"
-                    style={{ color: form.dark_text_primary || '#f1f5f9' }}
-                  >
-                    {t('incidentInsights')}
-                  </p>
-                  <p
-                    className="text-xs mt-1"
-                    style={{ color: form.dark_text_muted || '#94a3b8' }}
-                  >
-                    {t('similarIncidents')}
-                  </p>
-                  <div
-                    className="mt-3 rounded-sm px-2 py-1 text-xs"
-                    style={{
-                      backgroundColor: form.dark_muted_bg || '#111827',
-                      color: form.dark_text_primary || '#f1f5f9',
-                    }}
-                  >
-                    {t('exampleInputSurface')}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </Card>
-
+          <ThemingPreview form={form} logoPreview={logoPreview} />
         </div>
       </div>
     </>

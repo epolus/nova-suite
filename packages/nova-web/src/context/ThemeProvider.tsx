@@ -36,7 +36,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    void settingsApi.theme()
+      .then((res) => {
+        if (cancelled) return;
+        setTheme({ ...DEFAULT_THEME, ...res.settings });
+      })
+      .catch(() => {
+        /* keep current theme on fetch failure */
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const persistDarkToServer = useCallback((next: boolean) => {
     try {
