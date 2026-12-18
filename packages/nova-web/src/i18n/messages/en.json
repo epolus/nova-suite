@@ -3915,6 +3915,10 @@
         "quickAccess": "Quick access",
         "open": "Open",
         "cards": {
+          "incident": {
+            "label": "Submit an incident",
+            "description": "Report something broken and track it with your IT team."
+          },
           "catalog": {
             "label": "Service Catalog",
             "description": "Browse and request IT services, hardware, and software."

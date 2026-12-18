@@ -3973,6 +3973,10 @@
         "quickAccess": "Quick access",
         "open": "Open",
         "cards": {
+          "incident": {
+            "label": "Signaler un incident",
+            "description": "Signalez un problème et suivez-le avec l'équipe IT."
+          },
           "catalog": {
             "label": "Service Catalog",
             "description": "Browse and request IT services, hardware, and software."
