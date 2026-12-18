@@ -26,7 +26,7 @@ export const DEFAULT_THEME: ThemeSettings = {
   dark_content_bg: '#0b1220',
   dark_surface_bg: '#1e293b',
   dark_muted_bg: '#111827',
-  dark_border_color: '#475569',
+  dark_border_color: '#64748b',
   dark_text_primary: '#f1f5f9',
   dark_text_muted: '#94a3b8',
   catalog_currency: 'USD',
@@ -36,7 +36,9 @@ export const DEFAULT_THEME: ThemeSettings = {
 export interface ThemeContextValue {
   theme: ThemeSettings;
   loading: boolean;
-  reload: () => void;
+  reload: () => Promise<void>;
+  /** Merge settings into the live theme (used after admin save so CSS vars update immediately). */
+  applyTheme: (patch: Partial<ThemeSettings>) => void;
   isDark: boolean;
   /** User-driven change; persists to `user_preferences` when authenticated. */
   setIsDark: (value: boolean) => void;
@@ -48,7 +50,8 @@ export interface ThemeContextValue {
 export const ThemeContext = createContext<ThemeContextValue>({
   theme: DEFAULT_THEME,
   loading: true,
-  reload: () => {},
+  reload: async () => {},
+  applyTheme: () => {},
   isDark: false,
   setIsDark: () => {},
   toggleDark: () => {},

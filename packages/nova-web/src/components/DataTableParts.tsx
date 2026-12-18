@@ -37,7 +37,7 @@ export function ColumnFilterInput({
         }
       }}
       onClick={(e) => e.stopPropagation()}
-      className="w-full px-2 py-1 text-xs border border-gray-200 rounded-sm bg-white outline-hidden focus:ring-1 focus:ring-indigo-400 focus:border-indigo-400 placeholder-gray-300"
+      className="w-full rounded-sm border border-border bg-card px-2 py-1 text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
       placeholder={tTable('filterPlaceholder')}
     />
   );
@@ -101,7 +101,7 @@ export function ColumnPicker<T>({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-50">
+        <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-lg border border-border bg-popover py-2 text-popover-foreground shadow-lg">
           <p className="px-3 pb-2 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">{tTable('visibleColumns')}</p>
           {columns.map((col) => (
             <label

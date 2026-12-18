@@ -33,7 +33,7 @@ function formatDuration(minutes: number): string {
   return `${h}h ${m}m`;
 }
 
-const inputCls = 'mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white';
+const inputCls = 'mt-1 w-full px-3 py-2 border border-border rounded-lg text-sm bg-card text-foreground';
 
 export default function WorkLogsCard({ entityType, entityId, readonly = false }: Props) {
   const t = useTranslations('components.workLogs');

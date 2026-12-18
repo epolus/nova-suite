@@ -156,7 +156,7 @@ function JournalForm({
         onChange={(e) => onContentChange(e.target.value)}
         placeholder={journalPlaceholder}
         rows={2}
-        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden resize-none"
+        className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm text-foreground focus:ring-2 focus:ring-ring focus:border-ring outline-hidden resize-none"
       />
       {isFulfiller && (
         <JournalTemplateInsert content={content} onContentChange={onContentChange} />
@@ -172,7 +172,7 @@ function JournalForm({
               name={INCIDENT_FIELD.journalType}
               value={type}
               onChange={(e) => onTypeChange(e.target.value)}
-              className="px-2 py-1 border border-gray-200 rounded-sm text-xs"
+              className="rounded-sm border border-border bg-card px-2 py-1 text-xs text-foreground"
             >
               <option value="comment">{tIncidents('journalForm.comment')}</option>
               <option value="work_note">{tIncidents('journalForm.workNote')}</option>

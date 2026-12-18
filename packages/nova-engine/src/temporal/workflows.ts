@@ -514,14 +514,30 @@ export async function startProblemRecurrenceScanSchedule(cronSchedule = '15 2 * 
   });
 }
 
+export const INBOUND_EMAIL_POLL_SCHEDULE_ID = 'inbound-email-poll-schedule';
+
 /** Poll IMAP mailboxes; default every minute (each mailbox has its own poll_interval_seconds). */
 export async function startInboundEmailPollSchedule(cronSchedule = '* * * * *'): Promise<string> {
   return upsertSystemSchedule({
-    scheduleId: 'inbound-email-poll-schedule',
+    scheduleId: INBOUND_EMAIL_POLL_SCHEDULE_ID,
     workflowType: 'inboundEmailPoll',
     cronSchedule,
     label: 'inbound email poll schedule',
   });
+}
+
+/** Remove the poll schedule when no active mailboxes remain. */
+export async function stopInboundEmailPollSchedule(): Promise<void> {
+  const scheduleId = INBOUND_EMAIL_POLL_SCHEDULE_ID;
+  try {
+    const cl = await getTemporalClient();
+    await cl.schedule.getHandle(scheduleId).delete();
+    logger.info({ scheduleId }, 'Deleted inbound email poll schedule');
+  } catch (err) {
+    if (err instanceof ScheduleNotFoundError) return;
+    logger.warn({ err, scheduleId }, 'Could not delete inbound email poll schedule');
+    throw err;
+  }
 }
 
 /** Default: daily at 03:00 UTC, after metric / DB-size / recurrence jobs. */

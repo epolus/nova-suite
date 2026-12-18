@@ -18,7 +18,7 @@ import { queryKeys } from '@/hooks/queries/keys';
 import { useReferenceAssignmentGroups } from '@/hooks/queries/useReferenceDataQuery';
 import { useFieldLabel, useImpactUrgencyLabel } from '@/i18n/hooks';
 
-const fieldSelectClass = 'mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm text-foreground';
+const fieldSelectClass = 'mt-1 h-9 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground';
 const fieldOptionStyle = { color: '#0f172a', backgroundColor: '#ffffff' } as const;
 const LEVELS = ['low', 'medium', 'high'] as const;
 
@@ -131,7 +131,7 @@ function NewIncidentForm({
             }}
           />
           {(!selectedCaller || callerQuery) && (
-            <ul className="mt-1 max-h-36 overflow-y-auto rounded-md border">
+            <ul className="mt-1 max-h-36 overflow-y-auto rounded-md border border-border bg-popover">
               {matches.map((user) => (
                 <li key={user.id}>
                   <CallerOption

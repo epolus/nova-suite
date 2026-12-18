@@ -67,7 +67,7 @@ export default function WorkbenchInsights({ incidentId, active, onOpenNumber }: 
         />
         <KbSuggestionsSection articles={kbSuggestions} loading={loadingSidebar} onPreview={(id) => { void openPreview(id); }} />
         {(previewLoading || previewError || preview) && (
-          <section className="rounded-md border p-3">
+          <section className="rounded-md border border-border bg-muted/30 p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-wide">{tIncidents('knowledgePreview')}</h3>
               <Button type="button" variant="ghost" size="sm" onClick={() => { setPreview(null); setPreviewError(''); }}>

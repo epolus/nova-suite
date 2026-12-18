@@ -19,6 +19,7 @@ import { cacheMetrics, cacheShutdown } from './cache/redis';
 import {
   getWorkflowStartQueueStats,
   reconcileDataSourceSchedules,
+  reconcileInboundEmailPollSchedule,
   startWorkflowStartQueueDispatcher,
   stopWorkflowStartQueueDispatcher,
 } from './temporal/workflow-start-queue';
@@ -27,7 +28,6 @@ import {
   closeTemporalClient,
   startAuditEventsRetentionSchedule,
   startDbSizeSnapshotSchedule,
-  startInboundEmailPollSchedule,
   startMetricSnapshotSchedule,
   startProblemRecurrenceScanSchedule,
 } from './temporal/workflows';
@@ -276,11 +276,11 @@ async function ensureRecurrenceScanScheduleStarted(): Promise<void> {
 
 async function ensureInboundEmailPollScheduleStarted(): Promise<void> {
   try {
-    await startInboundEmailPollSchedule();
+    await reconcileInboundEmailPollSchedule();
     inboundEmailPollScheduleStatus = 'running';
   } catch (err) {
     inboundEmailPollScheduleStatus = 'failed';
-    logger.warn({ err }, 'Inbound email poll schedule startup failed; will retry in background');
+    logger.warn({ err }, 'Inbound email poll schedule reconcile failed; will retry in background');
   }
 }
 

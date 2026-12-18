@@ -101,7 +101,7 @@ export function LocationRefPicker({ id, name, ariaLabel, value, onChange, placeh
         )}
       </div>
       {open && (
-        <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-auto">
+        <div className="absolute z-20 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-lg">
           {!loaded ? (
             <div className="px-3 py-3 text-xs text-gray-400 text-center">{t('loadingLocations')}</div>
           ) : filtered.length === 0 ? (

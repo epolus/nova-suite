@@ -216,9 +216,9 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
   };
 
   return (
-    <div className="flex flex-col h-full bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 bg-gray-50">
-        <h2 className="text-sm font-semibold text-gray-900">{t('title')}</h2>
+    <div className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
+      <div className="flex items-center justify-between border-b border-border bg-muted px-4 py-3">
+        <h2 className="text-sm font-semibold text-foreground">{t('title')}</h2>
         <button type="button" onClick={onClose} className="p-1 text-gray-400 hover:text-gray-700 rounded-sm" aria-label={t('closeAriaLabel')}>
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -234,7 +234,7 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
             className={`text-sm rounded-lg px-3 py-2 max-w-[90%] whitespace-pre-wrap ${
               m.role === 'user'
                 ? 'ml-auto bg-indigo-600 text-white'
-                : 'mr-auto bg-gray-100 text-gray-800'
+                : 'mr-auto border border-border bg-muted text-foreground'
             }`}
           >
             {m.content ? (
@@ -272,7 +272,7 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
         <div ref={bottomRef} />
       </div>
 
-      <div className="p-3 border-t border-gray-100 flex gap-2">
+      <div className="flex gap-2 border-t border-border p-3">
         <input
           ref={inputRef}
           type="text"
@@ -286,7 +286,7 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
           }}
           disabled={!conversationId || !!initError}
           placeholder={t('placeholder')}
-          className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+          className="flex-1 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring"
         />
         <button
           type="button"

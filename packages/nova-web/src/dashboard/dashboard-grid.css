@@ -46,8 +46,8 @@ html.dark .dashboard-grid-container .react-grid-item.react-draggable-dragging {
 
 /* Stat KPI tiles */
 .dashboard-widget-stat {
-  border: 1px solid rgb(226 232 240);
-  background: linear-gradient(135deg, rgb(255 255 255) 0%, rgb(248 250 252) 100%);
+  border: 1px solid var(--border, #cbd5e1);
+  background: linear-gradient(135deg, var(--card, #ffffff) 0%, var(--muted, #f3f4f6) 100%);
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
 }
 
@@ -72,8 +72,8 @@ html.dark .dashboard-widget-stat-accent-blue { border-top-color: rgb(96 165 250)
 html.dark .dashboard-widget-stat-accent-emerald { border-top-color: rgb(52 211 153); }
 
 .dashboard-widget-panel {
-  border: 1px solid rgb(226 232 240);
-  background: rgb(255 255 255);
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--card, #ffffff);
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
 }
 

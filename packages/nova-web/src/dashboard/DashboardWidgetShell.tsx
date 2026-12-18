@@ -53,7 +53,7 @@ export default function DashboardWidgetShell({
     >
       {(editMode || !isStat) && (
         <div
-          className={`flex items-center justify-between gap-2 px-4 py-2.5 border-b border-gray-100/80 dark:border-gray-700/80 ${
+          className={`flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border ${
             editMode ? 'dashboard-widget-handle cursor-grab active:cursor-grabbing bg-gray-50/90 dark:bg-gray-800/90' : 'bg-transparent'
           }`}
         >
@@ -81,7 +81,7 @@ export default function DashboardWidgetShell({
               <select
                 value={currentLimit}
                 onChange={(e) => onConfigChange(instance.id, { limit: Number(e.target.value) })}
-                className="text-xs border border-gray-200 dark:border-gray-600 rounded-sm px-1.5 py-0.5 bg-white dark:bg-gray-800"
+                className="rounded-sm border border-border bg-card px-1.5 py-0.5 text-xs text-foreground"
                 aria-label={t('listLimit')}
                 onMouseDown={(e) => e.stopPropagation()}
               >
@@ -98,7 +98,7 @@ export default function DashboardWidgetShell({
                     const [dataset, metric] = e.target.value.split(':');
                     onConfigChange(instance.id, { dataset, metric });
                   }}
-                  className="text-xs border border-gray-200 dark:border-gray-600 rounded-sm px-1.5 py-0.5 bg-white dark:bg-gray-800 max-w-36"
+                  className="max-w-36 rounded-sm border border-border bg-card px-1.5 py-0.5 text-xs text-foreground"
                   aria-label={tAnalytics('metric')}
                   onMouseDown={(e) => e.stopPropagation()}
                 >
@@ -111,7 +111,7 @@ export default function DashboardWidgetShell({
                 <select
                   value={currentDays}
                   onChange={(e) => onConfigChange(instance.id, { days: Number(e.target.value) })}
-                  className="text-xs border border-gray-200 dark:border-gray-600 rounded-sm px-1.5 py-0.5 bg-white dark:bg-gray-800"
+                  className="rounded-sm border border-border bg-card px-1.5 py-0.5 text-xs text-foreground"
                   aria-label={tAnalytics('range')}
                   onMouseDown={(e) => e.stopPropagation()}
                 >

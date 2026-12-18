@@ -6,11 +6,13 @@ import {
   checkTemporalHealth,
   startCatalogFulfillment,
   startDataSourceSync,
+  startInboundEmailPollSchedule,
   startIncidentAutoClose,
   startIncidentEscalation,
   startKnowledgeApproval,
   startMajorIncidentWorkflow,
   startNotificationDispatch,
+  stopInboundEmailPollSchedule,
 } from './workflows';
 
 type WorkflowStartJobType =
@@ -643,6 +645,36 @@ export async function reconcileDataSourceSchedules(): Promise<number> {
     logger.info({ enqueued }, 'Re-queued enabled data source schedules');
   }
   return enqueued;
+}
+
+async function hasActiveInboundMailboxes(): Promise<boolean> {
+  const tenants = await systemQuery<{ id: string }>(`SELECT id FROM tenants`);
+  for (const tenant of tenants.rows) {
+    const found = await withTenantSystemClient(tenant.id, async (queryable) => {
+      const result = await queryable.query(
+        `SELECT 1 FROM mailboxes WHERE is_active = true LIMIT 1`,
+      ) as { rowCount: number | null };
+      return (result.rowCount ?? 0) > 0;
+    });
+    if (found) return true;
+  }
+  return false;
+}
+
+/**
+ * Keep the global inbound-email poll schedule only while at least one active
+ * mailbox exists across tenants. Otherwise delete it so Temporal is quiet.
+ */
+export async function reconcileInboundEmailPollSchedule(): Promise<'started' | 'stopped'> {
+  const hasActive = await hasActiveInboundMailboxes();
+  if (hasActive) {
+    await startInboundEmailPollSchedule();
+    logger.info('Inbound email poll schedule ensured (active mailboxes present)');
+    return 'started';
+  }
+  await stopInboundEmailPollSchedule();
+  logger.info('Inbound email poll schedule removed (no active mailboxes)');
+  return 'stopped';
 }
 
 export async function enqueueKnowledgeApprovalStartJob(params: {

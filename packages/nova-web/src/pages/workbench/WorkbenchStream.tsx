@@ -106,7 +106,7 @@ export default function WorkbenchStream({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b p-3">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-3">
         <div className="min-w-0">
           <h1 className="truncate text-lg font-semibold">
             {record.number}
@@ -128,11 +128,11 @@ export default function WorkbenchStream({
       </div>
 
       {commands.error && (
-        <p className="border-b bg-destructive/10 px-3 py-2 text-sm text-destructive">{commands.error}</p>
+        <p className="border-b border-border bg-destructive/10 px-3 py-2 text-sm text-destructive">{commands.error}</p>
       )}
 
       {incident && (
-        <div className="flex flex-wrap gap-2 border-b p-3">
+        <div className="flex flex-wrap gap-2 border-b border-border p-3">
           <Button type="button" size="sm" variant="outline" disabled={commands.busy || closed || incident.assigned_to === user?.id} onClick={() => { void commands.assignToMe(); }}>
             {t('assignToMe')}
           </Button>
@@ -194,7 +194,7 @@ export default function WorkbenchStream({
                 <p className="text-sm text-muted-foreground">{t('activityEmpty')}</p>
               )}
               {activity.map((item) => (
-                <article key={item.id} className="min-w-0 rounded-md border p-3">
+                <article key={item.id} className="min-w-0 rounded-md border border-border bg-muted/30 p-3">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <Badge variant="outline">{t(`activityKind.${item.kind}`)}</Badge>
                     <span className="truncate">{item.actor}</span>
@@ -212,7 +212,7 @@ export default function WorkbenchStream({
 
       {incident && (
         <form
-          className="space-y-2 border-t p-3"
+          className="space-y-2 border-t border-border p-3"
           onSubmit={(event) => {
             event.preventDefault();
             void commands.postJournal(draft, entryType).then((saved) => {
@@ -269,7 +269,7 @@ export default function WorkbenchStream({
   );
 }
 
-const fieldSelectClass = 'mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm text-foreground';
+const fieldSelectClass = 'mt-1 h-9 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground';
 const fieldOptionStyle = { color: '#0f172a', backgroundColor: '#ffffff' } as const;
 
 function initialStatus(

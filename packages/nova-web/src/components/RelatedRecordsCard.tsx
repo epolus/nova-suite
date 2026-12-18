@@ -142,7 +142,7 @@ export default function RelatedRecordsCard({ entityType, entityId, readonly = fa
     return t(`linkTypes.${link.link_type}` as 'linkTypes.related');
   };
 
-  const selectCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden';
+  const selectCls = 'w-full px-3 py-2 border border-border rounded-lg text-sm bg-card text-foreground focus:ring-2 focus:ring-ring focus:border-ring outline-hidden';
   const inputCls = selectCls;
 
   return (
@@ -261,7 +261,7 @@ export default function RelatedRecordsCard({ entityType, entityId, readonly = fa
             <p className="text-xs text-gray-400">{t('noResults')}</p>
           )}
           {searchHits.length > 0 && (
-            <ul className="max-h-48 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-lg">
+            <ul className="max-h-48 overflow-y-auto divide-y divide-border border border-border rounded-lg bg-card">
               {searchHits.map((hit) => (
                 <li key={hit.id}>
                   <button

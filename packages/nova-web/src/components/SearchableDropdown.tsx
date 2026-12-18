@@ -74,7 +74,7 @@ export function SearchableDropdown<T>({
       : (fallbackDisplayText ?? '');
 
   const inputCls =
-    'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden';
+    'w-full px-3 py-2 border border-border rounded-lg bg-card text-sm text-foreground focus:ring-2 focus:ring-ring focus:border-ring outline-hidden';
 
   return (
     <div ref={ref} className={`relative ${className ?? ''}`}>
@@ -93,15 +93,15 @@ export function SearchableDropdown<T>({
         <button
           type="button"
           onClick={() => { onClear(); setSearch(''); }}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-sm"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-sm"
         >
           &#10005;
         </button>
       )}
       {open && (
-        <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+        <div className="absolute z-20 w-full mt-1 rounded-lg border border-border bg-popover text-popover-foreground shadow-lg max-h-48 overflow-y-auto">
           {filtered.length === 0 ? (
-            <p className="px-3 py-2 text-sm text-gray-400">{t('noResults')}</p>
+            <p className="px-3 py-2 text-sm text-muted-foreground">{t('noResults')}</p>
           ) : (
             filtered.map((item) => {
               const itemId = getItemId(item);
@@ -110,7 +110,7 @@ export function SearchableDropdown<T>({
                   key={itemId}
                   type="button"
                   onClick={() => { onSelect(itemId); setSearch(''); setOpen(false); }}
-                  className={`w-full text-left px-3 py-2 text-sm hover:bg-indigo-50 ${itemId === selectedId ? 'bg-indigo-50 font-medium' : ''}`}
+                  className={`w-full text-left px-3 py-2 text-sm hover:bg-accent ${itemId === selectedId ? 'bg-accent font-medium' : ''}`}
                 >
                   {renderItem(item)}
                 </button>
