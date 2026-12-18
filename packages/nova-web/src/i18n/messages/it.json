@@ -3982,6 +3982,10 @@
         "quickAccess": "Quick access",
         "open": "Open",
         "cards": {
+          "incident": {
+            "label": "Segnala un incidente",
+            "description": "Segnala un guasto e seguilo con il team IT."
+          },
           "catalog": {
             "label": "Service Catalog",
             "description": "Browse and request IT services, hardware, and software."
