@@ -15,6 +15,10 @@ COPY infra/postgres/ensure-temporal-role.sh /opt/nova/ensure-temporal-role.sh
 # and is loaded by 03-demo-data.sh only when requested.
 COPY infra/postgres/03-demo-data.sql /opt/nova/demo-data.sql
 
-RUN chmod +x /docker-entrypoint-initdb.d/00-runtime-role.sh \
+# The upstream postgres:18-alpine tag lags Alpine security fixes. Upgrade in
+# place so published images pick up fixes such as busybox 1.38.0-r12
+# (CVE-2026-124747) without waiting for a new base tag.
+RUN apk upgrade --no-cache \
+ && chmod +x /docker-entrypoint-initdb.d/00-runtime-role.sh \
              /docker-entrypoint-initdb.d/03-demo-data.sh \
              /opt/nova/ensure-temporal-role.sh
