@@ -16,6 +16,7 @@ import {
   loadSdkGraphFromConfig,
   serializeSdkGraphToConfig,
 } from './sdk/adapter';
+import { workflowIcons } from './sdk/icons';
 import { workflowNodeTypes } from './sdk/nodeTypes';
 import LayoutDirectionToolbar from './LayoutDirectionToolbar';
 import type { BuilderError } from './unifiedAutomationDesigner.internals';
@@ -380,6 +381,7 @@ const UnifiedAutomationDesignerInner = forwardRef(function UnifiedAutomationDesi
           layoutDirection="RIGHT"
           theme={isDark ? 'dark' : 'light'}
           onThemeChange={(next) => setIsDark(next === 'dark')}
+          icons={workflowIcons}
           nodeTypes={workflowNodeTypes}
           initialNodes={loaded.error ? [] : loaded.nodes}
           initialEdges={loaded.error ? [] : loaded.edges}
