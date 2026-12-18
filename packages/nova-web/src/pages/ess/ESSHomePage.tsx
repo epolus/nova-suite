@@ -151,6 +151,7 @@ function ESSSearchBar() {
         </div>
         <input
           ref={inputRef}
+          autoFocus
           value={query}
           onChange={(e) => handleChange(e.target.value)}
           onFocus={() => setFocused(true)}
@@ -235,13 +236,23 @@ function ESSSearchBar() {
 }
 
 interface QuickCard {
-  labelKey: 'catalog' | 'requests' | 'knowledge';
+  labelKey: 'incident' | 'catalog' | 'requests' | 'knowledge';
   path: string;
   icon: React.ReactNode;
   color: string;
 }
 
 const quickCardDefs: QuickCard[] = [
+  {
+    labelKey: 'incident',
+    path: '/incidents/new',
+    color: 'bg-rose-500',
+    icon: (
+      <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m0 3.75h.008M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+  },
   {
     labelKey: 'catalog',
     path: '/catalog',
@@ -296,11 +307,11 @@ export default function ESSHomePage() {
             }}
           />
         </div>
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20 flex flex-col items-center text-center">
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-10 sm:pt-16 sm:pb-12 flex flex-col items-center text-center">
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">
             {greeting}
           </h1>
-          <p className="text-slate-400 text-base mb-10">
+          <p className="text-slate-400 text-base mb-8">
             {t('helpToday')}
           </p>
           <ESSSearchBar />
@@ -333,28 +344,6 @@ export default function ESSHomePage() {
           ))}
         </div>
       </section>
-
-      <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pb-12">
-        <div className="rounded-xl bg-blue-50 border border-blue-100 px-5 py-4 flex items-start gap-3 dark:bg-slate-900/40 dark:border-slate-700">
-          <svg className="w-5 h-5 text-blue-400 shrink-0 mt-0.5 dark:text-sky-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <div>
-            <p className="text-sm font-medium text-blue-800 dark:text-sky-100">{t('helpTitle')}</p>
-            <p className="text-sm text-blue-600 mt-0.5 dark:text-sky-200/90">
-              {t('helpBrowse')}{' '}
-              <button onClick={() => navigate('/knowledge')} className="underline font-medium hover:text-blue-800 dark:hover:text-white">
-                {t('helpKnowledgeLink')}
-              </button>{' '}
-              {t('helpMiddle')}{' '}
-              <button onClick={() => navigate('/catalog')} className="underline font-medium hover:text-blue-800 dark:hover:text-white">
-                {t('helpRequestLink')}
-              </button>{' '}
-              {t('helpEnd')}
-            </p>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
