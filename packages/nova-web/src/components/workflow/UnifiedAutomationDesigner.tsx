@@ -5,7 +5,6 @@ import {
   getStoreDataForIntegration,
   useChangesTrackerStore,
   useStore,
-  useWorkflowBuilderActions,
   WorkflowBuilder,
   type IntegrationDataFormat,
   type WorkflowBuilderIsValidConnection,
@@ -168,18 +167,6 @@ function SyncBridge({
   return null;
 }
 
-/** Keep Workflow Builder theme in sync with Nova Suite's dark-mode toggle. */
-function SdkThemeSync() {
-  const { isDark } = useTheme();
-  const { setTheme } = useWorkflowBuilderActions();
-
-  useEffect(() => {
-    setTheme(isDark ? 'dark' : 'light');
-  }, [isDark, setTheme]);
-
-  return null;
-}
-
 function FitViewBridge({
   canvasRootRef,
   fitToScreenRef,
@@ -233,6 +220,7 @@ const UnifiedAutomationDesignerInner = forwardRef(function UnifiedAutomationDesi
 ) {
   const t = useTranslations('components.unifiedAutomationDesigner');
   const tErrors = useTranslations('components.unifiedAutomationDesigner.errors');
+  const { isDark, setIsDark } = useTheme();
   const lastEmittedJsonRef = useRef('');
   const canvasRootRef = useRef<HTMLDivElement | null>(null);
   const fitToScreenRef = useRef<(() => void) | null>(null);
@@ -390,6 +378,8 @@ const UnifiedAutomationDesignerInner = forwardRef(function UnifiedAutomationDesi
           key={editorKey}
           name="automation"
           layoutDirection="RIGHT"
+          theme={isDark ? 'dark' : 'light'}
+          onThemeChange={(next) => setIsDark(next === 'dark')}
           nodeTypes={workflowNodeTypes}
           initialNodes={loaded.error ? [] : loaded.nodes}
           initialEdges={loaded.error ? [] : loaded.edges}
@@ -400,7 +390,6 @@ const UnifiedAutomationDesignerInner = forwardRef(function UnifiedAutomationDesi
           }}
         >
           <WorkflowBuilder.DefaultLayout />
-          <SdkThemeSync />
           <SyncBridge
             onApply={handleApplyFromSync}
             onError={setBuilderError}
