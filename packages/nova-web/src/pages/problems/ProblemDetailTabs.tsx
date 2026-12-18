@@ -74,7 +74,7 @@ export function ProblemIncidentsPanel({
       <div className="space-y-2">
         {linkedIncidents.map((li) => (
           <div key={li.incident_id} className="flex items-center gap-3 p-2.5 rounded-lg bg-gray-50">
-            <span className="text-sm font-medium text-indigo-700 shrink-0">{li.incident_number}</span>
+            <span className="text-sm font-medium text-primary shrink-0">{li.incident_number}</span>
             <span className="text-sm text-gray-800 flex-1 min-w-0 truncate">{li.incident_title}</span>
             <span className="text-xs text-gray-500 shrink-0">{li.relationship_type}</span>
             <Button variant="ghost" size="sm" onClick={() => unlinkIncident(li.incident_id)} className="text-red-500 hover:text-red-700 hover:bg-red-50 shrink-0">{tActions('remove')}</Button>
@@ -225,7 +225,7 @@ export function ProblemKnownErrorsPanel({
         <div className="space-y-2">
           {keForm.kb_article_id ? (
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-indigo-700 font-medium truncate">{keForm.kb_article_label}</span>
+              <span className="text-primary font-medium truncate">{keForm.kb_article_label}</span>
               <Button variant="ghost" size="sm" onClick={clearKbArticle} className="text-red-500 hover:text-red-700 shrink-0">{tActions('remove')}</Button>
             </div>
           ) : (
@@ -261,7 +261,7 @@ export function ProblemKnownErrorsPanel({
                 <p className="text-sm font-medium text-gray-900">{ke.title}</p>
                 <p className="text-xs text-gray-500">{ke.severity || 'n/a'} · {ke.tags.join(', ') || tProblems('noTags')}</p>
                 {ke.kb_article_id ? (
-                  <p className="text-xs text-indigo-700 mt-1">
+                  <p className="text-xs text-primary mt-1">
                     {tProblems('linkedKbArticle')}:{' '}
                     <Link to={`/knowledge?articleId=${ke.kb_article_id}`} className="hover:underline">
                       {ke.kb_article_number || ke.kb_article_id} — {ke.kb_article_title || ''}
@@ -278,7 +278,7 @@ export function ProblemKnownErrorsPanel({
                   <button
                     type="button"
                     onClick={() => setLinkingKeId(linkingKeId === ke.id ? null : ke.id)}
-                    className="text-xs text-indigo-600 hover:text-indigo-800 mt-1"
+                    className="text-xs text-primary hover:text-primary/80 mt-1"
                   >
                     {tProblems('linkKbArticle')}
                   </button>

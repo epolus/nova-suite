@@ -151,7 +151,7 @@ export default function ThemingPage() {
                   type="text"
                   value={form.app_name || ''}
                   onChange={(e) => setField('app_name', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   placeholder={t('appNamePlaceholder')}
                 />
                 <p className="text-xs text-gray-400 mt-1">{t('appNameHint')}</p>
@@ -162,7 +162,7 @@ export default function ThemingPage() {
                   type="text"
                   value={form.app_subtitle || ''}
                   onChange={(e) => setField('app_subtitle', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   placeholder={t('subtitlePlaceholder')}
                 />
                 <p className="text-xs text-gray-400 mt-1">{t('subtitleHint')}</p>
@@ -173,7 +173,7 @@ export default function ThemingPage() {
                   type="text"
                   value={form.catalog_currency || 'USD'}
                   onChange={(e) => setField('catalog_currency', normalizeCurrencyCode(e.target.value))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden uppercase"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden uppercase"
                   placeholder={t('catalogCurrencyPlaceholder')}
                   maxLength={8}
                 />

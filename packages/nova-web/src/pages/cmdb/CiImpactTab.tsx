@@ -21,7 +21,7 @@ export default function CiImpactTab({ impact, ciName }: {
           {impact.map((item, i) => (
             <div key={i} className="flex items-center gap-3 py-2 px-3 bg-gray-50 rounded-lg">
               <span className="text-xs font-mono text-gray-400 w-8">L{item.depth}</span>
-              <Link to={`/cmdb/${item.ci_id}`} className="text-sm text-indigo-600 font-medium hover:text-indigo-800">
+              <Link to={`/cmdb/${item.ci_id}`} className="text-sm text-primary font-medium hover:text-primary/80">
                 {item.ci_name}
               </Link>
               <Badge value={item.relationship_type} />

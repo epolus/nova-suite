@@ -90,7 +90,7 @@ export function LocationRefPicker({ id, name, ariaLabel, value, onChange, placeh
           onChange={(e) => { setInputText(e.target.value); if (!open) setOpen(true); }}
           onFocus={handleFocus}
           placeholder={placeholder || t('searchLocation')}
-          className="w-full px-3 py-2 pr-8 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+          className="w-full px-3 py-2 pr-8 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
         />
         {value && !open && (
           <button
@@ -115,8 +115,8 @@ export function LocationRefPicker({ id, name, ariaLabel, value, onChange, placeh
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleSelect(loc)}
-                className={`w-full text-left px-3 py-2.5 text-sm hover:bg-indigo-50 flex items-center justify-between border-b border-gray-50 last:border-0 transition-colors ${
-                  loc.id === value ? 'bg-indigo-50' : ''
+                className={`w-full text-left px-3 py-2.5 text-sm hover:bg-primary/10 flex items-center justify-between border-b border-gray-50 last:border-0 transition-colors ${
+                  loc.id === value ? 'bg-primary/10' : ''
                 }`}
               >
                 <span className="font-medium text-gray-900 truncate">{loc.name}</span>

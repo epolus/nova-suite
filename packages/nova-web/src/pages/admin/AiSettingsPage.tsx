@@ -124,7 +124,7 @@ export default function AiSettingsPage() {
                 ...prev,
                 ess_deflect_confidence_threshold: e.target.value,
               }))}
-              className="w-40 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+              className="w-40 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
             />
             <p className="mt-1 text-xs text-gray-500">{t('deflectThresholdHelp')}</p>
           </div>
@@ -134,7 +134,7 @@ export default function AiSettingsPage() {
               type="button"
               onClick={() => void handleSave()}
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+              className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
             >
               {saving ? tActions('saving') : tActions('save')}
             </button>

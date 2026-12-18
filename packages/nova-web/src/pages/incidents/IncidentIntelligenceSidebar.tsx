@@ -51,13 +51,13 @@ export function IncidentIntelligenceSidebar({ d }: { d: IncidentDetailState }) {
           <SimilarIncidentsSection incidents={similarIncidents} loading={loadingSidebar} onGoTo={goTo} />
           <KbSuggestionsSection articles={kbSuggestions} loading={loadingSidebar} onPreview={openKnowledgePreview} />
           {(previewLoading || previewError || previewArticle) && (
-            <section className="rounded-md border border-indigo-200 bg-indigo-50/40 p-3">
+            <section className="rounded-md border border-primary/30 bg-primary/10 p-3">
               <div className="flex items-center justify-between gap-2 mb-2">
-                <h5 className="text-xs font-semibold uppercase tracking-wide text-indigo-700">{tIncidents('knowledgePreview')}</h5>
+                <h5 className="text-xs font-semibold uppercase tracking-wide text-primary">{tIncidents('knowledgePreview')}</h5>
                 <button
                   type="button"
                   onClick={() => { setPreviewArticle(null); setPreviewError(''); }}
-                  className="text-xs text-indigo-600 hover:text-indigo-800"
+                  className="text-xs text-primary hover:text-primary/80"
                 >
                   {tActions('close')}
                 </button>
@@ -66,7 +66,7 @@ export function IncidentIntelligenceSidebar({ d }: { d: IncidentDetailState }) {
               {previewError && <p className="text-sm text-red-600">{previewError}</p>}
               {previewArticle && !previewLoading && (
                 <div className="space-y-2">
-                  <p className="text-xs font-mono text-indigo-600">{previewArticle.number}</p>
+                  <p className="text-xs font-mono text-primary">{previewArticle.number}</p>
                   <p className="text-sm font-semibold text-gray-900">{previewArticle.title}</p>
                   <div className="text-xs text-gray-700 whitespace-pre-wrap max-h-44 overflow-y-auto space-y-2">
                     {previewArticle.content
@@ -76,7 +76,7 @@ export function IncidentIntelligenceSidebar({ d }: { d: IncidentDetailState }) {
                           const alt = img[1] || 'attachment image';
                           const url = previewAttachmentUrls[img[2] || ''];
                           return url
-                            ? <img key={`img-${idx}`} src={url} alt={alt} className="max-w-full rounded-sm border border-indigo-100" />
+                            ? <img key={`img-${idx}`} src={url} alt={alt} className="max-w-full rounded-sm border border-primary/20" />
                             : <p key={`img-missing-${idx}`} className="text-gray-400">{tIncidents('imageNotAvailable', { alt })}</p>;
                         }
                         const link = line.match(/^\[([^\]]+)\]\(attachment:([^)]+)\)\s*$/);
@@ -85,7 +85,7 @@ export function IncidentIntelligenceSidebar({ d }: { d: IncidentDetailState }) {
                           const url = previewAttachmentUrls[link[2] || ''];
                           return url
                             ? (
-                              <a key={`link-${idx}`} href={url} target="_blank" rel="noreferrer" className="text-indigo-700 underline">
+                              <a key={`link-${idx}`} href={url} target="_blank" rel="noreferrer" className="text-primary underline">
                                 {label}
                               </a>
                             )
@@ -98,7 +98,7 @@ export function IncidentIntelligenceSidebar({ d }: { d: IncidentDetailState }) {
                   <button
                     type="button"
                     onClick={() => navigate(`/knowledge?articleId=${previewArticle.id}`)}
-                    className="text-xs font-medium text-indigo-700 hover:text-indigo-900"
+                    className="text-xs font-medium text-primary hover:text-primary"
                   >
                     {tIncidents('openFullArticle')}
                   </button>

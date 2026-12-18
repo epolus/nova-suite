@@ -145,7 +145,7 @@ export default function CatalogItemPage() {
         <PageHeader title={t('itemTitle')} description={t('itemNotFound')} />
         <Card>
           <p className="text-sm text-gray-500 mb-4">{error || t('itemUnavailable')}</p>
-          <Link to="/catalog" className="text-indigo-600 text-sm font-medium hover:text-indigo-800">
+          <Link to="/catalog" className="text-primary text-sm font-medium hover:text-primary/80">
             {t('backToCatalog')}
           </Link>
         </Card>
@@ -175,7 +175,7 @@ export default function CatalogItemPage() {
             {item.picture_storage_key && <CatalogImage itemId={item.id} />}
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs text-indigo-500 mb-1">{item.category_name}</p>
+                <p className="text-xs text-primary mb-1">{item.category_name}</p>
                 <h2 className="text-xl font-semibold text-gray-900">{item.name}</h2>
               </div>
               {item.approval_required && (
@@ -219,7 +219,7 @@ export default function CatalogItemPage() {
                 <select
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as CartItem['priority'])}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                 >
                   {PRIORITY_VALUES.map((value) => (
                     <option key={value} value={value}>{statusLabel(value)}</option>
@@ -233,7 +233,7 @@ export default function CatalogItemPage() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden resize-none"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden resize-none"
                   placeholder={t('notesPlaceholder')}
                 />
               </div>
@@ -256,7 +256,7 @@ export default function CatalogItemPage() {
                   type="button"
                   onClick={handleAddToCart}
                   className={`w-full px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                    added ? 'bg-green-100 text-green-700' : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                    added ? 'bg-green-100 text-green-700' : 'bg-primary text-primary-foreground hover:bg-primary/90'
                   }`}
                 >
                   {added ? t('addedToCart') : t('addToCart')}
@@ -273,7 +273,7 @@ export default function CatalogItemPage() {
                     <button
                       type="button"
                       onClick={() => navigate('/cart')}
-                      className="px-3 py-2 bg-indigo-50 text-indigo-700 rounded-lg text-xs font-medium hover:bg-indigo-100 transition-colors"
+                      className="px-3 py-2 bg-primary/10 text-primary rounded-lg text-xs font-medium hover:bg-primary/15 transition-colors"
                     >
                       {t('goToCart')}
                     </button>

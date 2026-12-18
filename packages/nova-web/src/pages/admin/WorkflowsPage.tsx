@@ -165,7 +165,7 @@ export default function WorkflowsPage() {
         action={
           <button
             onClick={() => navigate('/admin/workflows/editor')}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90"
           >
             {t('openEditor')}
           </button>
@@ -195,7 +195,7 @@ export default function WorkflowsPage() {
             value={searchQuery}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('searchPlaceholder')}
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
           />
         </div>
         <div className="flex gap-2 flex-wrap items-center">
@@ -205,7 +205,7 @@ export default function WorkflowsPage() {
               onClick={() => setFilter(s)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                 statusFilter === s
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >
@@ -253,7 +253,7 @@ export default function WorkflowsPage() {
                     >
                       <td className="px-4 py-3">
                         <div className="min-w-0">
-                          <p className="font-medium text-indigo-600 truncate max-w-xs" title={wf.workflowId}>{wf.workflowId}</p>
+                          <p className="font-medium text-primary truncate max-w-xs" title={wf.workflowId}>{wf.workflowId}</p>
                           <p className="text-xs text-gray-400 truncate max-w-xs" title={wf.runId}>{wf.runId.slice(0, 8)}...</p>
                         </div>
                       </td>
@@ -283,7 +283,7 @@ export default function WorkflowsPage() {
               <button
                 onClick={() => loadWorkflows(nextPageToken)}
                 disabled={loading}
-                className="px-4 py-2 text-sm font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                className="px-4 py-2 text-sm font-medium text-primary hover:text-primary/80 disabled:opacity-50"
               >
                 {loading ? tStates('loading') : t('loadMore')}
               </button>

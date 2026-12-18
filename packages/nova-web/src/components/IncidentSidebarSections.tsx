@@ -24,7 +24,7 @@ export function SimilarIncidentsSection({
           const inner = (
             <>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-mono text-indigo-600">{si.number}</span>
+                <span className="text-xs font-mono text-primary">{si.number}</span>
                 <Badge value={si.status} />
                 <span className="ml-auto text-xs text-gray-400">{t('score', { score: si.similarity_score })}</span>
               </div>
@@ -100,7 +100,7 @@ export function KbSuggestionsSection({
           const inner = (
             <>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-mono text-indigo-600">{article.number}</span>
+                <span className="text-xs font-mono text-primary">{article.number}</span>
                 {article.category_name && <span className="text-xs text-gray-500">{article.category_name}</span>}
                 <span className="ml-auto text-xs text-gray-400">{t('score', { score: Number(article.suggestion_score || 0).toFixed(1) })}</span>
               </div>

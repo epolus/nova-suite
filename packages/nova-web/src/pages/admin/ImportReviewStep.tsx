@@ -64,7 +64,7 @@ export default function ImportReviewStep({
             onClick={() => { setRowFilter(f.key); setRowPage(1); }}
             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
               rowFilter === f.key
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-primary text-primary-foreground'
                 : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
             }`}
           >
@@ -166,7 +166,7 @@ export default function ImportReviewStep({
         <button
           onClick={onCommit}
           disabled={committing || (validationResult.valid + validationResult.warnings) === 0}
-          className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+          className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
         >
           {committing ? t('committing') : t('commitRows', { count: validationResult.valid + validationResult.warnings })}
         </button>

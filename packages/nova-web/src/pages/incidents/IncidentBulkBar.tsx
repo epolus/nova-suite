@@ -36,13 +36,13 @@ export default function IncidentBulkBar({ selectedIds, onClear }: { selectedIds:
   };
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 bg-indigo-50 border border-indigo-200 rounded-xl mb-4 flex-wrap">
-      <span className="text-sm font-semibold text-indigo-900">{tList('selected', { count: selectedIds.length })}</span>
+    <div className="flex items-center gap-3 px-4 py-2.5 bg-primary/10 border border-primary/30 rounded-xl mb-4 flex-wrap">
+      <span className="text-sm font-semibold text-primary">{tList('selected', { count: selectedIds.length })}</span>
       <div className="flex items-center gap-2 flex-wrap">
         <select
           value={groupId}
           onChange={(e) => setGroupId(e.target.value)}
-          className="px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-indigo-500 outline-hidden"
+          className="px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-ring outline-hidden"
         >
           <option value="">{tMaster('assignToGroup')}</option>
           {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
@@ -62,7 +62,7 @@ export default function IncidentBulkBar({ selectedIds, onClear }: { selectedIds:
           </Button>
         )}
       </div>
-      <button onClick={clear} className="ml-auto text-xs text-indigo-600 hover:text-indigo-800 font-medium">
+      <button onClick={clear} className="ml-auto text-xs text-primary hover:text-primary/80 font-medium">
         {tMaster('clearSelection')}
       </button>
     </div>

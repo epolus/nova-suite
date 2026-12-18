@@ -44,7 +44,7 @@ function buildColumns(listParams: Record<string, string>, labels: ChangeListLabe
         <Link
           to={`/changes/${c.id}`}
           state={{ listParams }}
-          className="text-indigo-600 font-medium hover:text-indigo-800"
+          className="text-primary font-medium hover:text-primary/80"
           onClick={(e) => e.stopPropagation()}
         >
           {c.number}
@@ -137,7 +137,7 @@ export default function ChangesPage() {
         action={
           <div className="flex items-center gap-2">
             <Link to="/changes/calendar" className="px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">{tChanges('calendar')}</Link>
-            <Link to="/changes/new" className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">+ {tChanges('newChange')}</Link>
+            <Link to="/changes/new" className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90">+ {tChanges('newChange')}</Link>
           </div>
         }
       />
@@ -163,7 +163,7 @@ export default function ChangesPage() {
             <button
               key={s}
               onClick={() => setFilter('status', s === 'all' ? '' : s)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${status === s ? 'bg-indigo-600 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${status === s ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
             >
               {s === 'all' ? tList('allStatuses') : statusLabel(s)}
             </button>
@@ -174,7 +174,7 @@ export default function ChangesPage() {
             <button
               key={r}
               onClick={() => setFilter('risk_level', r === 'all' ? '' : r)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors capitalize ${risk === r ? 'bg-indigo-600 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors capitalize ${risk === r ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
             >
               {r === 'all' ? tList('allStatuses') : statusLabel(r)}
             </button>
@@ -194,8 +194,8 @@ export default function ChangesPage() {
         </div>
       </div>
       {isAgent && selectedIds.length > 0 && (
-        <div className="flex items-center gap-3 px-4 py-2.5 bg-indigo-50 border border-indigo-200 rounded-xl mb-4 flex-wrap">
-          <span className="text-sm font-semibold text-indigo-900">{tList('selected', { count: selectedIds.length })}</span>
+        <div className="flex items-center gap-3 px-4 py-2.5 bg-primary/10 border border-primary/30 rounded-xl mb-4 flex-wrap">
+          <span className="text-sm font-semibold text-primary">{tList('selected', { count: selectedIds.length })}</span>
           <div className="flex items-center gap-2 flex-wrap">
             {CHANGE_BULK_ACTIONS.map((action) => (
               confirmClose ? (
@@ -211,7 +211,7 @@ export default function ChangesPage() {
               )
             ))}
           </div>
-          <button onClick={() => { setSelectedIds([]); setConfirmClose(false); }} className="ml-auto text-xs text-indigo-600 hover:text-indigo-800 font-medium">
+          <button onClick={() => { setSelectedIds([]); setConfirmClose(false); }} className="ml-auto text-xs text-primary hover:text-primary/80 font-medium">
             {tMaster('clearSelection')}
           </button>
         </div>

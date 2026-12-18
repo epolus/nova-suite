@@ -339,7 +339,7 @@ export default function ReportBuilderPage() {
           {state.components.map((component, index) => (
             <Card
               key={component.id}
-              className={`border ${selectedComponentId === component.id ? 'border-indigo-300' : 'border-transparent'}`}
+              className={`border ${selectedComponentId === component.id ? 'border-primary/40' : 'border-transparent'}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <button

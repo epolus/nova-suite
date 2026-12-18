@@ -31,7 +31,7 @@ export function buildAlertColumns(labels: AlertListLabels): DataColumnDef<AlertL
       sortable: true,
       defaultVisible: true,
       render: (item) => (
-        <Link to={`/alerts/${item.id}`} className="text-indigo-600 font-medium hover:text-indigo-800" onClick={(e) => e.stopPropagation()}>
+        <Link to={`/alerts/${item.id}`} className="text-primary font-medium hover:text-primary/80" onClick={(e) => e.stopPropagation()}>
           {item.number}
         </Link>
       ),
@@ -83,7 +83,7 @@ export function buildAlertColumns(labels: AlertListLabels): DataColumnDef<AlertL
       sortable: true,
       defaultVisible: true,
       render: (item) => item.incident_id
-        ? <Link to={`/incidents/${item.incident_id}`} className="text-indigo-600 hover:text-indigo-800" onClick={(e) => e.stopPropagation()}>{item.incident_number}</Link>
+        ? <Link to={`/incidents/${item.incident_id}`} className="text-primary hover:text-primary/80" onClick={(e) => e.stopPropagation()}>{item.incident_number}</Link>
         : <span className="text-gray-400">{labels.emDash}</span>,
     },
     {

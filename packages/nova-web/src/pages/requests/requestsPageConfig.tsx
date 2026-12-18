@@ -25,7 +25,7 @@ export function buildColumns(listParams: Record<string, string>, labels: Request
         <Link
           to={`/requests/${req.id}`}
           state={{ listParams }}
-          className="text-indigo-600 font-medium hover:text-indigo-800"
+          className="text-primary font-medium hover:text-primary/80"
           onClick={(e) => e.stopPropagation()}
         >
           {req.number}

@@ -73,7 +73,7 @@ export default function AssetsPage() {
       key: 'asset_tag',
       label: t('assetTag'),
       sortable: true,
-      render: (asset) => <span className="font-medium text-indigo-700">{asset.asset_tag}</span>,
+      render: (asset) => <span className="font-medium text-primary">{asset.asset_tag}</span>,
     },
     {
       key: 'name',
@@ -107,7 +107,7 @@ export default function AssetsPage() {
         <Link
           to={`/cmdb/${asset.linked_ci_id}`}
           onClick={(event) => event.stopPropagation()}
-          className="text-indigo-700 hover:underline"
+          className="text-primary hover:underline"
         >
           {asset.linked_ci_name || asset.linked_ci_id}
         </Link>
@@ -131,7 +131,7 @@ export default function AssetsPage() {
         title={t('title')}
         description={t('description')}
         action={
-          <Link to="/assets/new" className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors">
+          <Link to="/assets/new" className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors">
             {t('newAsset')}
           </Link>
         }

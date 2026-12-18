@@ -26,7 +26,7 @@ export default function EssNavItems({
               vertical ? 'w-full px-3 py-2.5' : 'px-3 py-2 whitespace-nowrap'
             } ${
               isActive
-                ? 'bg-indigo-50 text-indigo-700'
+                ? 'bg-primary/10 text-primary'
                 : 'text-gray-500 hover:text-gray-900 hover:bg-gray-100'
             }`
           }

@@ -85,7 +85,7 @@ export function TaskCard({
           {canAssign && (
             <button
               onClick={() => onAssign(task.id)}
-              className="text-xs text-indigo-600 hover:text-indigo-800 font-medium mb-2 block"
+              className="text-xs text-primary hover:text-primary/80 font-medium mb-2 block"
             >
               {tRequests('assignToMe')}
             </button>
@@ -95,7 +95,7 @@ export function TaskCard({
             onChange={(e) => onNoteChange(e.target.value)}
             placeholder={tRequests('notesOptionalShort')}
             rows={1}
-            className="w-full px-2 py-1.5 border border-gray-200 rounded-sm text-xs focus:ring-1 focus:ring-indigo-500 outline-hidden resize-none mb-2"
+            className="w-full px-2 py-1.5 border border-gray-200 rounded-sm text-xs focus:ring-1 focus:ring-ring outline-hidden resize-none mb-2"
           />
           {canApprove ? (
             <div className="flex gap-2">
@@ -133,7 +133,7 @@ export function TaskCard({
               <button
                 onClick={() => onComplete(task.id, 'completed', taskNote || undefined)}
                 disabled={actionLoading}
-                className="flex-1 px-3 py-1.5 bg-indigo-600 text-white rounded-sm text-xs font-medium hover:bg-indigo-700 disabled:opacity-50"
+                className="flex-1 px-3 py-1.5 bg-primary text-primary-foreground rounded-sm text-xs font-medium hover:bg-primary/90 disabled:opacity-50"
               >
                 {tRequests('markComplete')}
               </button>

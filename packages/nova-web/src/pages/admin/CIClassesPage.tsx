@@ -220,7 +220,7 @@ export default function CIClassesPage() {
 
     return (
       <div key={cls.id}>
-        <div className={node.depth > 0 ? 'ml-4 sm:ml-8 border-l border-indigo-100 pl-3 sm:pl-4' : ''}>
+        <div className={node.depth > 0 ? 'ml-4 sm:ml-8 border-l border-primary/20 pl-3 sm:pl-4' : ''}>
           <Card className={`relative group mb-3 ${active ? '' : 'opacity-60'} ${hit ? '' : 'bg-gray-50'}`}>
             <div className="flex items-start gap-3">
               {kids > 0 ? (
@@ -239,7 +239,7 @@ export default function CIClassesPage() {
               <span className="text-gray-600 mt-0.5"><CiClassIcon name={cls.icon} className="w-7 h-7" /></span>
               <div className="flex-1 min-w-0">
                 {ancestors.length > 0 ? (
-                  <p className="text-xs text-indigo-600 mb-1">{t('childOf', { parent: ancestors.join(' / ') })}</p>
+                  <p className="text-xs text-primary mb-1">{t('childOf', { parent: ancestors.join(' / ') })}</p>
                 ) : (
                   <p className="text-xs text-gray-400 mb-1">{t('topLevel')}</p>
                 )}
@@ -252,7 +252,7 @@ export default function CIClassesPage() {
                     {active ? tStates('active') : tStates('inactive')}
                   </span>
                   {kids > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-medium">
+                    <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-medium">
                       {t('childCount', { count: kids })}
                     </span>
                   )}
@@ -276,12 +276,12 @@ export default function CIClassesPage() {
                     <p className="text-xs font-medium text-gray-500 mb-1">{t('children')}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {classes.filter((child) => child.parent_class === cls.id).map((child) => (
-                        <span key={child.id} className="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-50 rounded-sm text-xs text-indigo-700">
+                        <span key={child.id} className="inline-flex items-center gap-1 px-2 py-0.5 bg-primary/10 rounded-sm text-xs text-primary">
                           <CiClassIcon name={child.icon} className="w-3.5 h-3.5" />
                           {child.display_name}
-                          <span className="text-indigo-400">{t('ciCount', { count: child.ci_count ?? 0 })}</span>
+                          <span className="text-primary">{t('ciCount', { count: child.ci_count ?? 0 })}</span>
                           {!isClassActive(child) && (
-                            <span className="text-indigo-300">{tStates('inactive')}</span>
+                            <span className="text-primary">{tStates('inactive')}</span>
                           )}
                         </span>
                       ))}
@@ -326,14 +326,14 @@ export default function CIClassesPage() {
               <button
                 type="button"
                 onClick={() => openEdit(cls)}
-                className="px-2.5 py-1 bg-white border border-gray-200 rounded-md text-xs text-indigo-600 hover:bg-indigo-50"
+                className="px-2.5 py-1 bg-white border border-gray-200 rounded-md text-xs text-primary hover:bg-primary/10"
               >
                 {tActions('edit')}
               </button>
               <button
                 type="button"
                 onClick={() => openNew(cls.id)}
-                className="px-2.5 py-1 bg-white border border-gray-200 rounded-md text-xs text-indigo-600 hover:bg-indigo-50"
+                className="px-2.5 py-1 bg-white border border-gray-200 rounded-md text-xs text-primary hover:bg-primary/10"
               >
                 {t('addChild')}
               </button>
@@ -370,7 +370,7 @@ export default function CIClassesPage() {
           <button
             type="button"
             onClick={() => openNew()}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             {t('newClass')}
           </button>

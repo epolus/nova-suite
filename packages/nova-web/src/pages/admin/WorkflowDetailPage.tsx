@@ -30,9 +30,9 @@ const EVENT_COLORS: Record<string, string> = {
   WorkflowExecutionCancelRequested: 'bg-orange-400',
   WorkflowExecutionSignaled: 'bg-purple-500',
   WorkflowExecutionContinuedAsNew: 'bg-purple-400',
-  ActivityTaskScheduled: 'bg-indigo-300',
-  ActivityTaskStarted: 'bg-indigo-400',
-  ActivityTaskCompleted: 'bg-indigo-500',
+  ActivityTaskScheduled: 'bg-primary/40',
+  ActivityTaskStarted: 'bg-primary/50',
+  ActivityTaskCompleted: 'bg-primary',
   ActivityTaskFailed: 'bg-red-400',
   ActivityTaskTimedOut: 'bg-yellow-400',
   ActivityTaskCancelled: 'bg-gray-300',
@@ -222,7 +222,7 @@ export default function WorkflowDetailPage() {
                   <dd className="mt-0.5">
                     <button
                       onClick={() => navigate(`/admin/workflows/${encodeURIComponent(detail.parentExecution!.workflowId)}/${encodeURIComponent(detail.parentExecution!.runId)}`)}
-                      className="text-indigo-600 hover:text-indigo-800 font-mono text-xs"
+                      className="text-primary hover:text-primary/80 font-mono text-xs"
                     >
                       {detail.parentExecution.workflowId}
                     </button>
@@ -309,7 +309,7 @@ export default function WorkflowDetailPage() {
               <button
                 onClick={loadMoreHistory}
                 disabled={historyLoading}
-                className="text-sm font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                className="text-sm font-medium text-primary hover:text-primary/80 disabled:opacity-50"
               >
                 {historyLoading ? tStates('loading') : t('loadMoreEvents')}
               </button>
@@ -337,7 +337,7 @@ export default function WorkflowDetailPage() {
                     value={actionReason}
                     onChange={(e) => setActionReason(e.target.value)}
                     placeholder={t('reasonPlaceholder')}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   />
                 </div>
               )}

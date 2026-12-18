@@ -89,7 +89,7 @@ export default function UserDetailForm({
     [t],
   );
 
-  const inputCls = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden';
+  const inputCls = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden';
   const selectCls = `${inputCls} bg-white`;
 
   return (
@@ -290,14 +290,14 @@ export default function UserDetailForm({
                   onClick={() => toggleRole(role.id)}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all border ${
                     selected
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-white text-gray-600 border-gray-200 hover:border-indigo-300 hover:text-indigo-600'
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-white text-gray-600 border-gray-200 hover:border-primary/40 hover:text-primary'
                   }`}
                 >
                   {selected && <span className="mr-1">&#10003;</span>}
                   {role.name}
                   {role.description && (
-                    <span className={`ml-1 ${selected ? 'text-indigo-200' : 'text-gray-400'}`}>
+                    <span className={`ml-1 ${selected ? 'text-primary-foreground/80' : 'text-gray-400'}`}>
                       -- {role.description}
                     </span>
                   )}
@@ -313,7 +313,7 @@ export default function UserDetailForm({
                   {currentUser.roles.length > 0 ? currentUser.roles.map((name) => (
                     <span
                       key={`direct-${name}`}
-                      className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100"
+                      className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20"
                     >
                       {name}
                     </span>

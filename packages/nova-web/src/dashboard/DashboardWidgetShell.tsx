@@ -49,7 +49,7 @@ export default function DashboardWidgetShell({
     <div
       className={`h-full flex flex-col rounded-xl shadow-xs overflow-hidden transition-all duration-150 ${
         isStat ? `dashboard-widget-stat ${accentClass}` : 'dashboard-widget-panel'
-      } ${editMode ? 'ring-2 ring-indigo-400/50 shadow-md' : ''}`}
+      } ${editMode ? 'ring-2 ring-primary/40/50 shadow-md' : ''}`}
     >
       {(editMode || !isStat) && (
         <div
@@ -68,7 +68,7 @@ export default function DashboardWidgetShell({
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {!editMode && def?.viewAllLink && (
-              <Link to={def.viewAllLink} className="text-xs font-medium text-indigo-600 hover:text-indigo-800 dark:text-indigo-400">
+              <Link to={def.viewAllLink} className="text-xs font-medium text-primary hover:text-primary/80 dark:text-primary">
                 {tDash('viewAll')}
                 {instance.type === 'list.changes_pending' && changeStats && changeStats.pending_approval > 0 && (
                   <span className="ml-1.5 px-1.5 py-0.5 text-[10px] bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 rounded-full font-semibold">

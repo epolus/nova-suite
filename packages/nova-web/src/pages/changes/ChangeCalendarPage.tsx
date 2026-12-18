@@ -242,7 +242,7 @@ export default function ChangeCalendarPage() {
                       'min-h-[90px] p-1.5 border-b border-r border-gray-100 cursor-pointer transition-colors',
                       i % 7 === 6 ? 'border-r-0' : '',
                       i >= 35 ? 'border-b-0' : '',
-                      isSelected ? 'bg-indigo-50/70' : isBlackout ? 'bg-red-50' : isWeekend ? 'bg-gray-50/50' : 'bg-white',
+                      isSelected ? 'bg-primary/10' : isBlackout ? 'bg-red-50' : isWeekend ? 'bg-gray-50/50' : 'bg-white',
                       !isSelected && 'hover:bg-gray-50',
                     ].filter(Boolean).join(' ')}
                   >

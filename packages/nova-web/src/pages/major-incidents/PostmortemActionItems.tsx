@@ -178,10 +178,10 @@ export function PostmortemActionItems({
             <p className="font-medium text-gray-900">{item.title}</p>
             <div className="flex flex-wrap gap-3 mt-1 text-xs">
               {item.problem_id && (
-                <Link to={`/problems/${item.problem_id}`} className="text-indigo-700 hover:underline">{t('openProblem')}</Link>
+                <Link to={`/problems/${item.problem_id}`} className="text-primary hover:underline">{t('openProblem')}</Link>
               )}
               {item.change_id && (
-                <Link to={`/changes/${item.change_id}`} className="text-indigo-700 hover:underline">{t('openChange')}</Link>
+                <Link to={`/changes/${item.change_id}`} className="text-primary hover:underline">{t('openChange')}</Link>
               )}
               {item.id && (item.improvement_id || canManage) && (
                 <ImprovementSourceLink

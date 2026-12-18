@@ -45,7 +45,7 @@ export function ColumnFilterInput({
 
 export function SortIcon({ active, dir }: { active: boolean; dir?: SortDir }) {
   return (
-    <svg className={`w-3.5 h-3.5 ${active ? 'text-indigo-600' : 'text-gray-300'}`} viewBox="0 0 14 14" fill="currentColor">
+    <svg className={`w-3.5 h-3.5 ${active ? 'text-primary' : 'text-gray-300'}`} viewBox="0 0 14 14" fill="currentColor">
       {(!active || dir === 'asc') && (
         <path d="M7 2L11 7H3L7 2Z" opacity={active && dir === 'asc' ? 1 : 0.4} />
       )}
@@ -114,7 +114,7 @@ export function ColumnPicker<T>({
                 aria-label={col.label}
                 checked={visibleColumns.includes(col.key)}
                 onChange={() => toggle(col.key)}
-                className="rounded-sm border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                className="rounded-sm border-gray-300 text-primary focus:ring-ring"
               />
               {col.label}
             </label>

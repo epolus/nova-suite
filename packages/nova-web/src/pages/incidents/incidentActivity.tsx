@@ -192,7 +192,7 @@ function JournalForm({
         ) : (
           <span className="text-xs text-gray-400">{tIncidents('journalForm.comment')}</span>
         )}
-        <button type="submit" disabled={!content.trim()} className="ml-auto px-3 py-1 bg-indigo-600 text-white rounded-sm text-xs font-medium hover:bg-indigo-700 disabled:opacity-40">{tIncidents('journalForm.post')}</button>
+        <button type="submit" disabled={!content.trim()} className="ml-auto px-3 py-1 bg-primary text-primary-foreground rounded-sm text-xs font-medium hover:bg-primary/90 disabled:opacity-40">{tIncidents('journalForm.post')}</button>
       </div>
     </form>
   );

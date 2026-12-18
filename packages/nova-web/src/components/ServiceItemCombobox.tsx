@@ -259,7 +259,7 @@ export default function ServiceItemCombobox({
                   onMouseEnter={() => setHighlightIdx(idx)}
                   onClick={() => pick(item.id)}
                   className={`flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-sm transition-colors ${
-                    active ? 'bg-indigo-50 text-indigo-900' : 'text-gray-900 hover:bg-gray-50'
+                    active ? 'bg-primary/10 text-primary' : 'text-gray-900 hover:bg-gray-50'
                   }`}
                 >
                   <span className="flex w-full min-w-0 items-center gap-2">

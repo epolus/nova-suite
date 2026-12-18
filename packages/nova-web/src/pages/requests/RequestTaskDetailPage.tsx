@@ -131,7 +131,7 @@ export default function RequestTaskDetailPage() {
             </Link>
             <button
               onClick={() => navigate(`/requests/${task.request_id}`)}
-              className="px-3 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
+              className="px-3 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90"
             >
               {tRequests('openRequest')}
             </button>
@@ -155,7 +155,7 @@ export default function RequestTaskDetailPage() {
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Link
                   to={`/requests/${task.request_id}`}
-                  className="font-semibold text-indigo-600 hover:text-indigo-800"
+                  className="font-semibold text-primary hover:text-primary/80"
                 >
                   {task.request_number}
                 </Link>
@@ -188,7 +188,7 @@ export default function RequestTaskDetailPage() {
             <div>
               <span className="text-gray-500">{tRequests('request')}</span>
               <div className="font-medium">
-                <Link to={`/requests/${task.request_id}`} className="text-indigo-600 hover:text-indigo-800">
+                <Link to={`/requests/${task.request_id}`} className="text-primary hover:text-primary/80">
                   {task.request_number}
                 </Link>
               </div>
@@ -206,7 +206,7 @@ export default function RequestTaskDetailPage() {
                 <button
                   onClick={handleAssign}
                   disabled={actionLoading}
-                  className="px-3 py-1.5 text-xs font-medium text-indigo-600 border border-indigo-200 rounded-md hover:bg-indigo-50 disabled:opacity-50"
+                  className="px-3 py-1.5 text-xs font-medium text-primary border border-primary/30 rounded-md hover:bg-primary/10 disabled:opacity-50"
                 >
                   {tRequests('assignToMe')}
                 </button>
@@ -248,7 +248,7 @@ export default function RequestTaskDetailPage() {
                   <button
                     onClick={() => handleComplete('completed')}
                     disabled={actionLoading}
-                    className="px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50"
+                    className="px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
                   >
                     {tRequests('complete')}
                   </button>

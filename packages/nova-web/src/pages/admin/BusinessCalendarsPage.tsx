@@ -161,7 +161,7 @@ export default function BusinessCalendarsPage() {
           !isFormOpen ? (
             <button
               onClick={startCreate}
-              className="px-4 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+              className="px-4 py-2.5 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
             >
               {t('newCalendar')}
             </button>
@@ -205,7 +205,7 @@ export default function BusinessCalendarsPage() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-sm font-medium text-gray-800">{t('businessHours')}</h3>
-              <button type="button" onClick={addHour} className="text-xs text-indigo-600 hover:underline">
+              <button type="button" onClick={addHour} className="text-xs text-primary hover:underline">
                 {t('addHour')}
               </button>
             </div>
@@ -245,7 +245,7 @@ export default function BusinessCalendarsPage() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-sm font-medium text-gray-800">{t('holidays')}</h3>
-              <button type="button" onClick={addHoliday} className="text-xs text-indigo-600 hover:underline">
+              <button type="button" onClick={addHoliday} className="text-xs text-primary hover:underline">
                 {t('addHoliday')}
               </button>
             </div>
@@ -279,7 +279,7 @@ export default function BusinessCalendarsPage() {
             <button
               onClick={handleSave}
               disabled={saving || !form.name.trim()}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+              className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
             >
               {saving ? tActions('saving') : tActions('save')}
             </button>
@@ -305,7 +305,7 @@ export default function BusinessCalendarsPage() {
                     <div className="font-medium text-gray-900">
                       {cal.name}
                       {cal.is_default && (
-                        <span className="ml-2 text-xs font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">
+                        <span className="ml-2 text-xs font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-full">
                           {t('defaultBadge')}
                         </span>
                       )}
@@ -315,7 +315,7 @@ export default function BusinessCalendarsPage() {
                   <div className="flex gap-2">
                     <button
                       onClick={() => startEdit(cal)}
-                      className="px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 rounded-lg hover:bg-indigo-100"
+                      className="px-3 py-1.5 text-xs font-medium text-primary bg-primary/10 rounded-lg hover:bg-primary/15"
                     >
                       {tActions('edit')}
                     </button>

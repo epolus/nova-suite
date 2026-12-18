@@ -123,7 +123,7 @@ export default function SlaConfigPage() {
           !isFormOpen ? (
             <button
               onClick={startCreate}
-              className="px-4 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+              className="px-4 py-2.5 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
             >
               {t('newSla')}
             </button>
@@ -138,7 +138,7 @@ export default function SlaConfigPage() {
           <button
             onClick={() => setFilterProcess('all')}
             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              filterProcess === 'all' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              filterProcess === 'all' ? 'bg-primary text-primary-foreground' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
           >
             {t('allCount', { count: definitions.length })}
@@ -150,7 +150,7 @@ export default function SlaConfigPage() {
                 key={pt.value}
                 onClick={() => setFilterProcess(pt.value)}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                  filterProcess === pt.value ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  filterProcess === pt.value ? 'bg-primary text-primary-foreground' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
               >
                 {pt.label} ({count})

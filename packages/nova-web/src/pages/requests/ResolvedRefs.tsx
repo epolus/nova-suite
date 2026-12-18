@@ -12,7 +12,7 @@ export function ResolvedCmdbRef({ ciId }: { ciId: string }) {
     }).catch(() => {});
   }, [ciId]);
   return (
-    <Link to={`/cmdb/${ciId}`} className="text-indigo-600 hover:text-indigo-800 hover:underline">
+    <Link to={`/cmdb/${ciId}`} className="text-primary hover:text-primary/80 hover:underline">
       {label}
     </Link>
   );

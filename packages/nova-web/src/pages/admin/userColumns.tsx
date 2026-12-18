@@ -32,7 +32,7 @@ export function buildUserColumns(
         const showSubtitle = fullName && fullName !== u.display_name;
         return (
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-sm font-bold shrink-0">
+            <div className="w-8 h-8 rounded-full bg-primary/15 text-primary flex items-center justify-center text-sm font-bold shrink-0">
               {(u.first_name || u.display_name).charAt(0)}
             </div>
             <div className="min-w-0">

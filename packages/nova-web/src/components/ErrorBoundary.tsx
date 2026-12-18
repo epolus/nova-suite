@@ -44,7 +44,7 @@ export default class ErrorBoundary extends Component<Props, State> {
         {!widget && (
           <button
             type="button"
-            className="mt-4 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
+            className="mt-4 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary/90"
             onClick={() => this.setState({ error: null })}
           >
             Try again

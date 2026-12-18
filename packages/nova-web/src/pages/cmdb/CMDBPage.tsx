@@ -154,7 +154,7 @@ export default function CMDBPage() {
         action={canCreate ? (
           <button
             onClick={() => navigate('/cmdb/new')}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             + {tCmdb('newCiShort')}
           </button>
@@ -221,8 +221,8 @@ export default function CMDBPage() {
       </div>
 
       {isAgent && CMDB_BULK_ACTIONS.length > 0 && selectedIds.length > 0 && (
-        <div className="flex items-center gap-3 px-4 py-2.5 bg-indigo-50 border border-indigo-200 rounded-xl mb-4 flex-wrap">
-          <span className="text-sm font-semibold text-indigo-900">{tList('selected', { count: selectedIds.length })}</span>
+        <div className="flex items-center gap-3 px-4 py-2.5 bg-primary/10 border border-primary/30 rounded-xl mb-4 flex-wrap">
+          <span className="text-sm font-semibold text-primary">{tList('selected', { count: selectedIds.length })}</span>
           <div className="flex items-center gap-2 flex-wrap">
             {CMDB_BULK_ACTIONS.map((action) => (
               <Button
@@ -240,7 +240,7 @@ export default function CMDBPage() {
               </Button>
             ))}
           </div>
-          <button onClick={() => setSelectedIds([])} className="ml-auto text-xs text-indigo-600 hover:text-indigo-800 font-medium">
+          <button onClick={() => setSelectedIds([])} className="ml-auto text-xs text-primary hover:text-primary/80 font-medium">
             {tMaster('clearSelection')}
           </button>
         </div>

@@ -118,7 +118,7 @@ export default function RequestTasksTab({ filterKey }: Props) {
       label: t('columns.number'),
       sortable: true,
       defaultVisible: true,
-      render: (t) => <span className="font-mono text-sm text-indigo-600 font-medium">{t.number}</span>,
+      render: (t) => <span className="font-mono text-sm text-primary font-medium">{t.number}</span>,
     },
     {
       key: 'name',
@@ -158,7 +158,7 @@ export default function RequestTasksTab({ filterKey }: Props) {
       render: (t) => (
         <Link
           to={`/requests/${t.request_id}`}
-          className="text-indigo-600 font-medium hover:text-indigo-800 text-sm"
+          className="text-primary font-medium hover:text-primary/80 text-sm"
           onClick={(e) => e.stopPropagation()}
         >
           {t.request_number}
@@ -233,7 +233,7 @@ export default function RequestTasksTab({ filterKey }: Props) {
           <button
             onClick={(e) => { e.stopPropagation(); handleAssign(task); }}
             disabled={isLoading}
-            className="px-2.5 py-1 text-xs font-medium text-indigo-600 border border-indigo-200 rounded-md hover:bg-indigo-50 disabled:opacity-50 whitespace-nowrap"
+            className="px-2.5 py-1 text-xs font-medium text-primary border border-primary/30 rounded-md hover:bg-primary/10 disabled:opacity-50 whitespace-nowrap"
           >
             {t('assignToMe')}
           </button>
@@ -280,7 +280,7 @@ export default function RequestTasksTab({ filterKey }: Props) {
             <button
               onClick={(e) => { e.stopPropagation(); handleComplete(task, 'completed'); }}
               disabled={isLoading}
-              className="px-2.5 py-1 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap"
+              className="px-2.5 py-1 text-xs font-medium bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 whitespace-nowrap"
             >
               {t('complete')}
             </button>
@@ -307,7 +307,7 @@ export default function RequestTasksTab({ filterKey }: Props) {
               onClick={() => setFilter('status', s)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                 statusFilter === s
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >

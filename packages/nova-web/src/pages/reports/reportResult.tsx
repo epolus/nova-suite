@@ -85,7 +85,7 @@ function ReportWidgetFrame({
   children: ReactNode;
 }) {
   return (
-    <Card className={cn('flex h-full flex-col overflow-hidden', arranging && 'ring-2 ring-indigo-400/50 shadow-md')}>
+    <Card className={cn('flex h-full flex-col overflow-hidden', arranging && 'ring-2 ring-primary/40/50 shadow-md')}>
       <CardHeader
         className={cn(
           'shrink-0 space-y-1 p-4',

@@ -176,7 +176,7 @@ export default function RequestDetail() {
           <p className="text-sm text-gray-700 mb-4">
             {loadError || tRequests('notFoundMessage')}
           </p>
-          <Link to="/requests" className="text-indigo-600 text-sm font-medium hover:text-indigo-800">
+          <Link to="/requests" className="text-primary text-sm font-medium hover:text-primary/80">
             &larr; {tRequests('backToMyRequests')}
           </Link>
         </Card>
@@ -303,7 +303,7 @@ export default function RequestDetail() {
               {/* Progress bar */}
               <div className="w-full h-2 bg-gray-100 rounded-full mb-6 overflow-hidden">
                 <div
-                  className="h-full bg-indigo-600 rounded-full transition-all duration-500"
+                  className="h-full bg-primary rounded-full transition-all duration-500"
                   style={{ width: `${totalActive > 0 ? (completedCount / totalActive) * 100 : 0}%` }}
                 />
               </div>
@@ -319,7 +319,7 @@ export default function RequestDetail() {
                     <div key={order} className={`rounded-xl border overflow-hidden ${groupDone ? 'border-green-200' : 'border-gray-200'}`}>
                       <div className={`px-4 py-2 flex items-center gap-2 ${groupDone ? 'bg-green-50' : 'bg-gray-50'} border-b border-gray-200`}>
                         <span className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center ${
-                          groupDone ? 'bg-green-600 text-white' : 'bg-indigo-600 text-white'
+                          groupDone ? 'bg-green-600 text-white' : 'bg-primary text-primary-foreground'
                         }`}>{order}</span>
                         <span className="text-xs font-medium text-gray-500">
                           {tRequests('step', { order })}{isParallel ? ` ${tRequests('parallelTasks', { count: group.length })}` : ''}

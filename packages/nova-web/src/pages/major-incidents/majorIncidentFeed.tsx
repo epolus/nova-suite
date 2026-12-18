@@ -72,7 +72,7 @@ export function majorIncidentEventToFeedItem(
             <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
               <Link
                 to={`/incidents/${payload.primary_incident_id}`}
-                className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+                className="text-primary dark:text-primary hover:underline font-medium"
               >
                 {t('events.promotionRequested.viewSourceIncident')}
               </Link>
@@ -150,7 +150,7 @@ export function majorIncidentEventToFeedItem(
               <p className="text-sm text-gray-600 dark:text-gray-300">
                 <Link
                   to={`/major-incidents/${opts.majorIncidentId}/postmortem`}
-                  className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+                  className="text-primary dark:text-primary hover:underline font-medium"
                 >
                   {t('events.resolved.openPostmortem')}
                 </Link>
@@ -169,7 +169,7 @@ export function majorIncidentEventToFeedItem(
             <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
               <Link
                 to={`/major-incidents/${opts.majorIncidentId}/postmortem`}
-                className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+                className="text-primary dark:text-primary hover:underline font-medium"
               >
                 {t('events.postmortemPublished.viewPostmortem')}
               </Link>
@@ -192,7 +192,7 @@ export function majorIncidentEventToFeedItem(
         meta: metaLine(actor, number || undefined),
         body: recordId ? (
           <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-            <Link to={kind === 'change' ? `/changes/${recordId}` : `/problems/${recordId}`} className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium">
+            <Link to={kind === 'change' ? `/changes/${recordId}` : `/problems/${recordId}`} className="text-primary dark:text-primary hover:underline font-medium">
               {number || t('events.postmortemFollowUp.open')}
             </Link>
           </p>

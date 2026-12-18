@@ -224,7 +224,7 @@ export default function ReportViewerPage() {
       />
 
       {arranging && (
-        <div className="mb-4 rounded-lg border border-indigo-200 bg-indigo-50/80 px-4 py-3 text-sm text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-200">
+        <div className="mb-4 rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-primary dark:border-primary/40 dark:bg-primary/15 dark:text-primary-foreground/80">
           {t('arrangeHint')}
         </div>
       )}

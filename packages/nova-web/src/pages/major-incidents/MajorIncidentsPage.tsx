@@ -61,7 +61,7 @@ function buildColumns(
         <Link
           to={`/major-incidents/${row.id}`}
           state={{ listParams }}
-          className="text-indigo-600 font-medium hover:text-indigo-800"
+          className="text-primary font-medium hover:text-primary/80"
           onClick={(e) => e.stopPropagation()}
         >
           {row.number}
@@ -78,7 +78,7 @@ function buildColumns(
         <Link
           to={`/major-incidents/${row.id}`}
           state={{ listParams }}
-          className="text-indigo-600 font-medium hover:text-indigo-800"
+          className="text-primary font-medium hover:text-primary/80"
           onClick={(e) => e.stopPropagation()}
         >
           {row.title}
@@ -198,7 +198,7 @@ export default function MajorIncidentsPage() {
               type="button"
               onClick={() => setFilter('status', s === 'active' ? '' : s)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors capitalize ${
-                statusFilter === s ? 'bg-indigo-600 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+                statusFilter === s ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >
               {s === 'active' ? tStates('active') : s === 'all' ? tStates('all') : statusLabelFn(s)}

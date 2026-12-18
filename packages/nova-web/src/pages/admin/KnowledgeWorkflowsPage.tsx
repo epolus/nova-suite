@@ -178,7 +178,7 @@ export default function KnowledgeWorkflowsPage() {
         action={
           <button
             onClick={() => setEditingId('new')}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90"
           >
             {t('newWorkflow')}
           </button>
@@ -189,19 +189,19 @@ export default function KnowledgeWorkflowsPage() {
         <Card className="lg:col-span-1">
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm font-semibold text-gray-900">{t('categoriesSection')}</p>
-            <button onClick={startNewCategory} className="text-xs text-indigo-600 hover:text-indigo-800">
+            <button onClick={startNewCategory} className="text-xs text-primary hover:text-primary/80">
               {t('newCategory')}
             </button>
           </div>
           <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
             {categories.map((c) => (
-              <div key={c.id} className={`p-2.5 rounded-sm border ${editingCategoryId === c.id ? 'border-indigo-300 bg-indigo-50' : 'border-gray-200'}`}>
+              <div key={c.id} className={`p-2.5 rounded-sm border ${editingCategoryId === c.id ? 'border-primary/40 bg-primary/10' : 'border-gray-200'}`}>
                 <button className="w-full text-left" onClick={() => startEditCategory(c.id)}>
                   <p className="text-sm font-medium text-gray-900">{categoryLabelById.get(c.id) || c.name}</p>
                   <p className="text-xs text-gray-500">{c.is_active ? tStates('active') : tStates('inactive')}</p>
                 </button>
                 <div className="mt-1.5 flex items-center gap-2">
-                  <button onClick={() => startEditCategory(c.id)} className="text-xs text-indigo-600 hover:text-indigo-800">{tActions('edit')}</button>
+                  <button onClick={() => startEditCategory(c.id)} className="text-xs text-primary hover:text-primary/80">{tActions('edit')}</button>
                   <button onClick={() => deleteCategory(c.id)} className="text-xs text-red-600 hover:text-red-800">{tActions('delete')}</button>
                 </div>
               </div>
@@ -262,7 +262,7 @@ export default function KnowledgeWorkflowsPage() {
                 <button
                   onClick={saveCategory}
                   disabled={savingCategory || !categoryForm.name.trim()}
-                  className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+                  className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
                 >
                   {savingCategory ? tActions('saving') : editingCategoryId === 'new' ? t('createCategory') : t('saveCategory')}
                 </button>
@@ -284,13 +284,13 @@ export default function KnowledgeWorkflowsPage() {
         <Card className="lg:col-span-1">
           <div className="space-y-2">
             {workflows.map((w) => (
-              <div key={w.id} className={`p-3 rounded-lg border ${editingId === w.id ? 'border-indigo-300 bg-indigo-50' : 'border-gray-200'}`}>
+              <div key={w.id} className={`p-3 rounded-lg border ${editingId === w.id ? 'border-primary/40 bg-primary/10' : 'border-gray-200'}`}>
                 <button className="w-full text-left" onClick={() => setEditingId(w.id)}>
                   <p className="text-sm font-medium text-gray-900">{w.name}</p>
                   <p className="text-xs text-gray-500">{w.category_name || t('default')} • {t('stepsCount', { count: w.steps?.length || 0 })}</p>
                 </button>
                 <div className="mt-2 flex items-center gap-2">
-                  <button onClick={() => setEditingId(w.id)} className="text-xs text-indigo-600 hover:text-indigo-800">{tActions('edit')}</button>
+                  <button onClick={() => setEditingId(w.id)} className="text-xs text-primary hover:text-primary/80">{tActions('edit')}</button>
                   <button onClick={() => remove(w.id)} className="text-xs text-red-600 hover:text-red-800">{tActions('delete')}</button>
                 </div>
               </div>
@@ -349,7 +349,7 @@ export default function KnowledgeWorkflowsPage() {
                   <p className="text-sm font-medium text-gray-800">{t('approvalSteps')}</p>
                   <button
                     onClick={() => setForm((p) => ({ ...p, steps: [...p.steps, { assignment_group_id: '' }] }))}
-                    className="text-xs text-indigo-600 hover:text-indigo-800"
+                    className="text-xs text-primary hover:text-primary/80"
                   >
                     {t('addStep')}
                   </button>
@@ -387,7 +387,7 @@ export default function KnowledgeWorkflowsPage() {
                 <button
                   onClick={save}
                   disabled={saving || !form.name || form.steps.every((s) => !s.assignment_group_id)}
-                  className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+                  className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
                 >
                   {saving ? tActions('saving') : editingId === 'new' ? t('createWorkflow') : t('saveChanges')}
                 </button>

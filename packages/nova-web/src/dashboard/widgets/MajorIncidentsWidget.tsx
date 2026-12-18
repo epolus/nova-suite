@@ -28,7 +28,7 @@ export default function MajorIncidentsWidget(_props: DashboardWidgetProps) {
     <ul className="space-y-2 text-sm max-h-full overflow-y-auto overflow-x-hidden px-1">
       {data.map((m) => (
         <li key={m.id} className="rounded-lg bg-orange-50/80 dark:bg-orange-950/20 px-3 py-2 border border-orange-100 dark:border-orange-900/40">
-          <Link to={`/major-incidents/${m.id}`} className="text-indigo-700 dark:text-indigo-400 hover:underline font-medium">
+          <Link to={`/major-incidents/${m.id}`} className="text-primary dark:text-primary hover:underline font-medium">
             {m.number} · P{m.priority} · {m.title}
           </Link>
           <span className="text-gray-500 ml-2 capitalize">({statusLabel(m.status)})</span>

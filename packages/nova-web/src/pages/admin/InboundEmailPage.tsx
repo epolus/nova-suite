@@ -72,7 +72,7 @@ export default function InboundEmailPage() {
             onClick={() => setTab(key)}
             className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px ${
               tab === key
-                ? 'border-indigo-600 text-indigo-700'
+                ? 'border-primary text-primary'
                 : 'border-transparent text-gray-500 hover:text-gray-800'
             }`}
           >

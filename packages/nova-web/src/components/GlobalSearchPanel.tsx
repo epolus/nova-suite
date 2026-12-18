@@ -78,7 +78,7 @@ export default function GlobalSearchPanel({
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <kbd className="text-[10px] font-mono bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded-sm">
+                  <kbd className="text-[10px] font-mono bg-primary/10 text-primary px-1.5 py-0.5 rounded-sm">
                     /{cmd.name}
                   </kbd>
                   <span className="text-sm font-medium text-gray-800">{cmd.label}</span>
@@ -116,18 +116,18 @@ export default function GlobalSearchPanel({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <kbd className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                    selectedIndex === i ? 'bg-indigo-100 text-indigo-600' : 'bg-gray-100 text-gray-500'
+                    selectedIndex === i ? 'bg-primary/15 text-primary' : 'bg-gray-100 text-gray-500'
                   }`}>
                     /{cmd.name}
                   </kbd>
-                  <span className={`text-sm font-medium ${selectedIndex === i ? 'text-indigo-700' : 'text-gray-800'}`}>
+                  <span className={`text-sm font-medium ${selectedIndex === i ? 'text-primary' : 'text-gray-800'}`}>
                     {cmd.label}
                   </span>
                 </div>
                 <p className="text-xs text-gray-400 mt-0.5">{cmd.description}</p>
               </div>
               {selectedIndex === i && (
-                <span className="ml-auto text-[10px] text-indigo-400 shrink-0">{t('enterHint')}</span>
+                <span className="ml-auto text-[10px] text-primary shrink-0">{t('enterHint')}</span>
               )}
             </button>
           )) : (
@@ -157,13 +157,13 @@ export default function GlobalSearchPanel({
                 <AppIcon name={item.icon} />
               </span>
               <div className="min-w-0">
-                <p className={`text-sm font-medium truncate ${selectedIndex === i ? 'text-indigo-700' : 'text-gray-800'}`}>
+                <p className={`text-sm font-medium truncate ${selectedIndex === i ? 'text-primary' : 'text-gray-800'}`}>
                   {item.title}
                 </p>
                 <p className="text-xs text-gray-400 truncate">{item.subtitle}</p>
               </div>
               {selectedIndex === i && (
-                <span className="ml-auto text-[10px] text-indigo-400 shrink-0">{t('enterHint')}</span>
+                <span className="ml-auto text-[10px] text-primary shrink-0">{t('enterHint')}</span>
               )}
             </button>
           ))}
@@ -198,7 +198,7 @@ export default function GlobalSearchPanel({
                     </span>
                     <span className="text-[10px] text-gray-400 font-mono">{r.identifier}</span>
                   </div>
-                  <p className={`text-sm font-medium truncate ${selectedIndex === idx ? 'text-indigo-700' : 'text-gray-800'}`}>
+                  <p className={`text-sm font-medium truncate ${selectedIndex === idx ? 'text-primary' : 'text-gray-800'}`}>
                     {r.title}
                   </p>
                   {r.subtitle && (
@@ -206,7 +206,7 @@ export default function GlobalSearchPanel({
                   )}
                 </div>
                 {selectedIndex === idx && (
-                  <span className="ml-auto text-[10px] text-indigo-400 shrink-0">{t('enterHint')}</span>
+                  <span className="ml-auto text-[10px] text-primary shrink-0">{t('enterHint')}</span>
                 )}
               </button>
             );
@@ -223,11 +223,11 @@ export default function GlobalSearchPanel({
             selectedIndex === navResults.length + results.length ? 'bg-accent' : 'bg-popover hover:bg-muted'
           }`}
         >
-          <span className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-700 flex items-center justify-center text-sm shrink-0">
+          <span className="w-7 h-7 rounded-md bg-primary/10 text-primary flex items-center justify-center text-sm shrink-0">
             <AppIcon name="help" />
           </span>
           <div className="min-w-0">
-            <p className={`text-sm font-medium truncate ${selectedIndex === navResults.length + results.length ? 'text-indigo-700' : 'text-gray-800'}`}>
+            <p className={`text-sm font-medium truncate ${selectedIndex === navResults.length + results.length ? 'text-primary' : 'text-gray-800'}`}>
               {t('askAssistant')}
             </p>
             <p className="text-xs text-gray-400 truncate">{query.trim()}</p>

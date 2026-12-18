@@ -147,7 +147,7 @@ export default function ReviewStep({ run, onApplied }: { run: MigrationRunDetail
                       {automation && (
                         <button
                           type="button"
-                          className="text-xs text-indigo-600 hover:underline"
+                          className="text-xs text-primary hover:underline"
                           onClick={() => setPreview({
                             title: t('review.previewTitle', { name: item.name }),
                             config: automation.automation_config,
@@ -165,7 +165,7 @@ export default function ReviewStep({ run, onApplied }: { run: MigrationRunDetail
                       {item.notes.length > 0 && (
                         <button
                           type="button"
-                          className="text-indigo-600 hover:underline"
+                          className="text-primary hover:underline"
                           onClick={() => setExpanded(expanded === item.externalKey ? null : item.externalKey)}
                         >
                           {t('review.showNotes', { count: item.notes.length })}

@@ -104,7 +104,7 @@ export default function ChangeActivityCard({ changeId, readonly = false }: Props
                 onChange={(e) => setContent(e.target.value)}
                 placeholder={t('composePlaceholder')}
                 rows={2}
-                className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500"
+                className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm outline-hidden focus:border-ring focus:ring-2 focus:ring-ring"
               />
               <div className="mt-2 flex items-center gap-3">
                 <select

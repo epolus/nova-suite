@@ -29,7 +29,7 @@ export default function RecentRequestsWidget({ instance }: DashboardWidgetProps)
         {requests.length === 0 ? (
           <div className="py-8 text-center">
             <p className="text-sm text-gray-400 mb-3">{t('empty')}</p>
-            <Link to="/catalog" className="text-sm text-indigo-600 hover:text-indigo-800 font-medium">
+            <Link to="/catalog" className="text-sm text-primary hover:text-primary/80 font-medium">
               {t('browseCatalog')}
             </Link>
           </div>
@@ -49,7 +49,7 @@ export default function RecentRequestsWidget({ instance }: DashboardWidgetProps)
       </div>
       {requests.length > 0 && (
         <div className="pt-2 pb-1 border-t border-gray-100 dark:border-gray-800">
-          <Link to="/catalog" className="text-xs font-medium text-indigo-600 hover:text-indigo-800">
+          <Link to="/catalog" className="text-xs font-medium text-primary hover:text-primary/80">
             {t('newFromCatalog')}
           </Link>
         </div>

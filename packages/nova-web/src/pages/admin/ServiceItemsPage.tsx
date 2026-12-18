@@ -191,7 +191,7 @@ export default function ServiceItemsPage() {
         <button
           type="button"
           onClick={() => setEditing(item)}
-          className="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
+          className="text-xs text-primary hover:text-primary/80 font-medium"
         >
           {tActions('edit')}
         </button>
@@ -251,7 +251,7 @@ export default function ServiceItemsPage() {
         action={
           <button
             onClick={() => setCreating(true)}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             {t('newItem')}
           </button>
@@ -269,7 +269,7 @@ export default function ServiceItemsPage() {
               onClick={() => setFilter('active', f === 'all' ? '' : f)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors capitalize ${
                 (activeFilter === f || (f === 'all' && !activeFilter))
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >

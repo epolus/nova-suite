@@ -132,7 +132,7 @@ export default function RequestsPage() {
         action={
           <Link
             to="/catalog"
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             + {tRequests('newRequest')}
           </Link>
@@ -166,7 +166,7 @@ export default function RequestsPage() {
             onClick={() => update({ filters: { ...params.filters, active: 'true' }, page: 1 })}
             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
               activeOnly
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-primary text-primary-foreground'
                 : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
             }`}
           >
@@ -176,7 +176,7 @@ export default function RequestsPage() {
             onClick={() => update({ filters: { ...params.filters, active: 'all' }, page: 1 })}
             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
               activeFilter === 'all'
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-primary text-primary-foreground'
                 : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
             }`}
           >
@@ -188,7 +188,7 @@ export default function RequestsPage() {
               onClick={() => setFilter('status', s)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                 statusFilter === s
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >
@@ -211,8 +211,8 @@ export default function RequestsPage() {
       </div>
 
       {isAgent && REQUEST_BULK_ACTIONS.length > 0 && selectedIds.length > 0 && (
-        <div className="flex items-center gap-3 px-4 py-2.5 bg-indigo-50 border border-indigo-200 rounded-xl mb-4 flex-wrap">
-          <span className="text-sm font-semibold text-indigo-900">{tList('selected', { count: selectedIds.length })}</span>
+        <div className="flex items-center gap-3 px-4 py-2.5 bg-primary/10 border border-primary/30 rounded-xl mb-4 flex-wrap">
+          <span className="text-sm font-semibold text-primary">{tList('selected', { count: selectedIds.length })}</span>
           <div className="flex items-center gap-2 flex-wrap">
             {REQUEST_BULK_ACTIONS.map((action) => (
               pendingBulkAction === action.id ? (
@@ -232,7 +232,7 @@ export default function RequestsPage() {
               )
             ))}
           </div>
-          <button onClick={() => setSelectedIds([])} className="ml-auto text-xs text-indigo-600 hover:text-indigo-800 font-medium">
+          <button onClick={() => setSelectedIds([])} className="ml-auto text-xs text-primary hover:text-primary/80 font-medium">
             {tMaster('clearSelection')}
           </button>
         </div>

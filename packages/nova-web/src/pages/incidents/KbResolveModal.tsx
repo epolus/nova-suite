@@ -52,7 +52,7 @@ export function KbResolveModal({
           value={search}
           onChange={(e) => handleSearch(e.target.value)}
           placeholder={tIncidents('kbResolve.searchPlaceholder')}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring focus:border-ring"
           autoFocus
         />
 
@@ -65,7 +65,7 @@ export function KbResolveModal({
               onClick={() => setSelectedArticle(a)}
               className={`w-full text-left px-3 py-2 text-sm transition-colors ${
                 selectedArticle?.id === a.id
-                  ? 'bg-indigo-50 border-l-2 border-indigo-500'
+                  ? 'bg-primary/10 border-l-2 border-primary'
                   : 'hover:bg-gray-50 border-l-2 border-transparent'
               }`}
             >
@@ -77,7 +77,7 @@ export function KbResolveModal({
         </div>
 
         {selectedArticle && (
-          <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm text-indigo-800">
+          <div className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
             {tIncidents('kbResolve.selected')} <span className="font-medium">{selectedArticle.title}</span>
           </div>
         )}
@@ -89,7 +89,7 @@ export function KbResolveModal({
             onChange={(e) => setResolutionNotes(e.target.value)}
             rows={3}
             placeholder={tIncidents('kbResolve.resolveNotesPlaceholder')}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring focus:border-ring resize-none"
           />
         </div>
 
@@ -100,7 +100,7 @@ export function KbResolveModal({
           <button
             onClick={() => selectedArticle && onResolve(selectedArticle.id, resolutionNotes)}
             disabled={!selectedArticle || saving}
-            className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+            className="px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? tIncidents('kbResolve.resolving') : tIncidents('kbResolve.resolveIncident')}
           </button>

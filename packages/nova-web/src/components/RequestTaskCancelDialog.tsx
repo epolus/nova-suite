@@ -48,7 +48,7 @@ export default function RequestTaskCancelDialog({
           onChange={(e) => onReason(e.target.value)}
           rows={3}
           maxLength={4000}
-          className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-hidden"
+          className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring outline-hidden"
         />
         {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
         <div className="mt-6 flex justify-end gap-2">

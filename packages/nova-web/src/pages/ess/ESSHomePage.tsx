@@ -185,7 +185,7 @@ function ESSSearchBar() {
                   data-active={activeIndex === i ? 'true' : undefined}
                   onClick={() => handleSelect(r)}
                   className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors ${
-                    activeIndex === i ? 'bg-indigo-50' : 'hover:bg-gray-50'
+                    activeIndex === i ? 'bg-primary/10' : 'hover:bg-gray-50'
                   } ${i < results.length - 1 ? 'border-b border-gray-50' : ''}`}
                 >
                   <span className="w-7 h-7 rounded-md bg-gray-100 flex items-center justify-center text-sm shrink-0 text-gray-600">
@@ -198,7 +198,7 @@ function ESSSearchBar() {
                       </span>
                       <span className="text-[10px] text-gray-400 font-mono">{r.identifier}</span>
                     </div>
-                    <p className={`text-sm font-medium truncate ${activeIndex === i ? 'text-indigo-700' : 'text-gray-800'}`}>
+                    <p className={`text-sm font-medium truncate ${activeIndex === i ? 'text-primary' : 'text-gray-800'}`}>
                       {r.title}
                     </p>
                     {r.subtitle && (
@@ -215,14 +215,14 @@ function ESSSearchBar() {
               data-active={activeIndex === results.length ? 'true' : undefined}
               onClick={askAssistant}
               className={`w-full flex items-center gap-3 px-4 py-3 text-left border-t border-gray-100 transition-colors ${
-                activeIndex === results.length ? 'bg-indigo-50' : 'hover:bg-gray-50'
+                activeIndex === results.length ? 'bg-primary/10' : 'hover:bg-gray-50'
               }`}
             >
-              <span className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-700 flex items-center justify-center text-sm shrink-0">
+              <span className="w-7 h-7 rounded-md bg-primary/10 text-primary flex items-center justify-center text-sm shrink-0">
                 <AppIcon name="help" />
               </span>
               <div className="min-w-0">
-                <p className={`text-sm font-medium truncate ${activeIndex === results.length ? 'text-indigo-700' : 'text-gray-800'}`}>
+                <p className={`text-sm font-medium truncate ${activeIndex === results.length ? 'text-primary' : 'text-gray-800'}`}>
                   {t('askAssistant')}
                 </p>
                 <p className="text-xs text-gray-400 truncate">{query.trim()}</p>

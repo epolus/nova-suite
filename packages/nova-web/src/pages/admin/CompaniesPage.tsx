@@ -44,7 +44,7 @@ export default function CompaniesPage() {
         c.parent_company_id && c.parent_company_name ? (
           <Link
             to={`/admin/companies/${c.parent_company_id}`}
-            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary hover:bg-primary/15"
             onClick={(e) => e.stopPropagation()}
           >
             {c.parent_company_name}

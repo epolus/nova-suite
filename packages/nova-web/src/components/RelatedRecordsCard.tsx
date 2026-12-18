@@ -170,14 +170,14 @@ export default function RelatedRecordsCard({ entityType, entityId, readonly = fa
                   <span className="text-[11px] font-medium uppercase tracking-wide text-gray-500">
                     {t(`entities.${link.other_type}` as 'entities.incident')}
                   </span>
-                  <span className="text-[11px] text-indigo-700 bg-indigo-50 border border-indigo-100 rounded px-1.5 py-0.5">
+                  <span className="text-[11px] text-primary bg-primary/10 border border-primary/20 rounded px-1.5 py-0.5">
                     {linkTypeLabel(link)}
                   </span>
                 </div>
                 {onOpenNumber && /^(INC|PRB|CHG|MI)\d+$/.test(link.other_identifier) ? (
                   <button
                     type="button"
-                    className="text-sm font-medium text-indigo-700 hover:text-indigo-900 truncate block mt-0.5 text-left"
+                    className="text-sm font-medium text-primary hover:text-primary truncate block mt-0.5 text-left"
                     onClick={() => onOpenNumber(link.other_identifier)}
                   >
                     {link.other_identifier}
@@ -188,7 +188,7 @@ export default function RelatedRecordsCard({ entityType, entityId, readonly = fa
                 ) : (
                 <Link
                   to={link.other_path}
-                  className="text-sm font-medium text-indigo-700 hover:text-indigo-900 truncate block mt-0.5"
+                  className="text-sm font-medium text-primary hover:text-primary truncate block mt-0.5"
                 >
                   {link.other_identifier}
                   {link.other_title && link.other_title !== link.other_identifier
@@ -268,7 +268,7 @@ export default function RelatedRecordsCard({ entityType, entityId, readonly = fa
                     type="button"
                     disabled={saving}
                     onClick={() => { void addLink(hit); }}
-                    className="w-full text-left px-3 py-2 hover:bg-indigo-50 transition-colors disabled:opacity-50"
+                    className="w-full text-left px-3 py-2 hover:bg-primary/10 transition-colors disabled:opacity-50"
                   >
                     <span className="text-sm font-medium text-gray-900">{hit.identifier}</span>
                     {hit.title && hit.title !== hit.identifier && (

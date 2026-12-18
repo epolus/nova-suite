@@ -93,7 +93,7 @@ export default function RotaShiftForm({
           <button
             type="button"
             onClick={onApplyOutsideHours}
-            className="mt-2 text-xs font-medium text-indigo-600 hover:text-indigo-700"
+            className="mt-2 text-xs font-medium text-primary hover:text-primary"
           >
             {t('fillOutsideHours')}
           </button>

@@ -329,7 +329,7 @@ export default function GlobalSearch() {
           {/* Input */}
           <div className="flex items-center gap-3 border-b border-border px-4 py-3">
             {isActiveFilter ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-xs font-semibold shrink-0">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/15 text-primary text-xs font-semibold shrink-0">
                 <AppIcon name={CMD_ICON[matchedCmd!.name] || 'help'} className="w-3.5 h-3.5" /> {matchedCmd!.label}
               </span>
             ) : (

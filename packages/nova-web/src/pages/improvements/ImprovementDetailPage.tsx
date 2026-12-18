@@ -225,7 +225,7 @@ export default function ImprovementDetailPage() {
               {sourceHref && sourceLabel && (
                 <>
                   {' '}
-                  <Link to={sourceHref} className="text-indigo-700 hover:underline">{sourceLabel}</Link>
+                  <Link to={sourceHref} className="text-primary hover:underline">{sourceLabel}</Link>
                 </>
               )}
             </p>

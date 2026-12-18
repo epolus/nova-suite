@@ -69,7 +69,7 @@ export function ImprovementJournal({ improvementId, revision }: { improvementId:
           onChange={(event) => setContent(event.target.value)}
           placeholder={t('journalPlaceholder')}
           rows={2}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden resize-none"
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden resize-none"
         />
         <div className="flex items-center gap-3 mt-2">
           <label htmlFor="improvement-journal-type" className="sr-only">{t('journalComment')}</label>
@@ -86,7 +86,7 @@ export function ImprovementJournal({ improvementId, revision }: { improvementId:
           <button
             type="submit"
             disabled={posting || !content.trim()}
-            className="ml-auto px-3 py-1 bg-indigo-600 text-white rounded-sm text-xs font-medium hover:bg-indigo-700 disabled:opacity-40"
+            className="ml-auto px-3 py-1 bg-primary text-primary-foreground rounded-sm text-xs font-medium hover:bg-primary/90 disabled:opacity-40"
           >
             {t('journalPost')}
           </button>

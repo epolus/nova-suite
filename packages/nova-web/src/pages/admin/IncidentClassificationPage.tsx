@@ -107,7 +107,7 @@ export default function IncidentClassificationPage() {
           onClick={() => setTab('categories')}
           className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
             tab === 'categories'
-              ? 'border-indigo-600 text-indigo-700'
+              ? 'border-primary text-primary'
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >
@@ -118,7 +118,7 @@ export default function IncidentClassificationPage() {
           onClick={() => setTab('codes')}
           className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
             tab === 'codes'
-              ? 'border-indigo-600 text-indigo-700'
+              ? 'border-primary text-primary'
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >

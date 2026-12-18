@@ -155,7 +155,7 @@ export default function AlertDefinitionsPage() {
         title={t('definitionsTitle')}
         description={t('definitionsDescription')}
         action={!open ? (
-          <button type="button" onClick={startCreate} className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">
+          <button type="button" onClick={startCreate} className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90">
             {t('newDefinition')}
           </button>
         ) : undefined}
@@ -232,7 +232,7 @@ export default function AlertDefinitionsPage() {
             )}
           </div>
           <div className="mt-4 flex gap-3">
-            <button type="button" onClick={() => void submit()} disabled={saving || !form.name.trim()} className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm disabled:opacity-50">
+            <button type="button" onClick={() => void submit()} disabled={saving || !form.name.trim()} className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm disabled:opacity-50">
               {saving ? tActions('saving') : editingId ? t('saveDefinition') : t('createDefinition')}
             </button>
             <button type="button" onClick={closeForm} className="px-4 py-2 border border-gray-300 rounded-lg text-sm">{tActions('cancel')}</button>
@@ -272,7 +272,7 @@ export default function AlertDefinitionsPage() {
                 <button
                   type="button"
                   onClick={() => startEdit(item)}
-                  className="text-sm text-indigo-600 hover:text-indigo-800"
+                  className="text-sm text-primary hover:text-primary/80"
                 >
                   {t('editDefinition')}
                 </button>

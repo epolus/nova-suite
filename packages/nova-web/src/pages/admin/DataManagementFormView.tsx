@@ -213,7 +213,7 @@ export default function DataManagementFormView() {
                 <h3 className="font-semibold text-gray-900">{t('filters')}</h3>
                 <button
                   type="button"
-                  className="text-sm font-medium text-indigo-600 hover:text-indigo-800"
+                  className="text-sm font-medium text-primary hover:text-primary/80"
                   onClick={() => {
                     const created = fieldByKey('created_at');
                     setRows((current) => [...current, defaultFilterRow(created)]);
@@ -336,7 +336,7 @@ export default function DataManagementFormView() {
               type="button"
               onClick={handlePreview}
               disabled={previewing || fields.length === 0}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+              className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
             >
               {previewing ? t('previewing') : t('preview')}
             </button>

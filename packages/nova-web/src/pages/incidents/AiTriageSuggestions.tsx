@@ -151,7 +151,7 @@ export function AiTriageSuggestions({ incidentId, readonly, onApplied }: Props) 
                   type="button"
                   disabled={busyId === s.id}
                   onClick={() => void accept(s.id)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+                  className="px-3 py-1.5 text-xs font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                 >
                   {tActions('accept')}
                 </button>

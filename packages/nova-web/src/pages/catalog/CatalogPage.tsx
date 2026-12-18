@@ -67,14 +67,14 @@ export default function CatalogPage() {
         action={
           <Link
             to="/cart"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
               <path d="M3 1a1 1 0 000 2h1.22l.305 1.222a.997.997 0 00.01.042l1.358 5.43-.893.892C3.74 11.846 4.632 14 6.414 14H15a1 1 0 000-2H6.414l1-1H14a1 1 0 00.894-.553l3-6A1 1 0 0017 3H6.28l-.31-1.243A1 1 0 005 1H3zM16 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM6.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z" />
             </svg>
             {tCommon('cart.label')}
             {cartCount > 0 && (
-              <span className="bg-white text-indigo-700 text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
+              <span className="bg-white text-primary text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
                 {cartCount}
               </span>
             )}
@@ -95,7 +95,7 @@ export default function CatalogPage() {
             onClick={() => setActiveCategory(null)}
             className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
               !activeCategory
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-primary text-primary-foreground'
                 : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
             }`}
           >
@@ -107,7 +107,7 @@ export default function CatalogPage() {
               onClick={() => setActiveCategory(cat.id)}
               className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                 activeCategory === cat.id
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
               }`}
             >
@@ -125,14 +125,14 @@ export default function CatalogPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredItems.map((item) => (
             <Link key={item.id} to={`/catalog/${item.id}`} className="block group">
-              <Card className="hover:shadow-md hover:border-indigo-200 transition-all overflow-hidden cursor-pointer">
+              <Card className="hover:shadow-md hover:border-primary/30 transition-all overflow-hidden cursor-pointer">
                 {item.picture_storage_key && (
                   <CatalogImage itemId={item.id} />
                 )}
                 <div className="flex items-start justify-between">
                   <div>
                     <h3 className="font-semibold text-gray-900">{item.name}</h3>
-                    <p className="text-xs text-indigo-500 mt-0.5">{item.category_name}</p>
+                    <p className="text-xs text-primary mt-0.5">{item.category_name}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 ml-2">
                     {item.price != null && (
@@ -150,7 +150,7 @@ export default function CatalogPage() {
                 <p className="text-sm text-gray-500 mt-2">{item.short_description}</p>
                 <div className="mt-4 flex items-center justify-between">
                   <span className="text-xs text-gray-400">{t('slaHours', { hours: item.sla_hours })}</span>
-                  <span className="text-sm font-medium text-indigo-600 group-hover:text-indigo-700">
+                  <span className="text-sm font-medium text-primary group-hover:text-primary/80">
                     {t('openItem')}
                   </span>
                 </div>

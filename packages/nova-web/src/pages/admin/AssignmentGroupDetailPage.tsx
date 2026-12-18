@@ -257,7 +257,7 @@ export default function AssignmentGroupDetailPage() {
     );
   }
 
-  const inputCls = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden';
+  const inputCls = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden';
   const selectCls = inputCls;
   const otherGroups = groups.filter((g) => g.id !== currentGroup?.id);
 
@@ -402,7 +402,7 @@ export default function AssignmentGroupDetailPage() {
               <label className="flex items-center gap-3 cursor-pointer">
                 <div className="relative">
                   <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="sr-only peer" />
-                  <div className="w-10 h-5 bg-gray-200 rounded-full peer-checked:bg-indigo-600 transition-colors" />
+                  <div className="w-10 h-5 bg-gray-200 rounded-full peer-checked:bg-primary transition-colors" />
                   <div className="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow-sm peer-checked:translate-x-5 transition-transform" />
                 </div>
                 <span className="text-sm text-gray-700">{isActive ? tStates('active') : tStates('inactive')}</span>
@@ -421,7 +421,7 @@ export default function AssignmentGroupDetailPage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+              className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
               {saving ? tActions('saving') : isNew ? t('createGroup') : t('saveChanges')}
             </button>

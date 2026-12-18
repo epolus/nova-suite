@@ -17,7 +17,7 @@ export type KnowledgeForm = {
 
 const STATUS_FILTERS: StatusFilter[] = ['all', 'draft', 'review', 'published', 'retired'];
 
-const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden bg-white';
+const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden bg-white';
 
 export function ArticleListPanel({
   articles,
@@ -62,12 +62,12 @@ export function ArticleListPanel({
         onClick={() => setSelectedCategoryId(id)}
         className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
           isActive
-            ? 'bg-indigo-50 text-indigo-700 font-medium'
+            ? 'bg-primary/10 text-primary font-medium'
             : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
         }`}
       >
         <span className="truncate">{label}</span>
-        <span className={`text-xs ml-2 shrink-0 ${isActive ? 'text-indigo-500' : 'text-gray-400'}`}>{count}</span>
+        <span className={`text-xs ml-2 shrink-0 ${isActive ? 'text-primary' : 'text-gray-400'}`}>{count}</span>
       </button>
     );
   };
@@ -106,7 +106,7 @@ export function ArticleListPanel({
                   onClick={() => setStatusFilter(s)}
                   className={`px-2.5 py-0.5 rounded-full text-xs font-medium transition-colors ${
                     statusFilter === s
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-primary text-primary-foreground'
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                   }`}
                 >
@@ -126,7 +126,7 @@ export function ArticleListPanel({
                   onClick={() => openArticle(a.id)}
                   className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors ${
                     selectedId === a.id
-                      ? 'border-indigo-200 bg-indigo-50'
+                      ? 'border-primary/30 bg-primary/10'
                       : 'border-transparent hover:bg-gray-50'
                   }`}
                 >
@@ -134,7 +134,7 @@ export function ArticleListPanel({
                     <span className="text-xs text-gray-400 font-mono">{a.number}</span>
                     <Badge value={a.status} />
                   </div>
-                  <p className={`text-sm font-medium truncate ${selectedId === a.id ? 'text-indigo-800' : 'text-gray-900'}`}>
+                  <p className={`text-sm font-medium truncate ${selectedId === a.id ? 'text-primary' : 'text-gray-900'}`}>
                     {a.title}
                   </p>
                   {a.category_id && (

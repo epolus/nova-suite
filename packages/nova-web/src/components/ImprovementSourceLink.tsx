@@ -62,7 +62,7 @@ export function ImprovementSourceLink({
 
   if (improvementId) {
     return (
-      <Link to={`/improvements/${improvementId}`} className="text-xs text-indigo-700 hover:underline">
+      <Link to={`/improvements/${improvementId}`} className="text-xs text-primary hover:underline">
         {t('open')}
       </Link>
     );
