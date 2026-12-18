@@ -152,7 +152,7 @@ export default function FulfillmentModelsPage() {
       key: 'name',
       label: tFields('name'),
       sortable: true,
-      render: (model) => <span className="font-medium text-indigo-700">{model.name}</span>,
+      render: (model) => <span className="font-medium text-primary">{model.name}</span>,
     },
     {
       key: 'description',
@@ -197,7 +197,7 @@ export default function FulfillmentModelsPage() {
         title={t('title')}
         description={t('description')}
         action={!showForm ? (
-          <button type="button" onClick={openCreate} className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">
+          <button type="button" onClick={openCreate} className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90">
             {t('newModel')}
           </button>
         ) : undefined}
@@ -232,7 +232,7 @@ export default function FulfillmentModelsPage() {
                   onClick={() => setFilter('active', filter === 'all' ? '' : filter)}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                     (activeFilter === filter || (filter === 'all' && !params.filters.active))
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-primary text-primary-foreground'
                       : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
                   }`}
                 >

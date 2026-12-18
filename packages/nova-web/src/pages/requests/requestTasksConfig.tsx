@@ -51,7 +51,7 @@ export function buildRequestTaskColumns(listLabels: RequestTaskListLabels): Data
       label: listLabels.field('number'),
       sortable: true,
       defaultVisible: true,
-      render: (t) => <span className="font-mono text-sm text-indigo-600 font-medium">{t.number}</span>,
+      render: (t) => <span className="font-mono text-sm text-primary font-medium">{t.number}</span>,
     },
     {
       key: 'name',
@@ -91,7 +91,7 @@ export function buildRequestTaskColumns(listLabels: RequestTaskListLabels): Data
       render: (t) => (
         <Link
           to={`/requests/${t.request_id}`}
-          className="text-indigo-600 font-medium hover:text-indigo-800 text-sm"
+          className="text-primary font-medium hover:text-primary/80 text-sm"
           onClick={(e) => e.stopPropagation()}
         >
           {t.request_number}

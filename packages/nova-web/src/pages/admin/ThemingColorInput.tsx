@@ -27,7 +27,7 @@ export function ColorInput({ label, description, value, onChange }: {
             type="text"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="w-24 px-2 py-1 border border-gray-200 rounded-sm text-xs font-mono text-gray-600 focus:ring-1 focus:ring-indigo-500 outline-hidden"
+            className="w-24 px-2 py-1 border border-gray-200 rounded-sm text-xs font-mono text-gray-600 focus:ring-1 focus:ring-ring outline-hidden"
           />
         </div>
         <p className="text-xs text-gray-400 mt-0.5">{description}</p>

@@ -158,7 +158,7 @@ export default function ChangeDetailPage() {
 
   if (loading) return <Spinner />;
 
-  const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden';
+  const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden';
   const selectCls = `${inputCls} bg-white`;
   const textareaCls = `${inputCls} resize-none`;
 
@@ -294,7 +294,7 @@ export default function ChangeDetailPage() {
               key={t.key}
               onClick={() => setActiveTab(t.key)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                activeTab === t.key ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                activeTab === t.key ? 'bg-primary text-primary-foreground' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
               {t.label}

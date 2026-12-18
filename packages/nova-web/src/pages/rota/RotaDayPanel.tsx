@@ -29,7 +29,7 @@ export default function RotaDayPanel({
           {formatDate(new Date(`${selectedKey}T12:00:00`))}
         </p>
         {canManage && (
-          <button type="button" onClick={onAdd} className="text-xs font-medium text-indigo-600 hover:text-indigo-700">
+          <button type="button" onClick={onAdd} className="text-xs font-medium text-primary hover:text-primary">
             {t('addShift')}
           </button>
         )}
@@ -50,7 +50,7 @@ export default function RotaDayPanel({
               {s.notes && <p className="text-xs text-gray-500 mt-1">{s.notes}</p>}
               {canManage && (
                 <div className="flex gap-3 mt-2">
-                  <button type="button" onClick={() => onEdit(s)} className="text-xs font-medium text-indigo-600 hover:text-indigo-700">
+                  <button type="button" onClick={() => onEdit(s)} className="text-xs font-medium text-primary hover:text-primary">
                     {t('edit')}
                   </button>
                   <button type="button" onClick={() => onDelete(s.id)} className="text-xs font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">

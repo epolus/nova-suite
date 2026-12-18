@@ -78,7 +78,7 @@ export default function DataSourceFormView({
               type="button"
               onClick={onTest}
               disabled={!canTest}
-              className="px-4 py-2 border border-indigo-300 text-indigo-700 rounded-lg text-sm font-medium hover:bg-indigo-50 disabled:opacity-50"
+              className="px-4 py-2 border border-primary/40 text-primary rounded-lg text-sm font-medium hover:bg-primary/10 disabled:opacity-50"
             >
               {testingSource ? t('testing') : t('testSource')}
             </button>
@@ -86,7 +86,7 @@ export default function DataSourceFormView({
               type="button"
               onClick={onSaveAndClose}
               disabled={!canSave}
-              className="px-4 py-2 border border-indigo-300 text-indigo-700 rounded-lg text-sm font-medium hover:bg-indigo-50 disabled:opacity-50"
+              className="px-4 py-2 border border-primary/40 text-primary rounded-lg text-sm font-medium hover:bg-primary/10 disabled:opacity-50"
             >
               {t('saveAndClose')}
             </button>
@@ -101,7 +101,7 @@ export default function DataSourceFormView({
               type="button"
               onClick={onSave}
               disabled={!canSave}
-              className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+              className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
             >
               {saving ? tActions('saving') : tActions('save')}
             </button>
@@ -137,7 +137,7 @@ export default function DataSourceFormView({
             value={form.column_mapping}
             onChange={(e) => setField('column_mapping', e.target.value)}
             rows={6}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
             placeholder='{"email": "email", "full_name": "display_name"}'
           />
         </Card>
@@ -150,7 +150,7 @@ export default function DataSourceFormView({
                 type="checkbox"
                 checked={form.schedule_enabled}
                 onChange={(e) => setField('schedule_enabled', e.target.checked)}
-                className="w-4 h-4 text-indigo-600 rounded-sm focus:ring-indigo-500"
+                className="w-4 h-4 text-primary rounded-sm focus:ring-ring"
               />
               <span className="text-sm font-medium text-gray-700">{t('enableSchedule')}</span>
             </label>
@@ -164,7 +164,7 @@ export default function DataSourceFormView({
                       onChange={(e) => {
                         if (e.target.value !== '__custom') setField('schedule_cron', e.target.value);
                       }}
-                      className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                      className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                     >
                       {CRON_PRESETS.map((p) => (
                         <option key={p.value} value={p.value}>{p.label}</option>
@@ -175,7 +175,7 @@ export default function DataSourceFormView({
                       type="text"
                       value={form.schedule_cron}
                       onChange={(e) => setField('schedule_cron', e.target.value)}
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                       placeholder="0 2 * * *"
                     />
                   </div>

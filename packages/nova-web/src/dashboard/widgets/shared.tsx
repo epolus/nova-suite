@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useTranslations } from 'use-intl';
 
 const ACCENT_ICON_BG: Record<string, string> = {
-  indigo: 'bg-indigo-500/10 text-indigo-600',
+  indigo: 'bg-primary/10 text-primary',
   red: 'bg-red-500/10 text-red-600',
   violet: 'bg-violet-500/10 text-violet-600',
   blue: 'bg-blue-500/10 text-blue-600',
@@ -11,7 +11,7 @@ const ACCENT_ICON_BG: Record<string, string> = {
 };
 
 const ACCENT_VALUE: Record<string, string> = {
-  indigo: 'text-indigo-600 dark:text-indigo-400',
+  indigo: 'text-primary dark:text-primary',
   red: 'text-red-600 dark:text-red-400',
   violet: 'text-violet-600 dark:text-violet-400',
   blue: 'text-blue-600 dark:text-blue-400',

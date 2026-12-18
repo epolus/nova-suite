@@ -129,7 +129,7 @@ export default function InboundEmailHistoryPanel({ mailboxes }: Props) {
                     {msg.incident_id && msg.incident_number ? (
                       <Link
                         to={`/incidents/${msg.incident_id}`}
-                        className="text-indigo-600 hover:text-indigo-800 font-medium"
+                        className="text-primary hover:text-primary/80 font-medium"
                       >
                         {msg.incident_number}
                       </Link>

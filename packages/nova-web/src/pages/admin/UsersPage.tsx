@@ -154,7 +154,7 @@ export default function UsersPage() {
         action={
           <button
             onClick={() => navigate('/admin/users/new', { state: { listParams: getListParams() } })}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             {tPage('newUser')}
           </button>
@@ -176,7 +176,7 @@ export default function UsersPage() {
               onClick={() => setFilter('active', f === 'all' ? '' : f)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors capitalize ${
                 (activeFilter === f || (f === 'all' && !activeFilter))
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >

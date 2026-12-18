@@ -49,7 +49,7 @@ export default function ImportMappingStep({
                   <select
                     value={mapping[col] || ''}
                     onChange={(e) => setMapping({ ...mapping, [col]: e.target.value })}
-                    className="w-full max-w-xs px-2 py-1.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                    className="w-full max-w-xs px-2 py-1.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   >
                     <option value="">{t('skip')}</option>
                     {uploadResult.fields.map((f) => (
@@ -90,7 +90,7 @@ export default function ImportMappingStep({
                       value={fixedValues[f.key] || ''}
                       onChange={(e) => setFixedValues({ ...fixedValues, [f.key]: e.target.value })}
                       placeholder={t('optionalDefaultValue')}
-                      className="w-full max-w-xs px-2 py-1.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                      className="w-full max-w-xs px-2 py-1.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                     />
                   </td>
                   <td className="px-4 py-2 text-xs text-gray-500">
@@ -116,7 +116,7 @@ export default function ImportMappingStep({
         <button
           onClick={onValidate}
           disabled={validating || (Object.values(mapping).filter(Boolean).length === 0 && Object.values(fixedValues).filter((v) => String(v).trim() !== '').length === 0)}
-          className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+          className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
         >
           {validating ? t('validating') : t('validate')}
         </button>

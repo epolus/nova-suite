@@ -103,7 +103,7 @@ export default function InboundEmailMailboxesPanel({ mailboxes, groups, onError 
               setForm(emptyMailbox);
               setOpen(true);
             }}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90"
           >
             {t('newMailbox')}
           </button>
@@ -206,7 +206,7 @@ export default function InboundEmailMailboxesPanel({ mailboxes, groups, onError 
               type="button"
               onClick={() => void submit()}
               disabled={saving}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm disabled:opacity-50"
+              className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm disabled:opacity-50"
             >
               {saving ? tActions('saving') : editingId ? t('saveMailbox') : t('createMailbox')}
             </button>
@@ -269,7 +269,7 @@ export default function InboundEmailMailboxesPanel({ mailboxes, groups, onError 
                     setTestResult(null);
                     setOpen(true);
                   }}
-                  className="text-sm text-indigo-600 hover:text-indigo-800"
+                  className="text-sm text-primary hover:text-primary/80"
                 >
                   {t('editMailbox')}
                 </button>

@@ -138,7 +138,7 @@ export default function ReleaseDetailPage() {
 
   if (loading) return <Spinner />;
 
-  const inputCls = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500';
+  const inputCls = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring';
   const textareaCls = `${inputCls} resize-none`;
 
   return (

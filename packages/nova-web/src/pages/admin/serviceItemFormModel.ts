@@ -99,7 +99,7 @@ export function blobPreviewUrl(value: string): string {
 
 export function controlClass(invalid: boolean, extra = ''): string {
   const padding = extra.includes('pl-') || extra.includes('pr-') || extra.includes('px-') ? '' : 'px-3 ';
-  return `w-full ${padding}py-2 border rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 ${
+  return `w-full ${padding}py-2 border rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring ${
     invalid ? 'border-red-400' : 'border-gray-200'
   }${extra ? ` ${extra}` : ''}`;
 }

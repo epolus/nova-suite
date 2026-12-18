@@ -114,7 +114,7 @@ export default function DataManagementListView() {
           <button
             type="button"
             onClick={() => navigate('/admin/data-management/new')}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90"
           >
             {t('newJob')}
           </button>

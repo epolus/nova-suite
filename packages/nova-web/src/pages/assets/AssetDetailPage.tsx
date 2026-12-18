@@ -229,7 +229,7 @@ export default function AssetDetailPage() {
 
   if (loading) return <Spinner />;
 
-  const inputCls = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500';
+  const inputCls = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring';
 
   return (
     <>
@@ -281,7 +281,7 @@ export default function AssetDetailPage() {
               renderItem={(ci) => ci.display_name || ci.name}
             />
             {form.linked_ci_id && (
-              <Link to={`/cmdb/${form.linked_ci_id}`} className="mt-1 inline-block text-xs text-indigo-700 hover:underline">
+              <Link to={`/cmdb/${form.linked_ci_id}`} className="mt-1 inline-block text-xs text-primary hover:underline">
                 {t('openCi')}
               </Link>
             )}

@@ -107,7 +107,7 @@ export default function SelectStep(props: {
       <div className="flex items-center gap-2 mb-2">
         <button
           type="button"
-          className="text-xs text-indigo-600 hover:underline"
+          className="text-xs text-primary hover:underline"
           onClick={() => setSelected((prev) => new Set([...prev, ...visible.map((i) => i.sys_id)]))}
         >
           {t('selectAllVisible')}

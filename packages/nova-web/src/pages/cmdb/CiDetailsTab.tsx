@@ -93,7 +93,7 @@ export default function CiDetailsTab({
             return (
               <div key={key} className="flex justify-between">
                 <dt className="text-gray-500 capitalize">{key.replace(/_/g, ' ')}</dt>
-                <dd className={`font-medium ${isRef ? 'text-indigo-600' : 'text-gray-900'}`}>
+                <dd className={`font-medium ${isRef ? 'text-primary' : 'text-gray-900'}`}>
                   {displayValue || tTable('emDash')}
                 </dd>
               </div>
@@ -124,7 +124,7 @@ export default function CiDetailsTab({
                 to={`/assets/${asset.id}`}
                 className="block p-3 rounded-lg border border-gray-200 hover:bg-gray-50"
               >
-                <p className="text-xs text-indigo-600 font-medium">{asset.asset_tag}</p>
+                <p className="text-xs text-primary font-medium">{asset.asset_tag}</p>
                 <p className="text-sm text-gray-900">{asset.name}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{asset.status} • {asset.category}</p>
               </Link>

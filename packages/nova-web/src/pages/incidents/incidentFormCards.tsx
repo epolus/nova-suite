@@ -227,7 +227,7 @@ export function IncidentCallerCard({ d }: { d: IncidentDetailState }) {
           <div>
             <dt className="text-xs text-gray-500">{fieldLabel('email')}</dt>
             <dd className="text-sm text-gray-900 mt-0.5">
-              <a href={`mailto:${callerInfo.email}`} className="text-indigo-600 hover:text-indigo-800">{callerInfo.email}</a>
+              <a href={`mailto:${callerInfo.email}`} className="text-primary hover:text-primary/80">{callerInfo.email}</a>
             </dd>
           </div>
         )}
@@ -310,7 +310,7 @@ export function IncidentServiceContextCard({ d }: { d: IncidentDetailState }) {
           <dd className="mt-0.5">
             {readonly ? (
               (inc.ci_display_name || inc.ci_name) ? (
-                <a href={`/cmdb/${inc.configuration_item_id}`} className="text-indigo-600 font-medium hover:text-indigo-800">
+                <a href={`/cmdb/${inc.configuration_item_id}`} className="text-primary font-medium hover:text-primary/80">
                   {inc.ci_display_name || inc.ci_name}
                 </a>
               ) : tTable('emDash')
@@ -349,7 +349,7 @@ export function IncidentServiceContextCard({ d }: { d: IncidentDetailState }) {
           <dd className="mt-0.5">
             {readonly ? (
               selectedProblem ? (
-                <a href={`/problems/${selectedProblem.id}`} className="text-indigo-600 font-medium hover:text-indigo-800">
+                <a href={`/problems/${selectedProblem.id}`} className="text-primary font-medium hover:text-primary/80">
                   {selectedProblem.number} - {selectedProblem.title}
                 </a>
               ) : tTable('emDash')

@@ -45,7 +45,7 @@ function buildColumns(listParams: Record<string, string>, labels: ProblemListLab
         <Link
           to={`/problems/${p.id}`}
           state={{ listParams }}
-          className="text-indigo-600 font-medium hover:text-indigo-800"
+          className="text-primary font-medium hover:text-primary/80"
           onClick={(e) => e.stopPropagation()}
         >
           {p.number}
@@ -151,7 +151,7 @@ export default function ProblemsPage() {
                 {tProblems('createFromRecurring')}
               </Button>
             )}
-            <Link to="/problems/new" className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors">
+            <Link to="/problems/new" className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors">
               + {tProblems('newProblem')}
             </Link>
           </div>
@@ -182,7 +182,7 @@ export default function ProblemsPage() {
             <button
               key={s}
               onClick={() => setFilter('status', s === 'all' ? '' : s)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${status === s ? 'bg-indigo-600 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${status === s ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
             >
               {s === 'all' ? tList('allStatuses') : statusLabel(s)}
             </button>
@@ -193,7 +193,7 @@ export default function ProblemsPage() {
             <button
               key={p}
               onClick={() => setFilter('priority', p === 'all' ? '' : p)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors capitalize ${priority === p ? 'bg-indigo-600 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors capitalize ${priority === p ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
             >
               {p === 'all' ? tList('allStatuses') : statusLabel(p)}
             </button>
@@ -213,8 +213,8 @@ export default function ProblemsPage() {
         </div>
       </div>
       {isAgent && selectedIds.length > 0 && (
-        <div className="flex items-center gap-3 px-4 py-2.5 bg-indigo-50 border border-indigo-200 rounded-xl mb-4 flex-wrap">
-          <span className="text-sm font-semibold text-indigo-900">{tList('selected', { count: selectedIds.length })}</span>
+        <div className="flex items-center gap-3 px-4 py-2.5 bg-primary/10 border border-primary/30 rounded-xl mb-4 flex-wrap">
+          <span className="text-sm font-semibold text-primary">{tList('selected', { count: selectedIds.length })}</span>
           <div className="flex items-center gap-2 flex-wrap">
             {PROBLEM_BULK_ACTIONS.map((action) => (
               confirmClose ? (
@@ -230,7 +230,7 @@ export default function ProblemsPage() {
               )
             ))}
           </div>
-          <button onClick={() => { setSelectedIds([]); setConfirmClose(false); }} className="ml-auto text-xs text-indigo-600 hover:text-indigo-800 font-medium">
+          <button onClick={() => { setSelectedIds([]); setConfirmClose(false); }} className="ml-auto text-xs text-primary hover:text-primary/80 font-medium">
             {tMaster('clearSelection')}
           </button>
         </div>

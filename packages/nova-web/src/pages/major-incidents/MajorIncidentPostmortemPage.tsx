@@ -136,7 +136,7 @@ export default function MajorIncidentPostmortemPage() {
         title={t('title')}
         description={t('description')}
         action={(
-          <Link to={id ? `/major-incidents/${id}` : '/major-incidents'} className="text-sm text-indigo-600 hover:underline">
+          <Link to={id ? `/major-incidents/${id}` : '/major-incidents'} className="text-sm text-primary hover:underline">
             {t('backToWarRoom')}
           </Link>
         )}

@@ -18,7 +18,7 @@ export function UserPicker({ users, value, onChange, placeholder }: {
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+      className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
     >
       <option value="">{placeholder || tStates('none')}</option>
       {users.map((u) => (
@@ -41,7 +41,7 @@ export function CiAttributeFields({ classAttrs, className, attributes, setAttrib
     <Card>
       <h3 className="font-semibold text-gray-900 mb-4">
         {tCmdb('classAttributes', { className })}
-        <span className="ml-2 text-xs font-normal bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">
+        <span className="ml-2 text-xs font-normal bg-primary/15 text-primary px-2 py-0.5 rounded-full">
           {Object.keys(classAttrs).length}
         </span>
       </h3>
@@ -69,7 +69,7 @@ export function CiAttributeFields({ classAttrs, className, attributes, setAttrib
                 <select
                   value={attributes[attrName] || ''}
                   onChange={(e) => setAttributes({ ...attributes, [attrName]: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                 >
                   <option value="">{tStates('none')}</option>
                   {(refData[refTable] || []).map((opt) => (
@@ -82,7 +82,7 @@ export function CiAttributeFields({ classAttrs, className, attributes, setAttrib
                     type="checkbox"
                     checked={attributes[attrName] === 'true'}
                     onChange={(e) => setAttributes({ ...attributes, [attrName]: e.target.checked ? 'true' : 'false' })}
-                    className="w-4 h-4 text-indigo-600 rounded-sm border-gray-300"
+                    className="w-4 h-4 text-primary rounded-sm border-gray-300"
                   />
                   {attrName.replace(/_/g, ' ')}
                 </label>
@@ -91,14 +91,14 @@ export function CiAttributeFields({ classAttrs, className, attributes, setAttrib
                   type="number"
                   value={attributes[attrName] || ''}
                   onChange={(e) => setAttributes({ ...attributes, [attrName]: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                 />
               ) : (
                 <input
                   type="text"
                   value={attributes[attrName] || ''}
                   onChange={(e) => setAttributes({ ...attributes, [attrName]: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                   placeholder={tCmdb('enterAttribute', { name: attrName.replace(/_/g, ' ') })}
                 />
               )}

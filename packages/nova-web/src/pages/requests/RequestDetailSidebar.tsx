@@ -35,7 +35,7 @@ export function RequestDetailSidebar({
             value={notes}
             onChange={(e) => onNotesChange(e.target.value)}
             rows={3}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden resize-none mb-3"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden resize-none mb-3"
           />
           <div className="flex gap-2">
             <button

@@ -68,7 +68,7 @@ export default function WebhookConfigSection({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="px-4 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+            className="px-4 py-2.5 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             {t('newWebhook')}
           </button>
@@ -83,7 +83,7 @@ export default function WebhookConfigSection({
               <select
                 value={form.channel}
                 onChange={(e) => setForm({ ...form, channel: e.target.value as NotificationWebhookChannel })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
               >
                 <option value="slack">{t('channelSlack')}</option>
                 <option value="teams">{t('channelTeams')}</option>
@@ -94,7 +94,7 @@ export default function WebhookConfigSection({
               <input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                 placeholder={t('webhookNamePlaceholder')}
               />
             </div>
@@ -103,7 +103,7 @@ export default function WebhookConfigSection({
               <input
                 value={form.webhook_url}
                 onChange={(e) => setForm({ ...form, webhook_url: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 font-mono"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring font-mono"
                 placeholder={t('webhookUrlPlaceholder')}
               />
             </div>
@@ -114,7 +114,7 @@ export default function WebhookConfigSection({
                   <input
                     value={form.reply_channel_id}
                     onChange={(e) => setForm({ ...form, reply_channel_id: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring font-mono"
                     placeholder={t('replyChannelIdPlaceholder')}
                   />
                 </div>
@@ -125,7 +125,7 @@ export default function WebhookConfigSection({
                     value={form.api_token}
                     onChange={(e) => setForm({ ...form, api_token: e.target.value })}
                     autoComplete="off"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring font-mono"
                     placeholder={t('botTokenPlaceholder')}
                   />
                 </div>
@@ -136,7 +136,7 @@ export default function WebhookConfigSection({
                     value={form.signing_secret}
                     onChange={(e) => setForm({ ...form, signing_secret: e.target.value })}
                     autoComplete="off"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring font-mono"
                     placeholder={t('signingSecretPlaceholder')}
                   />
                   <p className="text-xs text-gray-500 mt-1">{t('slackThreadHint')}</p>
@@ -149,7 +149,7 @@ export default function WebhookConfigSection({
               type="button"
               onClick={() => void submit()}
               disabled={saving || !form.name.trim() || !form.webhook_url.trim()}
-              className="px-5 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+              className="px-5 py-2.5 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
               {saving ? tActions('saving') : t('createWebhook')}
             </button>

@@ -72,9 +72,9 @@ export function ServiceItemBasicCard({
                   aria-label={tIcons(value)}
                   aria-pressed={selected}
                   onClick={() => set('icon', value)}
-                  className={`p-2 rounded-lg border-2 transition-all text-gray-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  className={`p-2 rounded-lg border-2 transition-all text-gray-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
                     selected
-                      ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                      ? 'border-primary bg-primary/10 text-primary'
                       : 'border-gray-100 hover:border-gray-200'
                   }`}
                 >
@@ -147,7 +147,7 @@ export function ServiceItemPictureCard({
       ) : (
         <div
           onClick={() => fileRef.current?.click()}
-          className="border-2 border-dashed border-gray-200 rounded-lg p-8 text-center cursor-pointer hover:border-indigo-300 transition-colors"
+          className="border-2 border-dashed border-gray-200 rounded-lg p-8 text-center cursor-pointer hover:border-primary/40 transition-colors"
         >
           <p className="text-sm text-gray-400">{tForm('uploadHint')}</p>
           <p className="text-xs text-gray-300 mt-1">{tForm('uploadFormats')}</p>
@@ -183,7 +183,7 @@ export function ServiceItemAttributesCard({
     <Card>
       <div className="flex items-center justify-between mb-4">
         <h3 className="font-semibold text-gray-900">{tForm('customAttributes')}</h3>
-        <button onClick={onAdd} className="text-xs text-indigo-600 hover:text-indigo-800 font-medium">{tForm('addAttribute')}</button>
+        <button onClick={onAdd} className="text-xs text-primary hover:text-primary/80 font-medium">{tForm('addAttribute')}</button>
       </div>
       <div className="space-y-2">
         {customAttrs.map(([key, val], idx) => (
@@ -192,21 +192,21 @@ export function ServiceItemAttributesCard({
               value={key}
               onChange={(e) => onUpdate(idx, 0, e.target.value)}
               placeholder={tForm('attributeNamePlaceholder')}
-              className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
             />
             {val.includes('\n') ? (
               <textarea
                 value={val}
                 onChange={(e) => onUpdate(idx, 1, e.target.value)}
                 rows={Math.min(8, val.split('\n').length)}
-                className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm font-mono outline-hidden focus:ring-2 focus:ring-indigo-500 resize-y"
+                className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm font-mono outline-hidden focus:ring-2 focus:ring-ring resize-y"
               />
             ) : (
               <input
                 value={val}
                 onChange={(e) => onUpdate(idx, 1, e.target.value)}
                 placeholder={tFields('value')}
-                className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
               />
             )}
             <button onClick={() => onRemove(idx)} className="text-red-400 hover:text-red-600 text-sm shrink-0 px-1">&times;</button>
@@ -236,7 +236,7 @@ export function ServiceItemRequestFormCard({
         <h3 className="font-semibold text-gray-900">
           {tForm('requestForm')}
           {fields.length > 0 && (
-            <span className="ml-2 text-xs font-normal bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">
+            <span className="ml-2 text-xs font-normal bg-primary/15 text-primary px-2 py-0.5 rounded-full">
               {tForm('fieldCount', { count: fields.length })}
             </span>
           )}
@@ -307,7 +307,7 @@ export function ServiceItemSettingsCard({
               type="checkbox"
               checked={!!form.approval_required}
               onChange={(e) => set('approval_required', e.target.checked)}
-              className="w-4 h-4 text-indigo-600 rounded-sm border-gray-300 focus:ring-indigo-500"
+              className="w-4 h-4 text-primary rounded-sm border-gray-300 focus:ring-ring"
               id="approval_required"
             />
             <label htmlFor="approval_required" className="text-sm text-gray-700">{t('managerApproval')}</label>
@@ -341,7 +341,7 @@ export function ServiceItemSettingsCard({
               {selectedModel.config.asset?.enabled && <li>{tForm('modelSummaryAsset')}</li>}
             </ul>
           )}
-          <Link to="/admin/fulfillment-models" className="inline-block mt-2 text-xs text-indigo-700 hover:underline">
+          <Link to="/admin/fulfillment-models" className="inline-block mt-2 text-xs text-primary hover:underline">
             {tForm('openFulfillmentModels')}
           </Link>
         </div>
@@ -350,7 +350,7 @@ export function ServiceItemSettingsCard({
             type="checkbox"
             checked={form.is_active !== false}
             onChange={(e) => set('is_active', e.target.checked)}
-            className="w-4 h-4 text-indigo-600 rounded-sm border-gray-300 focus:ring-indigo-500"
+            className="w-4 h-4 text-primary rounded-sm border-gray-300 focus:ring-ring"
             id="is_active"
           />
           <label htmlFor="is_active" className="text-sm text-gray-700">{tStates('active')}</label>

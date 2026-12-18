@@ -39,7 +39,7 @@ function AttachmentRow({ att, onPreview, onDownload, onDelete, formatSize }: {
     <div className="flex items-center gap-3 p-2.5 rounded-lg bg-gray-50 hover:bg-gray-100 group">
       <div className="w-8 h-8 rounded-sm bg-white border border-gray-200 flex items-center justify-center text-base shrink-0">{icon}</div>
       <div className="flex-1 min-w-0">
-        <button onClick={() => onPreview(att)} className="text-sm font-medium text-indigo-600 hover:text-indigo-800 truncate block text-left w-full">
+        <button onClick={() => onPreview(att)} className="text-sm font-medium text-primary hover:text-primary/80 truncate block text-left w-full">
           {att.file_name}
         </button>
         <p className="text-xs text-gray-400">
@@ -77,7 +77,7 @@ export function AttachmentCard({
           onDrop={onDrop}
           onClick={onClickZone}
           className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-colors mb-4 ${
-            dragOver ? 'border-indigo-400 bg-indigo-50' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+            dragOver ? 'border-primary/50 bg-primary/10' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
           }`}
         >
           <input
@@ -88,7 +88,7 @@ export function AttachmentCard({
             onChange={(e) => e.target.files && onFileChange(Array.from(e.target.files))}
           />
           {uploading ? (
-            <p className="text-sm text-indigo-600 font-medium">{t('uploading')}</p>
+            <p className="text-sm text-primary font-medium">{t('uploading')}</p>
           ) : (
             <>
               <p className="text-sm text-gray-500">{t('dropHint')}</p>

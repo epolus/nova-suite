@@ -87,7 +87,7 @@ export default function ReleasesPage() {
       label: t('number'),
       sortable: true,
       render: (release) => (
-        <Link to={`/releases/${release.id}`} onClick={(event) => event.stopPropagation()} className="font-medium text-indigo-700 hover:underline">
+        <Link to={`/releases/${release.id}`} onClick={(event) => event.stopPropagation()} className="font-medium text-primary hover:underline">
           {release.number}
         </Link>
       ),
@@ -112,7 +112,7 @@ export default function ReleasesPage() {
         title={t('title')}
         description={t('description')}
         action={
-          <Link to="/releases/new" className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors">
+          <Link to="/releases/new" className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors">
             {t('newRelease')}
           </Link>
         }
@@ -132,7 +132,7 @@ export default function ReleasesPage() {
               onClick={() => setFilter('status', filter === 'all' ? '' : filter)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                 statusFilter === filter
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >

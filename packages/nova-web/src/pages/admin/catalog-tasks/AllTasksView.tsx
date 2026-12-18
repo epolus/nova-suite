@@ -291,7 +291,7 @@ export default function AllTasksView({ tasks }: { tasks: AllCatalogTask[] }) {
               <button
                 type="button"
                 onClick={expandAll}
-                className="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
+                className="text-xs text-primary hover:text-primary/80 font-medium"
               >
                 {t('expandAll')}
               </button>

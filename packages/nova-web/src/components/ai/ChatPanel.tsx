@@ -233,7 +233,7 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
             key={m.id}
             className={`text-sm rounded-lg px-3 py-2 max-w-[90%] whitespace-pre-wrap ${
               m.role === 'user'
-                ? 'ml-auto bg-indigo-600 text-white'
+                ? 'ml-auto bg-primary text-primary-foreground'
                 : 'mr-auto border border-border bg-muted text-foreground'
             }`}
           >
@@ -241,7 +241,7 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
               m.role === 'assistant' && persona === 'ess' ? (
                 <ChatMessageContent
                   content={m.content}
-                  linkClassName="text-indigo-600 underline font-medium hover:text-indigo-800"
+                  linkClassName="text-primary underline font-medium hover:text-primary/80"
                   catalogLinkLabel={t('catalogOpenLink')}
                 />
               ) : (

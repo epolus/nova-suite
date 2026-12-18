@@ -155,7 +155,7 @@ export default function CredentialForm(props: CredentialFormProps) {
                   type="button"
                   onClick={onTestToken}
                   disabled={saving || !editId}
-                  className="px-3 py-1.5 text-xs font-medium text-indigo-700 border border-indigo-200 rounded-md hover:bg-indigo-50 disabled:opacity-50"
+                  className="px-3 py-1.5 text-xs font-medium text-primary border border-primary/30 rounded-md hover:bg-primary/10 disabled:opacity-50"
                 >
                   {t('testToken')}
                 </button>
@@ -204,7 +204,7 @@ export default function CredentialForm(props: CredentialFormProps) {
               )
             }
             onClick={onSave}
-            className="px-4 py-2 text-sm font-medium text-white rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50"
+            className="px-4 py-2 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? tActions('saving') : tActions('save')}
           </button>

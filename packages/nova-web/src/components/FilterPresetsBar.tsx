@@ -39,7 +39,7 @@ export default function FilterPresetsBar<T extends object>({
       <span className="text-xs font-medium text-gray-400">{tFilters('saved')}</span>
       {presets.map((preset) => (
         <div key={preset.id} className="flex items-center gap-0.5 pl-2.5 pr-1.5 py-1 rounded-full bg-white border border-gray-200 text-xs text-gray-700">
-          <button onClick={() => onApply(preset)} className="hover:text-indigo-600 transition-colors">{preset.name}</button>
+          <button onClick={() => onApply(preset)} className="hover:text-primary transition-colors">{preset.name}</button>
           <button onClick={() => setPresets(presets.filter((p) => p.id !== preset.id))} className="ml-1 text-gray-300 hover:text-red-500 transition-colors leading-none">&#10005;</button>
         </div>
       ))}
@@ -51,15 +51,15 @@ export default function FilterPresetsBar<T extends object>({
             onChange={(e) => setDraftName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setDraftName(null); }}
             placeholder={tFilters('filterNamePlaceholder')}
-            className="px-2 py-1 text-xs border border-indigo-300 rounded-full outline-hidden focus:ring-1 focus:ring-indigo-400 w-36"
+            className="px-2 py-1 text-xs border border-primary/40 rounded-full outline-hidden focus:ring-1 focus:ring-ring w-36"
           />
-          <button onClick={save} disabled={!draftName.trim()} className="text-xs text-indigo-600 hover:text-indigo-800 font-medium disabled:opacity-40">{tActions('save')}</button>
+          <button onClick={save} disabled={!draftName.trim()} className="text-xs text-primary hover:text-primary/80 font-medium disabled:opacity-40">{tActions('save')}</button>
           <button onClick={() => setDraftName(null)} className="text-xs text-gray-400 hover:text-gray-600">{tActions('cancel')}</button>
         </div>
       ) : hasActiveFilter && (
         <button
           onClick={() => setDraftName('')}
-          className="px-2.5 py-1 rounded-full border border-dashed border-gray-300 text-xs text-gray-500 hover:border-indigo-400 hover:text-indigo-600 transition-colors"
+          className="px-2.5 py-1 rounded-full border border-dashed border-gray-300 text-xs text-gray-500 hover:border-primary/50 hover:text-primary transition-colors"
         >
           + {tFilters('saveCurrent')}
         </button>

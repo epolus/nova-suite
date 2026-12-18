@@ -158,7 +158,7 @@ export default function CiRelationshipsTab({
         <div className="flex justify-end">
           <button
             onClick={() => setShowRelForm(true)}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             {tCmdb('addRelationship')}
           </button>
@@ -178,7 +178,7 @@ export default function CiRelationshipsTab({
               <select
                 value={relForm.direction}
                 onChange={(e) => setRelForm({ ...relForm, direction: e.target.value as 'outgoing' | 'incoming' })}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
               >
                 <option value="outgoing">{tCmdb('outgoingDirection', { name: ci.name })}</option>
                 <option value="incoming">{tCmdb('incomingDirection', { name: ci.name })}</option>
@@ -189,7 +189,7 @@ export default function CiRelationshipsTab({
               <select
                 value={relForm.type}
                 onChange={(e) => setRelForm({ ...relForm, type: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
               >
                 {RELATIONSHIP_VALUES.map((value) => (
                   <option key={value} value={value}>{statusLabel(value)}</option>
@@ -201,12 +201,12 @@ export default function CiRelationshipsTab({
                 {relForm.direction === 'outgoing' ? tCmdb('targetCi') : tCmdb('sourceCi')}
               </label>
               {selectedTarget ? (
-                <div className="flex items-center gap-2 px-3 py-2 border border-indigo-200 bg-indigo-50 rounded-lg">
-                  <span className="text-sm font-medium text-indigo-700">{selectedTarget.display_name || selectedTarget.name}</span>
-                  <span className="text-xs text-indigo-400">{selectedTarget.class_display_name}</span>
+                <div className="flex items-center gap-2 px-3 py-2 border border-primary/30 bg-primary/10 rounded-lg">
+                  <span className="text-sm font-medium text-primary">{selectedTarget.display_name || selectedTarget.name}</span>
+                  <span className="text-xs text-primary">{selectedTarget.class_display_name}</span>
                   <button
                     onClick={() => { setRelForm({ ...relForm, target: '' }); setCiSearch(''); }}
-                    className="ml-auto text-indigo-400 hover:text-indigo-600"
+                    className="ml-auto text-primary hover:text-primary"
                   >
                     &times;
                   </button>
@@ -218,7 +218,7 @@ export default function CiRelationshipsTab({
                     value={ciSearch}
                     onChange={(e) => setCiSearch(e.target.value)}
                     placeholder={tCmdb('searchCiPlaceholder')}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                   />
                   {ciSearch.length >= 2 && (
                     <div className="absolute z-10 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
@@ -250,7 +250,7 @@ export default function CiRelationshipsTab({
                 type="text"
                 value={relForm.notes}
                 onChange={(e) => setRelForm({ ...relForm, notes: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                 placeholder={tCmdb('relationshipNotesPlaceholder')}
               />
             </div>
@@ -281,7 +281,7 @@ export default function CiRelationshipsTab({
             <button
               onClick={handleAddRelationship}
               disabled={!relForm.target || relSaving}
-              className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+              className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
               {relSaving ? tActions('saving') : tCmdb('addRelationshipTitle')}
             </button>
@@ -304,7 +304,7 @@ export default function CiRelationshipsTab({
                 <span className="text-sm font-medium text-gray-900">{ci.name}</span>
                 <Badge value={rel.relationship_type} />
                 <span className="text-gray-400">&rarr;</span>
-                <Link to={`/cmdb/${rel.target_ci_id}`} className="text-sm text-indigo-600 font-medium hover:text-indigo-800">
+                <Link to={`/cmdb/${rel.target_ci_id}`} className="text-sm text-primary font-medium hover:text-primary/80">
                   {rel.target_display_name || rel.target_name}
                 </Link>
                 {rel.notes && <span className="text-xs text-gray-400 italic ml-auto hidden sm:inline">{rel.notes}</span>}
@@ -337,7 +337,7 @@ export default function CiRelationshipsTab({
           <div className="space-y-2">
             {ci.relationships.incoming.map((rel) => (
               <div key={rel.id} className="flex items-center gap-3 py-2 px-3 bg-gray-50 rounded-lg group">
-                <Link to={`/cmdb/${rel.source_ci_id}`} className="text-sm text-indigo-600 font-medium hover:text-indigo-800">
+                <Link to={`/cmdb/${rel.source_ci_id}`} className="text-sm text-primary font-medium hover:text-primary/80">
                   {rel.source_display_name || rel.source_name}
                 </Link>
                 <span className="text-gray-400">&rarr;</span>

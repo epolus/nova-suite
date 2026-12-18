@@ -105,7 +105,7 @@ export default function DashboardSettingsPanel({
                       key={dashboard.id}
                       className={`rounded-lg border px-3 py-2 ${
                         isSelected
-                          ? 'border-indigo-300 bg-indigo-50/70 dark:border-indigo-700 dark:bg-indigo-950/30'
+                          ? 'border-primary/40 bg-primary/10 dark:border-primary/40 dark:bg-primary/15'
                           : 'border-gray-200 dark:border-gray-700'
                       }`}
                     >
@@ -125,7 +125,7 @@ export default function DashboardSettingsPanel({
                               </span>
                             )}
                             {dashboard.is_default && (
-                              <span className="rounded-full bg-indigo-100 dark:bg-indigo-900/50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-200">
+                              <span className="rounded-full bg-primary/15 dark:bg-primary/25 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary dark:text-primary-foreground/80">
                                 {t('defaultBadge')}
                               </span>
                             )}
@@ -186,7 +186,7 @@ export default function DashboardSettingsPanel({
                         setNewName(event.target.value);
                         if (createError) setCreateError(null);
                       }}
-                      className="flex-1 h-9 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 text-sm text-gray-700 dark:text-gray-200 shadow-xs focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                      className="flex-1 h-9 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 text-sm text-gray-700 dark:text-gray-200 shadow-xs focus:outline-hidden focus:ring-2 focus:ring-ring"
                     />
                     <Button type="button" size="sm" disabled={isCreating} onClick={() => void handleCreate()}>
                       {t('createDashboard')}
@@ -210,7 +210,7 @@ export default function DashboardSettingsPanel({
                 id="dashboard-auto-refresh"
                 value={String(autoRefreshSeconds)}
                 onChange={(event) => onAutoRefreshChange(Number.parseInt(event.target.value, 10) || 0)}
-                className="mt-3 w-full h-10 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 text-sm text-gray-700 dark:text-gray-200 shadow-xs focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="mt-3 w-full h-10 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 text-sm text-gray-700 dark:text-gray-200 shadow-xs focus:outline-hidden focus:ring-2 focus:ring-ring"
               >
                 {DASHBOARD_AUTO_REFRESH_OPTIONS.map((seconds) => (
                   <option key={seconds} value={seconds}>
@@ -230,7 +230,7 @@ export default function DashboardSettingsPanel({
                 id="layout-dashboard-select"
                 value={layoutDashboardId}
                 onChange={(event) => handleSelectForLayout(event.target.value)}
-                className="mt-2 w-full h-10 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 text-sm text-gray-700 dark:text-gray-200 shadow-xs focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="mt-2 w-full h-10 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 text-sm text-gray-700 dark:text-gray-200 shadow-xs focus:outline-hidden focus:ring-2 focus:ring-ring"
               >
                 {dashboards.map((dashboard) => (
                   <option key={dashboard.id} value={dashboard.id}>

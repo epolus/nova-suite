@@ -43,7 +43,7 @@ export default function AutomationConfigField({
         {t('automationJson')}
       </label>
       <p className="text-xs text-gray-500 mb-2">{t('automationHelp')}</p>
-      <p className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-md px-2 py-1.5 mb-2">
+      <p className="text-xs text-primary bg-primary/10 border border-primary/20 rounded-md px-2 py-1.5 mb-2">
         {t('automationHandoff')}
       </p>
       <div className="flex flex-wrap items-center gap-2 mb-2">
@@ -60,7 +60,7 @@ export default function AutomationConfigField({
               }
               onReplaceJson(AUTOMATION_SNIPPET_JSON[snippetId]);
             }}
-            className="px-2 py-1 text-xs font-medium rounded-md border border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100"
+            className="px-2 py-1 text-xs font-medium rounded-md border border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
           >
             {t(`snippets.${snippetId}`)}
           </button>
@@ -71,7 +71,7 @@ export default function AutomationConfigField({
         <button
           type="button"
           onClick={onToggleVisualBuilder}
-          className="px-2 py-1 text-xs rounded-md border border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100"
+          className="px-2 py-1 text-xs rounded-md border border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
         >
           {showVisualBuilder ? t('hideVisualBuilder') : t('showVisualBuilder')}
         </button>
@@ -119,7 +119,7 @@ export default function AutomationConfigField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         spellCheck={false}
-        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm font-mono outline-hidden focus:ring-2 focus:ring-indigo-500 resize-y"
+        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm font-mono outline-hidden focus:ring-2 focus:ring-ring resize-y"
       />
       <div className="mt-3">
         <AutomationDryRunPanel

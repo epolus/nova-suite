@@ -90,7 +90,7 @@ export default function ProfileSettingsPage() {
                 value={user.time_format}
                 onChange={(e) => onChangeTime(e.target.value === '12h' ? '12h' : '24h')}
                 disabled={saving}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-hidden focus:ring-2 focus:ring-ring focus:border-ring"
               >
                 <option value="24h">{tProfile('timeFormat24h')}</option>
                 <option value="12h">{tProfile('timeFormat12h')}</option>
@@ -103,7 +103,7 @@ export default function ProfileSettingsPage() {
                 value={user.date_format}
                 onChange={(e) => onChangeDate((e.target.value as 'DD.MM.YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD') || 'YYYY-MM-DD')}
                 disabled={saving}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-hidden focus:ring-2 focus:ring-ring focus:border-ring"
               >
                 <option value="YYYY-MM-DD">YYYY-MM-DD</option>
                 <option value="DD.MM.YYYY">DD.MM.YYYY</option>
@@ -136,7 +136,7 @@ export default function ProfileSettingsPage() {
               rows={4}
               placeholder={tProfile('emailSignaturePlaceholder')}
               disabled={saving || signatureQuery.isLoading}
-              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-y"
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-hidden focus:ring-2 focus:ring-ring focus:border-ring resize-y"
             />
             <p className="mt-1 text-xs text-gray-500">{tProfile('emailSignatureHint')}</p>
             <div className="mt-2 flex items-center gap-3">
@@ -144,7 +144,7 @@ export default function ProfileSettingsPage() {
                 type="button"
                 onClick={() => void onSaveSignature()}
                 disabled={saving}
-                className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+                className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
               >
                 {tProfile('saveSignature')}
               </button>

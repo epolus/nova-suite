@@ -33,7 +33,7 @@ export function CmdbFilterChips({
   );
   const chip = (active: boolean) =>
     `px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-      active ? 'bg-indigo-600 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+      active ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
     }`;
 
   return (

@@ -142,7 +142,7 @@ export default function DataTable<T extends { id: string }>({
                       aria-label={tTable('selectAll')}
                       checked={!!allSelected}
                       onChange={toggleAll}
-                      className="rounded-sm border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      className="rounded-sm border-gray-300 text-primary focus:ring-ring cursor-pointer"
                     />
                   </th>
                 )}
@@ -156,7 +156,7 @@ export default function DataTable<T extends { id: string }>({
                     onDragEnd={handleDragEnd}
                     className={`px-6 py-3 font-medium text-gray-500 select-none transition-colors ${
                       col.sortable ? 'cursor-pointer hover:text-gray-800' : 'cursor-grab'
-                    } ${dragOverIdx === idx && dragIdx !== idx ? 'bg-indigo-50' : ''} ${
+                    } ${dragOverIdx === idx && dragIdx !== idx ? 'bg-primary/10' : ''} ${
                       dragIdx === idx ? 'opacity-40' : ''
                     } ${col.className || ''}`}
                     tabIndex={col.sortable ? 0 : undefined}
@@ -223,7 +223,7 @@ export default function DataTable<T extends { id: string }>({
                 data.map((item) => (
                   <tr
                     key={item.id}
-                    className={`hover:bg-gray-50 transition-colors ${onRowClick ? 'cursor-pointer' : ''} ${selectable && selectedSet.has(item.id) ? 'bg-indigo-50/50' : ''}`}
+                    className={`hover:bg-gray-50 transition-colors ${onRowClick ? 'cursor-pointer' : ''} ${selectable && selectedSet.has(item.id) ? 'bg-primary/10' : ''}`}
                     tabIndex={onRowClick ? 0 : undefined}
                     onKeyDown={onRowClick ? (event) => {
                       if (event.key === 'Enter' || event.key === ' ') {
@@ -241,7 +241,7 @@ export default function DataTable<T extends { id: string }>({
                           aria-label={tTable('selectRow')}
                           checked={selectedSet.has(item.id)}
                           onChange={() => toggleRow(item.id)}
-                          className="rounded-sm border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          className="rounded-sm border-gray-300 text-primary focus:ring-ring cursor-pointer"
                         />
                       </td>
                     )}

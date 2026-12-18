@@ -28,7 +28,7 @@ export function buildColumns(labels: CmdbListLabels): DataColumnDef<CI>[] {
           <div>
             <Link
               to={`/cmdb/${ci.id}`}
-              className="text-indigo-600 font-medium hover:text-indigo-800"
+              className="text-primary font-medium hover:text-primary/80"
               onClick={(e) => e.stopPropagation()}
             >
               {ci.display_name || ci.name}

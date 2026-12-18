@@ -30,7 +30,7 @@ export default function ActionCheckboxes({
             key={action.id}
             className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
               selected.includes(action.id)
-                ? 'border-indigo-300 bg-indigo-50'
+                ? 'border-primary/40 bg-primary/10'
                 : 'border-gray-200 hover:bg-gray-50'
             }`}
           >
@@ -38,7 +38,7 @@ export default function ActionCheckboxes({
               type="checkbox"
               checked={selected.includes(action.id)}
               onChange={() => toggle(action.id)}
-              className="mt-0.5 rounded-sm border-gray-300 text-indigo-600 focus:ring-indigo-500"
+              className="mt-0.5 rounded-sm border-gray-300 text-primary focus:ring-ring"
             />
             <div>
               <span className="text-sm font-medium text-gray-900">{action.label}</span>

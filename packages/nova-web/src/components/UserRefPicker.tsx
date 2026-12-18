@@ -87,7 +87,7 @@ export function UserRefPicker({ id, name, ariaLabel, value, onChange, placeholde
           onChange={(e) => { setInputText(e.target.value); if (!open) setOpen(true); }}
           onFocus={handleFocus}
           placeholder={placeholder || t('searchUser')}
-          className="w-full px-3 py-2 pr-8 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+          className="w-full px-3 py-2 pr-8 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
         />
         {value && !open && (
           <button
@@ -110,8 +110,8 @@ export function UserRefPicker({ id, name, ariaLabel, value, onChange, placeholde
                 key={u.id}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleSelect(u)}
-                className={`w-full text-left px-3 py-2.5 text-sm hover:bg-indigo-50 flex items-center justify-between border-b border-gray-50 last:border-0 transition-colors ${
-                  u.id === value ? 'bg-indigo-50' : ''
+                className={`w-full text-left px-3 py-2.5 text-sm hover:bg-primary/10 flex items-center justify-between border-b border-gray-50 last:border-0 transition-colors ${
+                  u.id === value ? 'bg-primary/10' : ''
                 }`}
               >
                 <span className="font-medium text-gray-900 truncate">{u.display_name}</span>

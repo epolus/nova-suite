@@ -33,7 +33,7 @@ export function MajorIncidentProgress({ status }: { status: string }) {
         <div className="relative">
           <div className="absolute top-3 left-[10%] right-[10%] h-1.5 rounded-full bg-gray-100" aria-hidden>
             <div
-              className={`h-full rounded-full transition-all duration-500 ${cancelled ? 'bg-rose-500' : 'bg-indigo-600'}`}
+              className={`h-full rounded-full transition-all duration-500 ${cancelled ? 'bg-rose-500' : 'bg-primary'}`}
               style={{ width: `${percent}%` }}
             />
           </div>
@@ -49,9 +49,9 @@ export function MajorIncidentProgress({ status }: { status: string }) {
                       failed
                         ? 'bg-rose-600 text-white ring-4 ring-rose-100'
                         : done || active
-                          ? 'bg-indigo-600 text-white'
+                          ? 'bg-primary text-primary-foreground'
                           : 'border border-gray-300 bg-white text-gray-400'
-                    } ${active ? 'ring-4 ring-indigo-100' : ''}`}
+                    } ${active ? 'ring-4 ring-primary/20' : ''}`}
                   >
                     {stepIndex + 1}
                   </span>
@@ -60,7 +60,7 @@ export function MajorIncidentProgress({ status }: { status: string }) {
                       failed
                         ? 'font-semibold text-rose-700'
                         : active
-                          ? 'font-semibold text-indigo-700'
+                          ? 'font-semibold text-primary'
                           : done
                             ? 'text-gray-700'
                             : 'text-gray-400'

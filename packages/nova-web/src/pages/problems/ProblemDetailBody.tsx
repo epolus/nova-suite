@@ -231,7 +231,7 @@ export function ProblemDetailBody({
                   key={tab.key}
                   onClick={() => setActiveTab(tab.key)}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                    activeTab === tab.key ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    activeTab === tab.key ? 'bg-primary text-primary-foreground' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                   }`}
                 >
                   {tab.label}

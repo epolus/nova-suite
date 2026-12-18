@@ -28,8 +28,8 @@ export default function ActionConfirmCard({
 
   if (action.action_type === 'propose_create_incident') {
     return (
-      <div className="rounded-lg border border-indigo-200 bg-indigo-50/80 p-3 text-sm space-y-2">
-        <p className="font-medium text-indigo-900">{t('confirmIncidentCreation')}</p>
+      <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm space-y-2">
+        <p className="font-medium text-primary">{t('confirmIncidentCreation')}</p>
         <label className="block">
           <span className="text-xs text-gray-600">{fieldLabel('title')}</span>
           <input
@@ -78,7 +78,7 @@ export default function ActionConfirmCard({
             type="button"
             disabled={confirming}
             onClick={() => onConfirm(draft)}
-            className="px-3 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50"
+            className="px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50"
           >
             {confirming ? t('creatingIncident') : t('createIncident')}
           </button>

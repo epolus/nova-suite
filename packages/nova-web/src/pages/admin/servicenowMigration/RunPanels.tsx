@@ -56,7 +56,7 @@ export function RunHistory({ runs, onOpen }: { runs: MigrationRunSummary[]; onOp
                   </td>
                   <td className="px-3 py-2 text-right">{r.totals?.items ?? ''}</td>
                   <td className="px-3 py-2 text-right">
-                    <button type="button" className="text-xs text-indigo-600 hover:underline" onClick={() => onOpen(r.id)}>
+                    <button type="button" className="text-xs text-primary hover:underline" onClick={() => onOpen(r.id)}>
                       {t('runs.open')}
                     </button>
                   </td>

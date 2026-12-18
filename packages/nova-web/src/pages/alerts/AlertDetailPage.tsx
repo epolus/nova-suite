@@ -80,12 +80,12 @@ export default function AlertDetailPage() {
               <Field label={t('lastSeen')}>{formatDateTime(alert.last_seen_at)}</Field>
               <Field label={t('ci')}>
                 {alert.configuration_item_id
-                  ? <Link className="text-indigo-600 hover:text-indigo-800" to={`/cmdb/${alert.configuration_item_id}`}>{alert.ci_name}</Link>
+                  ? <Link className="text-primary hover:text-primary/80" to={`/cmdb/${alert.configuration_item_id}`}>{alert.ci_name}</Link>
                   : '—'}
               </Field>
               <Field label={t('incident')}>
                 {alert.incident_id
-                  ? <Link className="text-indigo-600 hover:text-indigo-800" to={`/incidents/${alert.incident_id}`}>{alert.incident_number}</Link>
+                  ? <Link className="text-primary hover:text-primary/80" to={`/incidents/${alert.incident_id}`}>{alert.incident_number}</Link>
                   : '—'}
               </Field>
               <Field label={t('definition')}>{alert.definition_name || '—'}</Field>
@@ -98,7 +98,7 @@ export default function AlertDetailPage() {
                     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
                       return (
                         <a
-                          className="text-indigo-600 hover:text-indigo-800 break-all"
+                          className="text-primary hover:text-primary/80 break-all"
                           href={parsed.toString()}
                           target="_blank"
                           rel="noopener noreferrer"

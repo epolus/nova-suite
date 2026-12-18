@@ -71,12 +71,12 @@ export default function ByItemView({
 
   return (
     <>
-      <div className="mb-4 rounded-lg border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm text-indigo-900">
-        <p className="font-medium text-indigo-950">{t('tipTitle')}</p>
-        <p className="text-indigo-900/90 mt-1">
+      <div className="mb-4 rounded-lg border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-primary">
+        <p className="font-medium text-primary">{t('tipTitle')}</p>
+        <p className="text-primary/90 mt-1">
           {t('tipBodyPrefix')}{' '}
           <span className="font-medium">{t('addTask')}</span> {t('tipBodyMiddle')}{' '}
-          <Link to="/admin/service-items" className="font-medium underline decoration-indigo-400 underline-offset-2 hover:text-indigo-700">
+          <Link to="/admin/service-items" className="font-medium underline decoration-primary/50 underline-offset-2 hover:text-primary">
             {t('serviceItemDesigner')}
           </Link>{' '}
           {t('tipBodySuffix')}
@@ -114,7 +114,7 @@ export default function ByItemView({
             <button
               type="button"
               onClick={() => navigate(`/admin/catalog-tasks/${selectedItem}/new`)}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors w-fit"
+              className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors w-fit"
             >
               + {t('addTask')}
             </button>
@@ -133,9 +133,9 @@ export default function ByItemView({
                 const group = orderGroups.get(order)!;
                 const isParallel = group.length > 1;
                 return (
-                  <div key={order} className={`rounded-xl border ${isParallel ? 'border-indigo-200 bg-indigo-50/30' : 'border-gray-200 bg-white'} overflow-hidden`}>
+                  <div key={order} className={`rounded-xl border ${isParallel ? 'border-primary/30 bg-primary/10' : 'border-gray-200 bg-white'} overflow-hidden`}>
                     <div className="px-4 py-2 bg-gray-50 border-b border-gray-200 flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">{order}</span>
+                      <span className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">{order}</span>
                       <span className="text-xs font-medium text-gray-500">
                         {t('step', { order })}{isParallel ? ` ${t('parallelTasks', { count: group.length })}` : ''}
                       </span>
@@ -156,7 +156,7 @@ export default function ByItemView({
                               {task.description ? ` | ${task.description}` : ''}
                             </p>
                           </div>
-                          <button type="button" onClick={() => handleEdit(task)} className="text-xs text-indigo-600 hover:text-indigo-800">
+                          <button type="button" onClick={() => handleEdit(task)} className="text-xs text-primary hover:text-primary/80">
                             {tActions('edit')}
                           </button>
                           <button type="button" onClick={() => handleDelete(task.id)} className="text-xs text-red-500 hover:text-red-700">

@@ -89,7 +89,7 @@ export default function ClassEditorModal({
                 value={editing.name}
                 onChange={(e) => onChange({ ...editing, name: e.target.value })}
                 disabled={!!editing.id}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:bg-gray-50 disabled:text-gray-400"
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring disabled:bg-gray-50 disabled:text-gray-400"
                 placeholder={t('placeholderSystemName')}
               />
               {!editing.id && (
@@ -101,7 +101,7 @@ export default function ClassEditorModal({
               <input
                 value={editing.display_name}
                 onChange={(e) => onChange({ ...editing, display_name: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                 placeholder={t('placeholderDisplayName')}
               />
             </div>
@@ -113,7 +113,7 @@ export default function ClassEditorModal({
               value={editing.description}
               onChange={(e) => onChange({ ...editing, description: e.target.value })}
               rows={2}
-              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 resize-none"
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring resize-none"
               placeholder={t('placeholderDescription')}
             />
           </div>
@@ -128,7 +128,7 @@ export default function ClassEditorModal({
                     onClick={() => onChange({ ...editing, icon: ic.value })}
                     className={`p-2 rounded-lg border-2 transition-all text-gray-600 ${
                       editing.icon === ic.value
-                        ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                        ? 'border-primary bg-primary/10 text-primary'
                         : 'border-gray-100 hover:border-gray-200'
                     }`}
                     title={ic.label}
@@ -143,7 +143,7 @@ export default function ClassEditorModal({
               <select
                 value={editing.parent_class}
                 onChange={(e) => onChange({ ...editing, parent_class: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
               >
                 <option value="">{t('topLevelOption')}</option>
                 {flattenClassTree(buildClassTree(classes))
@@ -211,7 +211,7 @@ export default function ClassEditorModal({
               <label className="text-xs font-medium text-gray-500">{t('ownAttributes')}</label>
               <button
                 onClick={addAttr}
-                className="text-xs font-medium text-indigo-600 hover:text-indigo-800"
+                className="text-xs font-medium text-primary hover:text-primary/80"
               >
                 {t('addAttribute')}
               </button>
@@ -222,7 +222,7 @@ export default function ClassEditorModal({
                 <p className="text-sm text-gray-400">{t('noAttributesYet')}</p>
                 <button
                   onClick={addAttr}
-                  className="mt-2 text-xs text-indigo-600 font-medium hover:text-indigo-800"
+                  className="mt-2 text-xs text-primary font-medium hover:text-primary/80"
                 >
                   {t('addFirstAttribute')}
                 </button>
@@ -235,13 +235,13 @@ export default function ClassEditorModal({
                     <input
                       value={attr.key}
                       onChange={(e) => updateAttr(idx, 'key', e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))}
-                      className="flex-1 min-w-[120px] px-2.5 py-1.5 border border-gray-200 rounded-md text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                      className="flex-1 min-w-[120px] px-2.5 py-1.5 border border-gray-200 rounded-md text-sm outline-hidden focus:ring-2 focus:ring-ring"
                       placeholder={t('placeholderAttributeName')}
                     />
                     <select
                       value={attr.type}
                       onChange={(e) => updateAttr(idx, 'type', e.target.value)}
-                      className="w-28 px-2.5 py-1.5 border border-gray-200 rounded-md text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                      className="w-28 px-2.5 py-1.5 border border-gray-200 rounded-md text-sm outline-hidden focus:ring-2 focus:ring-ring"
                     >
                       {ATTR_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
                     </select>
@@ -249,7 +249,7 @@ export default function ClassEditorModal({
                       <select
                         value={attr.reference_table || 'users'}
                         onChange={(e) => updateAttr(idx, 'reference_table', e.target.value)}
-                        className="w-40 px-2.5 py-1.5 border border-indigo-200 bg-indigo-50 rounded-md text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                        className="w-40 px-2.5 py-1.5 border border-primary/30 bg-primary/10 rounded-md text-sm outline-hidden focus:ring-2 focus:ring-ring"
                       >
                         {REFERENCE_TABLES.map((ref) => (
                           <option key={ref.value} value={ref.value}>{tFields(ref.fieldKey)}</option>
@@ -286,7 +286,7 @@ export default function ClassEditorModal({
           <button
             onClick={onSave}
             disabled={saving}
-            className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+            className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors"
           >
             {saving ? tActions('saving') : editing.id ? tMaster('saveChanges') : t('createClass')}
           </button>

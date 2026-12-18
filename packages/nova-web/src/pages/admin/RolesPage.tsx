@@ -15,7 +15,7 @@ export default function RolesPage() {
       label: tFields('name'),
       sortable: true,
       render: (r) => (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/15 text-primary">
           {r.name}
         </span>
       ),

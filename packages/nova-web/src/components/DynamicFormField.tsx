@@ -16,7 +16,7 @@ interface Props {
 
 export default function DynamicFormField({ field, value, onChange }: Props) {
   const t = useTranslations('components.dynamicFormField');
-  const inputClass = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden';
+  const inputClass = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden';
   const fieldControl = useFieldControl(field.name);
   const labelText = field.label || field.name;
 
@@ -86,7 +86,7 @@ export default function DynamicFormField({ field, value, onChange }: Props) {
             type="checkbox"
             checked={value === 'true'}
             onChange={(e) => onChange(e.target.checked ? 'true' : 'false')}
-            className="w-4 h-4 text-indigo-600 rounded-sm border-gray-300 focus:ring-indigo-500"
+            className="w-4 h-4 text-primary rounded-sm border-gray-300 focus:ring-ring"
           />
           {labelText}
           {field.required && <span className="text-red-500 ml-1">*</span>}
@@ -292,7 +292,7 @@ function CmdbRefPicker({ id, name, ariaLabel, value, onChange, ciClass, ciFilter
           onChange={(e) => { setInputText(e.target.value); if (!open) setOpen(true); }}
           onFocus={handleFocus}
           placeholder={placeholder || t('searchCi', { suffix: ciClass ? t('searchCiSuffix', { class: ciClass }) : '' })}
-          className="w-full px-3 py-2 pr-8 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+          className="w-full px-3 py-2 pr-8 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
         />
         {value && !open && (
           <button
@@ -302,7 +302,7 @@ function CmdbRefPicker({ id, name, ariaLabel, value, onChange, ciClass, ciFilter
         )}
         {loading && open && (
           <div className="absolute right-2 top-1/2 -translate-y-1/2">
-            <div className="w-4 h-4 border-2 border-indigo-300 border-t-indigo-600 rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-primary/40 border-t-primary rounded-full animate-spin" />
           </div>
         )}
       </div>
@@ -320,8 +320,8 @@ function CmdbRefPicker({ id, name, ariaLabel, value, onChange, ciClass, ciFilter
                 key={ci.id}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleSelect(ci)}
-                className={`w-full text-left px-3 py-2.5 text-sm hover:bg-indigo-50 flex items-center justify-between border-b border-gray-50 last:border-0 transition-colors ${
-                  ci.id === value ? 'bg-indigo-50' : ''
+                className={`w-full text-left px-3 py-2.5 text-sm hover:bg-primary/10 flex items-center justify-between border-b border-gray-50 last:border-0 transition-colors ${
+                  ci.id === value ? 'bg-primary/10' : ''
                 }`}
               >
                 <div className="min-w-0">

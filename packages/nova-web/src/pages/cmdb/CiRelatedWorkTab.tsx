@@ -31,7 +31,7 @@ export default function CiRelatedWorkTab({
                 to={`/problems/${p.id}`}
                 className="block p-3 rounded-lg border border-gray-200 hover:bg-gray-50"
               >
-                <p className="text-xs text-indigo-600 font-medium">{p.number}</p>
+                <p className="text-xs text-primary font-medium">{p.number}</p>
                 <p className="text-sm text-gray-900">{p.title}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{p.status} • {p.priority}</p>
               </Link>
@@ -52,7 +52,7 @@ export default function CiRelatedWorkTab({
                 to={`/incidents/${inc.id}`}
                 className="block p-3 rounded-lg border border-gray-200 hover:bg-gray-50"
               >
-                <p className="text-xs text-indigo-600 font-medium">{inc.number}</p>
+                <p className="text-xs text-primary font-medium">{inc.number}</p>
                 <p className="text-sm text-gray-900">{inc.title}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{inc.status} • P{inc.priority}</p>
               </Link>

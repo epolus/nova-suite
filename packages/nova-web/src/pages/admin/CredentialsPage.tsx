@@ -275,7 +275,7 @@ export default function CredentialsPage() {
               <button
                 type="button"
                 onClick={openCreate}
-                className="px-4 py-2 text-sm font-medium text-white rounded-lg bg-indigo-600 hover:bg-indigo-700"
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {t('new')}
               </button>
@@ -300,7 +300,7 @@ export default function CredentialsPage() {
                     <td className="py-2 pr-4 text-gray-500">{formatDateTime(row.updated_at)}</td>
                     {canManage && (
                       <td className="py-2 space-x-2">
-                        <button type="button" className="text-indigo-600 hover:underline text-xs" onClick={() => openEdit(row.id)}>
+                        <button type="button" className="text-primary hover:underline text-xs" onClick={() => openEdit(row.id)}>
                           {tActions('edit')}
                         </button>
                         <button type="button" className="text-red-600 hover:underline text-xs" onClick={() => handleDelete(row.id)}>

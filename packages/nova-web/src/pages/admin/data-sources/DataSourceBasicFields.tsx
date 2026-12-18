@@ -48,7 +48,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
               type="text"
               value={form.name}
               onChange={(e) => setField('name', e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
               placeholder={t('placeholderName')}
             />
           </div>
@@ -58,7 +58,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
               type="text"
               value={form.description}
               onChange={(e) => setField('description', e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
               placeholder={t('placeholderDescription')}
             />
           </div>
@@ -68,7 +68,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
               <select
                 value={form.entity_type}
                 onChange={(e) => setField('entity_type', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
               >
                 <option value="">{t('select')}</option>
                 {entities.map((e) => (
@@ -81,7 +81,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
               <select
                 value={form.import_mode}
                 onChange={(e) => setField('import_mode', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
               >
                 {IMPORT_MODES.map((m) => (
                   <option key={m.value} value={m.value}>{m.label}</option>
@@ -101,7 +101,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
               <select
                 value={form.upsert_key}
                 onChange={(e) => setField('upsert_key', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
               >
                 <option value="">{t('upsertDefault')}</option>
                 {entityFields.map((f) => (
@@ -111,7 +111,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
               <p className="mt-1 text-xs text-gray-400">
                 {t('upsertHelp')}
                 {!form.upsert_key && form.entity_type && (
-                  <span className="text-indigo-500">
+                  <span className="text-primary">
                     {' '}{t('upsertDefaultKey', {
                       key: { departments: 'name', locations: 'code', cost_centers: 'code', users: 'email', assignment_groups: 'name', cmdb: 'name', knowledge_articles: 'external_id' }[form.entity_type] || tStates('none').toLowerCase(),
                     })}
@@ -137,7 +137,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                   setField('import_mode', 'upsert');
                 }
               }}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
             >
               {SOURCE_TYPES.map((s) => (
                 <option key={s.value} value={s.value}>{s.label}</option>
@@ -157,7 +157,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                   type="text"
                   value={form.azure_tenant_id}
                   onChange={(e) => setField('azure_tenant_id', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
                 />
               </div>
@@ -167,7 +167,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                   type="text"
                   value={form.intune_client_id}
                   onChange={(e) => setField('intune_client_id', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                 />
               </div>
               <div>
@@ -176,7 +176,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                   type="password"
                   value={form.intune_client_secret}
                   onChange={(e) => setField('intune_client_secret', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   autoComplete="off"
                 />
               </div>
@@ -186,7 +186,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                   type="text"
                   value={form.intune_class_name}
                   onChange={(e) => setField('intune_class_name', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   placeholder="laptop"
                 />
               </div>
@@ -202,7 +202,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                   type="url"
                   value={form.url}
                   onChange={(e) => setField('url', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   placeholder={t('placeholderUrl')}
                 />
               </div>
@@ -216,7 +216,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                     type="text"
                     value={form.json_path}
                     onChange={(e) => setField('json_path', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                     placeholder="data.results"
                   />
                 </div>
@@ -231,7 +231,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                     value={form.headers}
                     onChange={(e) => setField('headers', e.target.value)}
                     rows={2}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                     placeholder='{"X-Custom-Header": "value"}'
                   />
                 </div>
@@ -249,7 +249,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                     type="text"
                     value={form.sftp_host}
                     onChange={(e) => setField('sftp_host', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                     placeholder="sftp.example.com"
                   />
                 </div>
@@ -259,7 +259,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                     type="number"
                     value={form.sftp_port}
                     onChange={(e) => setField('sftp_port', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                     placeholder="22"
                   />
                 </div>
@@ -270,7 +270,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                   type="text"
                   value={form.sftp_username}
                   onChange={(e) => setField('sftp_username', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   placeholder="sftp_user"
                 />
               </div>
@@ -283,7 +283,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                   type="password"
                   value={form.sftp_password}
                   onChange={(e) => setField('sftp_password', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   placeholder="••••••••"
                 />
               </div>
@@ -296,7 +296,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                   value={form.sftp_private_key}
                   onChange={(e) => setField('sftp_private_key', e.target.value)}
                   rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
                 />
               </div>
@@ -307,7 +307,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                     type="text"
                     value={form.sftp_path}
                     onChange={(e) => setField('sftp_path', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                     placeholder="/exports/users.csv"
                   />
                 </div>
@@ -316,7 +316,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                   <select
                     value={form.sftp_file_type}
                     onChange={(e) => setField('sftp_file_type', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   >
                     <option value="csv">CSV</option>
                     <option value="json">JSON</option>
@@ -333,7 +333,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                     type="text"
                     value={form.json_path}
                     onChange={(e) => setField('json_path', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                     placeholder="data.results"
                   />
                 </div>
@@ -353,7 +353,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
               <select
                 value={form.csv_delimiter}
                 onChange={(e) => setField('csv_delimiter', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
               >
                 <option value="auto">{t('delimiters.auto')}</option>
                 <option value=",">{t('delimiters.comma')}</option>
@@ -368,7 +368,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                   type="checkbox"
                   checked={form.csv_has_headers}
                   onChange={(e) => setField('csv_has_headers', e.target.checked)}
-                  className="w-4 h-4 text-indigo-600 border-gray-300 rounded-sm focus:ring-indigo-500"
+                  className="w-4 h-4 text-primary border-gray-300 rounded-sm focus:ring-ring"
                 />
                 <span className="text-sm font-medium text-gray-700">{t('firstRowHeaders')}</span>
               </label>

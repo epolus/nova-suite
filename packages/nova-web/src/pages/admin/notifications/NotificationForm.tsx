@@ -96,7 +96,7 @@ export default function NotificationForm({
           <input
             value={form.name || ''}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
           />
         </div>
         <div>
@@ -108,7 +108,7 @@ export default function NotificationForm({
               const nextTrigger = triggers.find((trigger) => trigger.entity === entity)?.id || '';
               setForm({ ...form, entity_type: entity, trigger_key: nextTrigger });
             }}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
           >
             {ENTITY_OPTIONS.map((entity) => (
               <option key={entity} value={entity}>{t(`entityTypes.${entity}` as Parameters<typeof t>[0])}</option>
@@ -120,7 +120,7 @@ export default function NotificationForm({
           <select
             value={form.trigger_key || availableTriggers[0]?.id || ''}
             onChange={(e) => setForm({ ...form, trigger_key: e.target.value })}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
           >
             {availableTriggers.map((trigger) => <option key={trigger.id} value={trigger.id}>{trigger.label}</option>)}
           </select>
@@ -130,7 +130,7 @@ export default function NotificationForm({
           <input
             value={form.description || ''}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
           />
         </div>
         <div>
@@ -138,7 +138,7 @@ export default function NotificationForm({
           <select
             value={form.recipient_type || 'assignee'}
             onChange={(e) => setForm({ ...form, recipient_type: e.target.value as NotificationRule['recipient_type'] })}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
           >
             {recipients.map((recipient) => <option key={recipient.id} value={recipient.id}>{recipient.label}</option>)}
           </select>
@@ -186,7 +186,7 @@ export default function NotificationForm({
             type="number"
             value={form.sort_order ?? 100}
             onChange={(e) => setForm({ ...form, sort_order: parseInt(e.target.value, 10) || 100 })}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
           />
         </div>
 
@@ -196,7 +196,7 @@ export default function NotificationForm({
             <select
               value={form.recipient_user_id || ''}
               onChange={(e) => setForm({ ...form, recipient_user_id: e.target.value || null })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
             >
               <option value="">{t('selectUser')}</option>
               {users.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
@@ -210,7 +210,7 @@ export default function NotificationForm({
             <select
               value={form.recipient_group_id || ''}
               onChange={(e) => setForm({ ...form, recipient_group_id: e.target.value || null })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
             >
               <option value="">{t('selectAssignmentGroup')}</option>
               {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
@@ -233,9 +233,9 @@ export default function NotificationForm({
                   }}
                   className={`px-2.5 py-1 rounded-full text-xs border transition-colors ${
                     activeTemplateLocale === locale
-                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      ? 'bg-primary text-primary-foreground border-primary'
                       : hasTemplate
-                        ? 'bg-indigo-50 text-indigo-700 border-indigo-100'
+                        ? 'bg-primary/10 text-primary border-primary/20'
                         : 'bg-white text-gray-500 border-gray-200'
                   }`}
                 >
@@ -260,7 +260,7 @@ export default function NotificationForm({
                     templates[activeTemplateIndex] = { ...currentTemplate, title_template: e.target.value };
                     setForm({ ...form, templates });
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                   placeholder={t('subjectPlaceholder')}
                 />
               </div>
@@ -278,7 +278,7 @@ export default function NotificationForm({
                     setForm({ ...form, templates });
                   }}
                   rows={2}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 resize-none"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring resize-none"
                   placeholder={t('bodyPlaceholder')}
                 />
               </div>
@@ -294,7 +294,7 @@ export default function NotificationForm({
                     setForm({ ...form, templates });
                   }}
                   rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 resize-none font-mono"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring resize-none font-mono"
                   placeholder={t('htmlPlaceholder')}
                 />
               </div>
@@ -314,7 +314,7 @@ export default function NotificationForm({
             || form.templates.some((template) => !template.title_template.trim())
             || (form.channels.includes('email') && form.templates.some((template) => !template.body_template?.trim()))
           }
-          className="px-5 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+          className="px-5 py-2.5 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
         >
           {saving ? tActions('saving') : creating ? t('createRule') : t('updateRule')}
         </button>

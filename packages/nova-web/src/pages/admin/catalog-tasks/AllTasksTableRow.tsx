@@ -42,7 +42,7 @@ export default function AllTasksTableRow({
         <td className="px-4 py-3 text-gray-700">
           {row.stepCount}
           {row.parallelStepCount > 0 && (
-            <span className="text-xs text-indigo-600 ml-1">{t('parallel', { count: row.parallelStepCount })}</span>
+            <span className="text-xs text-primary ml-1">{t('parallel', { count: row.parallelStepCount })}</span>
           )}
         </td>
         <td className="px-4 py-3 text-gray-700">{row.taskCount}</td>
@@ -80,7 +80,7 @@ export default function AllTasksTableRow({
           <button
             type="button"
             onClick={() => onOpenEditor(row.service_item_id)}
-            className="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
+            className="text-xs text-primary hover:text-primary/80 font-medium"
           >
             {t('openEditor')}
           </button>
@@ -94,7 +94,7 @@ export default function AllTasksTableRow({
                 {row.tasks.map((task) => (
                   <div key={task.id} className="px-4 py-3 flex items-center gap-3">
                     <div className="w-14 shrink-0">
-                      <span className="inline-flex items-center justify-center rounded-full bg-indigo-600 text-white text-[11px] font-semibold w-8 h-8">
+                      <span className="inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[11px] font-semibold w-8 h-8">
                         {task.task_order}
                       </span>
                     </div>
@@ -113,7 +113,7 @@ export default function AllTasksTableRow({
                     </div>
                     <Link
                       to={`/admin/catalog-tasks/${task.service_item_id}/${task.id}`}
-                      className="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
+                      className="text-xs text-primary hover:text-primary/80 font-medium"
                     >
                       {t('details')}
                     </Link>

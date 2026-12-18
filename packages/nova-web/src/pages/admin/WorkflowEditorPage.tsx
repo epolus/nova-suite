@@ -380,7 +380,7 @@ export default function WorkflowEditorPage() {
           description={t('description')}
           action={
             <div className="flex items-center gap-2">
-              <button onClick={() => { void saveDraft(); }} disabled={busy} className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-60">
+              <button onClick={() => { void saveDraft(); }} disabled={busy} className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-60">
                 {t('saveDraft')}
               </button>
               <button onClick={publishDefinition} disabled={busy || !definitionId || !parsedAutomationConfig.valid} className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 disabled:opacity-60">

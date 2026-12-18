@@ -109,7 +109,7 @@ export default function EmailTemplatesPage() {
               setForm({ ...emptyForm, sort_order: nextSortOrder(items) });
               setOpen(true);
             }}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90"
           >
             {t('newTemplate')}
           </button>
@@ -182,7 +182,7 @@ export default function EmailTemplatesPage() {
               type="button"
               onClick={() => void submit()}
               disabled={saving || !form.name.trim()}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm disabled:opacity-50"
+              className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm disabled:opacity-50"
             >
               {saving ? tActions('saving') : editingId ? t('saveTemplate') : t('createTemplate')}
             </button>
@@ -226,7 +226,7 @@ export default function EmailTemplatesPage() {
                     setForm(formFromTemplate(item));
                     setOpen(true);
                   }}
-                  className="text-sm text-indigo-600 hover:text-indigo-800"
+                  className="text-sm text-primary hover:text-primary/80"
                 >
                   {t('editTemplate')}
                 </button>

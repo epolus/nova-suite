@@ -114,7 +114,7 @@ export function RecurrenceCandidatesModal({ onClose }: { onClose: () => void }) 
                   onClick={() => setSelectedSeed(c.seed_id)}
                   className={`w-full text-left p-3 rounded-lg border transition-colors ${
                     selectedSeed === c.seed_id
-                      ? 'border-indigo-500 bg-indigo-50'
+                      ? 'border-primary bg-primary/10'
                       : 'border-gray-200 hover:bg-gray-50'
                   }`}
                 >

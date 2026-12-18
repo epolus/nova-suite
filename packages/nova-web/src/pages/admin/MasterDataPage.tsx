@@ -203,7 +203,7 @@ export default function MasterDataPage<T extends { id: string; is_active: boolea
                 setModalItem('new');
               }
             }}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             {tMaster('newButton')}
           </button>
@@ -225,7 +225,7 @@ export default function MasterDataPage<T extends { id: string; is_active: boolea
               onClick={() => setFilter('active', f === 'all' ? '' : f)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors capitalize ${
                 (activeFilter === f || (f === 'all' && !activeFilter))
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >
@@ -264,7 +264,7 @@ export default function MasterDataPage<T extends { id: string; is_active: boolea
             : (item) => (
                 <button
                   onClick={() => setModalItem(item)}
-                  className="text-indigo-600 hover:text-indigo-800 text-sm font-medium"
+                  className="text-primary hover:text-primary/80 text-sm font-medium"
                 >
                   {tMaster('edit')}
                 </button>

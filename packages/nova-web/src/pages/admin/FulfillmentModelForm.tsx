@@ -102,7 +102,7 @@ export default function FulfillmentModelForm({ title, form, setForm, groups, cla
             </div>
           </div>
         ))}
-        <button type="button" onClick={() => set('tasks', [...form.tasks, emptyTask()])} className="text-sm text-indigo-700 hover:underline">
+        <button type="button" onClick={() => set('tasks', [...form.tasks, emptyTask()])} className="text-sm text-primary hover:underline">
           {t('addTask')}
         </button>
       </fieldset>
@@ -171,7 +171,7 @@ export default function FulfillmentModelForm({ title, form, setForm, groups, cla
       <p className="text-xs text-gray-500 mt-4">{t('templateHint')}</p>
       <div className="flex justify-end gap-2 mt-6">
         <button type="button" onClick={onClose} className="px-4 py-2 border border-gray-200 rounded-lg text-sm text-gray-700">{tActions('cancel')}</button>
-        <button type="button" onClick={onSave} disabled={saving} className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+        <button type="button" onClick={onSave} disabled={saving} className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50">
           {saving ? tActions('saving') : tActions('save')}
         </button>
       </div>

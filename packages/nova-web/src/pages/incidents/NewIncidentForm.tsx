@@ -64,7 +64,7 @@ export function NewIncidentForm({ state }: { state: NewIncidentState }) {
               <div>
                 <dt className="text-xs text-gray-500">{fieldLabel('email')}</dt>
                 <dd className="text-sm text-gray-900 mt-0.5">
-                  <a href={`mailto:${state.selectedCaller.email}`} className="text-indigo-600 hover:text-indigo-800">
+                  <a href={`mailto:${state.selectedCaller.email}`} className="text-primary hover:text-primary/80">
                     {state.selectedCaller.email}
                   </a>
                 </dd>

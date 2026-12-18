@@ -5,7 +5,7 @@ import type { MajorIncidentFeedItem, TimelineAccent } from './majorIncidentFeed'
 
 const ACCENT_RING: Record<TimelineAccent, string> = {
   indigo:
-    'border-l-indigo-500 bg-indigo-50/50 dark:border-l-indigo-400 dark:bg-indigo-950/35',
+    'border-l-primary bg-primary/10 dark:border-l-primary dark:bg-primary/15',
   emerald:
     'border-l-emerald-500 bg-emerald-50/40 dark:border-l-emerald-400 dark:bg-emerald-950/30',
   amber:

@@ -137,14 +137,14 @@ export default function MasterDataFormModal<T extends { id: string; is_active: b
                     onChange={(e) => setForm((prev) => ({ ...prev, [field.key]: e.target.value }))}
                     placeholder={field.placeholder}
                     rows={3}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden resize-none"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden resize-none"
                   />
                 ) : field.type === 'select' ? (
                   <select
                     required={field.required}
                     value={form[field.key] || ''}
                     onChange={(e) => setForm((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden bg-white"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden bg-white"
                   >
                     {(field.options ?? []).map((opt) => (
                       <option key={`${field.key}-${opt.value}`} value={opt.value}>
@@ -159,7 +159,7 @@ export default function MasterDataFormModal<T extends { id: string; is_active: b
                     value={form[field.key] || ''}
                     onChange={(e) => setForm((prev) => ({ ...prev, [field.key]: e.target.value }))}
                     placeholder={field.placeholder}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                   />
                 )}
               </div>
@@ -176,7 +176,7 @@ export default function MasterDataFormModal<T extends { id: string; is_active: b
                       onChange={(e) => setIsActive(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-10 h-5 bg-gray-200 rounded-full peer-checked:bg-indigo-600 transition-colors" />
+                    <div className="w-10 h-5 bg-gray-200 rounded-full peer-checked:bg-primary transition-colors" />
                     <div className="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow-sm peer-checked:translate-x-5 transition-transform" />
                   </div>
                   <span className="text-sm text-gray-700">
@@ -191,7 +191,7 @@ export default function MasterDataFormModal<T extends { id: string; is_active: b
             <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-800 transition-colors">
               {tActions('cancel')}
             </button>
-            <button type="submit" disabled={saving} className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors">
+            <button type="submit" disabled={saving} className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
               {saving
                 ? tActions('saving')
                 : isNew

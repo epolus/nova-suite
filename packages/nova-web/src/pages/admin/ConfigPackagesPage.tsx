@@ -242,7 +242,7 @@ export default function ConfigPackagesPage() {
               <select
                 value={exportMode}
                 onChange={(event) => setExportMode(event.target.value as ExportMode)}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
               >
                 <option value="catalog">{t('exportModes.catalog')}</option>
                 <option value="catalog_item">{t('exportModes.catalog_item')}</option>
@@ -259,7 +259,7 @@ export default function ConfigPackagesPage() {
                   value={objectId}
                   onChange={(event) => setObjectId(event.target.value)}
                   placeholder={t('objectUuidPlaceholder')}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
                 />
               </div>
             )}
@@ -267,7 +267,7 @@ export default function ConfigPackagesPage() {
               type="button"
               onClick={handleExport}
               disabled={exporting || (needsObjectId && !objectId.trim())}
-              className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+              className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
               {exporting ? t('exporting') : t('exportButton')}
             </button>
@@ -280,7 +280,7 @@ export default function ConfigPackagesPage() {
             {t('importDescription')}
           </p>
           <div
-            className="border-2 border-dashed border-gray-200 rounded-xl p-8 text-center hover:border-indigo-300 transition-colors cursor-pointer"
+            className="border-2 border-dashed border-gray-200 rounded-xl p-8 text-center hover:border-primary/40 transition-colors cursor-pointer"
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault();
@@ -313,7 +313,7 @@ export default function ConfigPackagesPage() {
               type="button"
               onClick={handleApply}
               disabled={!bundle || applying || (validation != null && !validation.valid)}
-              className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+              className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
             >
               {applying ? t('applying') : t('applyButton')}
             </button>

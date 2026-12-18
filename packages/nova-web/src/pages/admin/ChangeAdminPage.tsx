@@ -79,7 +79,7 @@ export default function ChangeAdminPage() {
               <label className="flex items-center gap-1"><input type="checkbox" checked={newType.requires_manager_approval} onChange={(e) => setNewType((p) => ({ ...p, requires_manager_approval: e.target.checked }))} /> {tPage('manager')}</label>
               <label className="flex items-center gap-1"><input type="checkbox" checked={newType.auto_approve} onChange={(e) => setNewType((p) => ({ ...p, auto_approve: e.target.checked }))} /> {tPage('autoApprove')}</label>
             </div>
-            <button onClick={() => changes.createType(newType).then(() => { setNewType({ name: 'normal', description: '', requires_cab_approval: true, requires_manager_approval: true, auto_approve: false }); load(); })} className="px-3 py-2 bg-indigo-600 text-white rounded-lg text-sm">{tPage('addType')}</button>
+            <button onClick={() => changes.createType(newType).then(() => { setNewType({ name: 'normal', description: '', requires_cab_approval: true, requires_manager_approval: true, auto_approve: false }); load(); })} className="px-3 py-2 bg-primary text-primary-foreground rounded-lg text-sm">{tPage('addType')}</button>
           </div>
         </Card>
 
@@ -106,7 +106,7 @@ export default function ChangeAdminPage() {
             <input value={newTemplate.category} onChange={(e) => setNewTemplate((p) => ({ ...p, category: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder={tPage('categoryPlaceholder')} />
             <textarea value={newTemplate.implementation_plan_template} onChange={(e) => setNewTemplate((p) => ({ ...p, implementation_plan_template: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" rows={2} placeholder={tPage('implementationTemplate')} />
             <textarea value={newTemplate.backout_plan_template} onChange={(e) => setNewTemplate((p) => ({ ...p, backout_plan_template: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" rows={2} placeholder={tPage('backoutTemplate')} />
-            <button onClick={() => changes.createStandardTemplate(newTemplate).then(() => { setNewTemplate((p) => ({ ...p, name: '', category: '', implementation_plan_template: '', backout_plan_template: '', test_plan_template: '' })); load(); })} className="px-3 py-2 bg-indigo-600 text-white rounded-lg text-sm">{tPage('addTemplate')}</button>
+            <button onClick={() => changes.createStandardTemplate(newTemplate).then(() => { setNewTemplate((p) => ({ ...p, name: '', category: '', implementation_plan_template: '', backout_plan_template: '', test_plan_template: '' })); load(); })} className="px-3 py-2 bg-primary text-primary-foreground rounded-lg text-sm">{tPage('addTemplate')}</button>
           </div>
         </Card>
 
@@ -127,7 +127,7 @@ export default function ChangeAdminPage() {
               onChange={(v) => setNewMeeting((p) => ({ ...p, scheduled_at: v }))}
               className="w-full px-3 py-2 border rounded-lg text-sm"
             />
-            <button onClick={() => changes.createCabMeeting({ title: newMeeting.title, scheduled_at: new Date(newMeeting.scheduled_at).toISOString() }).then(() => { setNewMeeting({ title: '', scheduled_at: '' }); load(); })} className="px-3 py-2 bg-indigo-600 text-white rounded-lg text-sm">{tPage('scheduleCab')}</button>
+            <button onClick={() => changes.createCabMeeting({ title: newMeeting.title, scheduled_at: new Date(newMeeting.scheduled_at).toISOString() }).then(() => { setNewMeeting({ title: '', scheduled_at: '' }); load(); })} className="px-3 py-2 bg-primary text-primary-foreground rounded-lg text-sm">{tPage('scheduleCab')}</button>
           </div>
         </Card>
 
@@ -154,7 +154,7 @@ export default function ChangeAdminPage() {
               className="w-full px-3 py-2 border rounded-lg text-sm"
             />
             <input value={newBlackout.reason} onChange={(e) => setNewBlackout((p) => ({ ...p, reason: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder={tPage('reasonPlaceholder')} />
-            <button onClick={() => changes.createBlackout({ ...newBlackout, start_date: new Date(newBlackout.start_date).toISOString(), end_date: new Date(newBlackout.end_date).toISOString() }).then(() => { setNewBlackout({ name: '', start_date: '', end_date: '', reason: '' }); load(); })} className="px-3 py-2 bg-indigo-600 text-white rounded-lg text-sm">{tPage('addBlackout')}</button>
+            <button onClick={() => changes.createBlackout({ ...newBlackout, start_date: new Date(newBlackout.start_date).toISOString(), end_date: new Date(newBlackout.end_date).toISOString() }).then(() => { setNewBlackout({ name: '', start_date: '', end_date: '', reason: '' }); load(); })} className="px-3 py-2 bg-primary text-primary-foreground rounded-lg text-sm">{tPage('addBlackout')}</button>
           </div>
         </Card>
 
@@ -226,7 +226,7 @@ export default function ChangeAdminPage() {
                   load();
                 });
               }}
-              className="px-3 py-2 bg-indigo-600 text-white rounded-lg text-sm"
+              className="px-3 py-2 bg-primary text-primary-foreground rounded-lg text-sm"
             >
               {tPage('addRiskQuestion')}
             </button>

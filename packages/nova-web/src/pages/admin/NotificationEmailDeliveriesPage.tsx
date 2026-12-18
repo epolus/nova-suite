@@ -138,7 +138,7 @@ export default function NotificationEmailDeliveriesPage() {
           <button
             type="button"
             onClick={refresh}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90"
           >
             {refreshing ? t('refreshing') : t('refresh')}
           </button>
@@ -216,7 +216,7 @@ export default function NotificationEmailDeliveriesPage() {
                         const entityPath = getEntityPath(delivery);
                         if (!entityPath) return <span className="text-gray-400">{tTable('emDash')}</span>;
                         return (
-                          <Link className="text-indigo-600 hover:text-indigo-700 underline" to={entityPath}>
+                          <Link className="text-primary hover:text-primary underline" to={entityPath}>
                             {tActions('open')}
                           </Link>
                         );

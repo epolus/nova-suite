@@ -45,7 +45,7 @@ export function RequestDetailsCard({ req }: { req: ServiceRequest }) {
           <div>
             <dt className="text-gray-500">{tRequests('provisionedCi')}</dt>
             <dd className="font-medium text-gray-900 mt-0.5">
-              <Link to={`/cmdb/${req.provisioned_ci_id}`} className="text-indigo-700 hover:underline">
+              <Link to={`/cmdb/${req.provisioned_ci_id}`} className="text-primary hover:underline">
                 {req.provisioned_ci_name || req.provisioned_ci_id}
               </Link>
             </dd>
@@ -55,7 +55,7 @@ export function RequestDetailsCard({ req }: { req: ServiceRequest }) {
           <div>
             <dt className="text-gray-500">{tRequests('provisionedAsset')}</dt>
             <dd className="font-medium text-gray-900 mt-0.5">
-              <Link to={`/assets/${req.provisioned_asset_id}`} className="text-indigo-700 hover:underline">
+              <Link to={`/assets/${req.provisioned_asset_id}`} className="text-primary hover:underline">
                 {req.provisioned_asset_name || req.provisioned_asset_tag || req.provisioned_asset_id}
               </Link>
             </dd>
@@ -70,7 +70,7 @@ export function RequestDetailsCard({ req }: { req: ServiceRequest }) {
         {req.batch_id && (
           <div>
             <dt className="text-gray-500">{tRequests('order')}</dt>
-            <dd className="font-medium text-indigo-600 mt-0.5">
+            <dd className="font-medium text-primary mt-0.5">
               {tRequests('partOfOrder', { count: req.batch_count || '?' })}
             </dd>
           </div>

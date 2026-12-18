@@ -91,7 +91,7 @@ export default function DataSourceDetailView({
               type="button"
               onClick={() => onRun(selectedDs)}
               disabled={runningId === selectedDs.id}
-              className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+              className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
             >
               {runningId === selectedDs.id ? t('starting') : t('runNowButton')}
             </button>

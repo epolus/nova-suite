@@ -155,7 +155,7 @@ export default function SlaList({ definitions, onEdit, onToggleActive, onDelete 
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   onClick={() => onEdit(def)}
-                  className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                  className="p-2 text-gray-400 hover:text-primary hover:bg-primary/10 rounded-lg transition-colors"
                   title={tActions('edit')}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

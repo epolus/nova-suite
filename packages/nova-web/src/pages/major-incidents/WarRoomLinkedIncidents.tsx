@@ -46,7 +46,7 @@ export function WarRoomLinkedIncidents({
             const isPrimary = primaryIncidentId !== '' && iid === primaryIncidentId;
             return (
               <li key={iid} className="flex flex-wrap items-center gap-2">
-                <Link to={`/incidents/${iid}`} className="text-indigo-700 hover:underline font-medium">
+                <Link to={`/incidents/${iid}`} className="text-primary hover:underline font-medium">
                   {String(r.incident_number)} — {String(r.incident_title)}
                 </Link>
                 {isPrimary && (
@@ -67,7 +67,7 @@ export function WarRoomLinkedIncidents({
               const sid = String(s.id);
               return (
                 <li key={sid} className="flex items-center justify-between gap-2">
-                  <Link to={`/incidents/${sid}`} className="text-indigo-700 hover:underline truncate">
+                  <Link to={`/incidents/${sid}`} className="text-primary hover:underline truncate">
                     {String(s.number)} — {String(s.title)}
                   </Link>
                   <Button

@@ -27,7 +27,7 @@ export function StepIndicator({ current }: { current: number }) {
               i < current
                 ? 'bg-green-500 text-white'
                 : i === current
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-primary text-primary-foreground'
                 : 'bg-gray-200 text-gray-500'
             }`}
           >
@@ -39,7 +39,7 @@ export function StepIndicator({ current }: { current: number }) {
               i + 1
             )}
           </div>
-          <span className={`text-sm font-medium ${i === current ? 'text-indigo-600' : 'text-gray-500'}`}>
+          <span className={`text-sm font-medium ${i === current ? 'text-primary' : 'text-gray-500'}`}>
             {label}
           </span>
           {i < steps.length - 1 && <div className="w-8 h-px bg-gray-300" />}
@@ -129,7 +129,7 @@ export function ReviewStep({ items, onRemove, onUpdate, currencyCode }: {
               <select
                 value={item.priority}
                 onChange={(e) => onUpdate(item.id, { priority: e.target.value as CartItem['priority'] })}
-                className="text-xs border border-gray-200 rounded-md px-2 py-1 focus:ring-1 focus:ring-indigo-500 outline-hidden"
+                className="text-xs border border-gray-200 rounded-md px-2 py-1 focus:ring-1 focus:ring-ring outline-hidden"
               >
                 {(['low', 'medium', 'high', 'critical'] as const).map((value) => (
                   <option key={value} value={value}>{statusLabel(value)}</option>
@@ -191,7 +191,7 @@ export function DeliveryStep({ delivery, setDelivery, orderForSelf, setOrderForS
               type="radio"
               checked={orderForSelf}
               onChange={() => { setOrderForSelf(true); setSelectedUser(''); }}
-              className="text-indigo-600 focus:ring-indigo-500"
+              className="text-primary focus:ring-ring"
             />
             <span className="text-sm text-gray-700">{t('orderForSelf')}</span>
           </label>
@@ -200,7 +200,7 @@ export function DeliveryStep({ delivery, setDelivery, orderForSelf, setOrderForS
               type="radio"
               checked={!orderForSelf}
               onChange={() => setOrderForSelf(false)}
-              className="text-indigo-600 focus:ring-indigo-500"
+              className="text-primary focus:ring-ring"
             />
             <span className="text-sm text-gray-700">{t('orderForOther')}</span>
           </label>
@@ -214,7 +214,7 @@ export function DeliveryStep({ delivery, setDelivery, orderForSelf, setOrderForS
               value={userSearch}
               onChange={(e) => setUserSearch(e.target.value)}
               placeholder={t('searchUsers')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden mb-2"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden mb-2"
             />
             <div className="max-h-48 overflow-auto border border-gray-200 rounded-lg">
               {filteredUsers.map((u) => (
@@ -222,8 +222,8 @@ export function DeliveryStep({ delivery, setDelivery, orderForSelf, setOrderForS
                   key={u.id}
                   type="button"
                   onClick={() => { setSelectedUser(u.id); setUserSearch(u.display_name); }}
-                  className={`w-full text-left px-3 py-2 text-sm hover:bg-indigo-50 transition-colors ${
-                    selectedUser === u.id ? 'bg-indigo-50 text-indigo-700 font-medium' : 'text-gray-700'
+                  className={`w-full text-left px-3 py-2 text-sm hover:bg-primary/10 transition-colors ${
+                    selectedUser === u.id ? 'bg-primary/10 text-primary font-medium' : 'text-gray-700'
                   }`}
                 >
                   {u.display_name} <span className="text-gray-400">({u.email})</span>
@@ -247,7 +247,7 @@ export function DeliveryStep({ delivery, setDelivery, orderForSelf, setOrderForS
               value={delivery.location}
               onChange={(e) => setDelivery({ ...delivery, location: e.target.value })}
               placeholder={t('deliveryLocationPlaceholder')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
             />
           </div>
           <div>
@@ -255,7 +255,7 @@ export function DeliveryStep({ delivery, setDelivery, orderForSelf, setOrderForS
             <UserDateInput
               value={delivery.date_needed}
               onChange={(next) => setDelivery({ ...delivery, date_needed: next })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
               disallowPast
             />
           </div>
@@ -266,7 +266,7 @@ export function DeliveryStep({ delivery, setDelivery, orderForSelf, setOrderForS
               onChange={(e) => setDelivery({ ...delivery, instructions: e.target.value })}
               rows={3}
               placeholder={t('specialInstructionsPlaceholder')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden resize-none"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden resize-none"
             />
           </div>
         </div>
@@ -357,7 +357,7 @@ export function SuccessView({ createdRequests }: { batchId: string; createdReque
               to={`/requests/${req.id}`}
               className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors"
             >
-              <span className="text-sm font-medium text-indigo-600">{req.number}</span>
+              <span className="text-sm font-medium text-primary">{req.number}</span>
               <span className="text-xs text-gray-500">{req.service_item_name}</span>
             </Link>
           ))}
@@ -373,7 +373,7 @@ export function SuccessView({ createdRequests }: { batchId: string; createdReque
         </Link>
         <Link
           to="/requests"
-          className="px-6 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+          className="px-6 py-2.5 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
         >
           {t('viewMyRequests')}
         </Link>

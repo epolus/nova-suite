@@ -21,7 +21,7 @@ export function StepIndicator({ step }: { step: Step }) {
         <li
           key={s}
           className={`px-3 py-1 rounded-full text-xs font-medium ${
-            i === current ? 'bg-indigo-600 text-white' : i < current ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-500'
+            i === current ? 'bg-primary text-primary-foreground' : i < current ? 'bg-primary/15 text-primary' : 'bg-gray-100 text-gray-500'
           }`}
         >
           {i + 1}. {t(s)}

@@ -79,7 +79,7 @@ export default function CIForm() {
     return (
       <div className="text-center py-16">
         <p className="text-gray-500">{tCmdb('noPermission')}</p>
-        <button onClick={() => guardNavigate(-1)} className="mt-4 text-indigo-600 hover:text-indigo-800 text-sm font-medium">{tCmdb('goBack')}</button>
+        <button onClick={() => guardNavigate(-1)} className="mt-4 text-primary hover:text-primary/80 text-sm font-medium">{tCmdb('goBack')}</button>
       </div>
     );
   }
@@ -110,7 +110,7 @@ export default function CIForm() {
                 type="button"
                 onClick={() => { void handleSubmit(); }}
                 disabled={saving || !name.trim() || !classId}
-                className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
               >
                 {saving ? tActions('saving') : isEdit ? tMaster('saveChanges') : tCmdb('createConfigurationItem')}
               </button>
@@ -142,15 +142,15 @@ export default function CIForm() {
                       style={{ marginLeft: node.depth * 16, width: `calc(100% - ${node.depth * 16}px)` }}
                       className={`text-left p-3 rounded-xl border-2 transition-all hover:shadow-md ${
                         classId === node.cls.id
-                          ? 'border-indigo-500 bg-indigo-50'
-                          : 'border-gray-200 hover:border-indigo-300'
+                          ? 'border-primary bg-primary/10'
+                          : 'border-gray-200 hover:border-primary/40'
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <span className="text-gray-600"><CiClassIcon name={node.cls.icon} className="w-6 h-6" /></span>
                         <div className="min-w-0">
                           {ancestors.length > 0 && (
-                            <p className="text-[11px] text-indigo-600">{tCmdb('childOf', { parent: ancestors.join(' / ') })}</p>
+                            <p className="text-[11px] text-primary">{tCmdb('childOf', { parent: ancestors.join(' / ') })}</p>
                           )}
                           <h4 className="font-semibold text-gray-900">{node.cls.display_name}</h4>
                           {node.cls.description && <p className="text-xs text-gray-500 mt-0.5">{node.cls.description}</p>}
@@ -172,16 +172,16 @@ export default function CIForm() {
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-semibold text-gray-900">{tCmdb('basicInformation')}</h3>
                 {!isEdit && (
-                  <button onClick={() => setStep(1)} className="text-xs text-indigo-600 hover:text-indigo-800 font-medium">
+                  <button onClick={() => setStep(1)} className="text-xs text-primary hover:text-primary/80 font-medium">
                     {tCmdb('changeClass')}
                   </button>
                 )}
               </div>
 
               {selectedClass && (
-                <div className="flex items-center gap-2 mb-4 p-2 bg-indigo-50 rounded-lg">
-                  <span className="text-indigo-600"><CiClassIcon name={selectedClass.icon} className="w-5 h-5" /></span>
-                  <span className="text-sm font-medium text-indigo-700">{selectedClass.display_name}</span>
+                <div className="flex items-center gap-2 mb-4 p-2 bg-primary/10 rounded-lg">
+                  <span className="text-primary"><CiClassIcon name={selectedClass.icon} className="w-5 h-5" /></span>
+                  <span className="text-sm font-medium text-primary">{selectedClass.display_name}</span>
                 </div>
               )}
 
@@ -191,7 +191,7 @@ export default function CIForm() {
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                     placeholder={tCmdb('namePlaceholder')}
                   />
                 </div>
@@ -200,7 +200,7 @@ export default function CIForm() {
                   <input
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                     placeholder={tCmdb('displayNamePlaceholder')}
                   />
                 </div>
@@ -209,7 +209,7 @@ export default function CIForm() {
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                   >
                     <option value="installed">{statusLabel('installed')}</option>
                     <option value="in_stock">{statusLabel('in_stock')}</option>
@@ -223,7 +223,7 @@ export default function CIForm() {
                   <select
                     value={environment}
                     onChange={(e) => setEnvironment(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                   >
                     <option value="production">{statusLabel('production')}</option>
                     <option value="staging">{statusLabel('staging')}</option>
@@ -236,7 +236,7 @@ export default function CIForm() {
                   <select
                     value={locationId}
                     onChange={(e) => setLocationId(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                   >
                     <option value="">{tStates('none')}</option>
                     {locations.map((loc) => (
@@ -252,7 +252,7 @@ export default function CIForm() {
                     <select
                       value={classId}
                       onChange={(e) => handleClassChange(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                     >
                       {classes.map((c) => <option key={c.id} value={c.id}>{c.display_name}</option>)}
                     </select>
@@ -263,7 +263,7 @@ export default function CIForm() {
                   <input
                     value={externalId1}
                     onChange={(e) => setExternalId1(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                     placeholder={tCmdb('externalId1Placeholder')}
                   />
                 </div>
@@ -272,7 +272,7 @@ export default function CIForm() {
                   <input
                     value={externalId2}
                     onChange={(e) => setExternalId2(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                     placeholder={tCmdb('externalId2Placeholder')}
                   />
                 </div>
@@ -285,7 +285,7 @@ export default function CIForm() {
                         onChange={(e) => setIsActive(e.target.checked)}
                         className="sr-only peer"
                       />
-                      <div className="w-10 h-5 bg-gray-200 rounded-full peer-checked:bg-indigo-600 transition-colors" />
+                      <div className="w-10 h-5 bg-gray-200 rounded-full peer-checked:bg-primary transition-colors" />
                       <div className="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow-sm peer-checked:translate-x-5 transition-transform" />
                     </div>
                     <span className="text-sm text-gray-700">
@@ -312,7 +312,7 @@ export default function CIForm() {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 rows={4}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500 resize-none"
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring resize-none"
                 placeholder={tCmdb('notesPlaceholder')}
               />
             </Card>
@@ -335,7 +335,7 @@ export default function CIForm() {
                   <select
                     value={supportedBy}
                     onChange={(e) => setSupportedBy(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
                   >
                     <option value="">{tStates('none')}</option>
                     {groups.map((g) => (

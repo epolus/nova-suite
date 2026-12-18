@@ -8,7 +8,7 @@ export const TONE_CLASSES = {
   warning: 'border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300',
   danger: 'border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300',
   purple: 'border-purple-500/25 bg-purple-500/10 text-purple-700 dark:text-purple-300',
-  indigo: 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+  indigo: 'border-primary/25 bg-primary/10 text-primary dark:text-primary',
 } as const;
 
 export type Tone = keyof typeof TONE_CLASSES;

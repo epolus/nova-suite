@@ -141,7 +141,7 @@ export default function RequestTasksPage() {
           <button
             onClick={(e) => { e.stopPropagation(); handleAssign(task); }}
             disabled={isLoading}
-            className="px-2.5 py-1 text-xs font-medium text-indigo-600 border border-indigo-200 rounded-md hover:bg-indigo-50 disabled:opacity-50 whitespace-nowrap"
+            className="px-2.5 py-1 text-xs font-medium text-primary border border-primary/30 rounded-md hover:bg-primary/10 disabled:opacity-50 whitespace-nowrap"
           >
             {tTasks('actions.assignToMe')}
           </button>
@@ -188,7 +188,7 @@ export default function RequestTasksPage() {
             <button
               onClick={(e) => { e.stopPropagation(); handleComplete(task, 'completed'); }}
               disabled={isLoading}
-              className="px-2.5 py-1 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap"
+              className="px-2.5 py-1 text-xs font-medium bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 whitespace-nowrap"
             >
               {tTasks('actions.complete')}
             </button>
@@ -240,7 +240,7 @@ export default function RequestTasksPage() {
               onClick={() => setFilter('status', s)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                 statusFilter === s
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >
@@ -262,9 +262,9 @@ export default function RequestTasksPage() {
       </div>
 
       {selectedIds.length > 0 && (
-        <div className="flex items-center gap-3 px-4 py-2.5 bg-indigo-50 border border-indigo-200 rounded-xl mb-4">
-          <span className="text-sm font-semibold text-indigo-900">{tList('selected', { count: selectedIds.length })}</span>
-          <button onClick={() => setSelectedIds([])} className="ml-auto text-xs text-indigo-600 hover:text-indigo-800 font-medium">
+        <div className="flex items-center gap-3 px-4 py-2.5 bg-primary/10 border border-primary/30 rounded-xl mb-4">
+          <span className="text-sm font-semibold text-primary">{tList('selected', { count: selectedIds.length })}</span>
+          <button onClick={() => setSelectedIds([])} className="ml-auto text-xs text-primary hover:text-primary/80 font-medium">
             {tMaster('clearSelection')}
           </button>
         </div>

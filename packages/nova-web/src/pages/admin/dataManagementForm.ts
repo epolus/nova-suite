@@ -16,7 +16,7 @@ export interface FilterRow {
   bool: 'true' | 'false';
 }
 
-export const fieldInputClass = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-hidden';
+export const fieldInputClass = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden';
 
 export function defaultFilterRow(field?: DataManagementField): FilterRow {
   return {

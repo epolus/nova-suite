@@ -24,7 +24,7 @@ export default function ChecklistFieldset({
               type="checkbox"
               checked={selectedIds.includes(opt.id)}
               onChange={() => onToggle(opt.id)}
-              className="rounded-sm text-indigo-600"
+              className="rounded-sm text-primary"
             />
             <span className="text-gray-800">{opt.label}</span>
             {opt.secondary !== undefined && (

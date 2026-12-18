@@ -30,7 +30,7 @@ export default function NotificationList({ rules, onTest, onEdit, onToggleActive
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-semibold text-gray-900">{rule.name}</h3>
                   <span className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">{rule.entity_type}</span>
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">{rule.trigger_key}</span>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary">{rule.trigger_key}</span>
                   <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{rule.recipient_type}</span>
                   {(rule.channels?.length ? rule.channels : ['in_app']).map((channel) => (
                     <span key={channel} className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
@@ -65,7 +65,7 @@ export default function NotificationList({ rules, onTest, onEdit, onToggleActive
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.868v4.264a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 </button>
-                <button onClick={() => onEdit(rule)} className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title={tActions('edit')}>
+                <button onClick={() => onEdit(rule)} className="p-2 text-gray-400 hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title={tActions('edit')}>
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                 </button>
                 <button

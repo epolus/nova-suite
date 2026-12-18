@@ -15,7 +15,7 @@ export const TYPE_COLORS: Record<string, string> = {
   select: 'bg-cyan-100 text-cyan-700',
   multiselect: 'bg-cyan-100 text-cyan-700',
   cmdb_ref: 'bg-amber-100 text-amber-700',
-  user_ref: 'bg-indigo-100 text-indigo-700',
+  user_ref: 'bg-primary/15 text-primary',
   location_ref: 'bg-teal-100 text-teal-700',
 };
 

@@ -30,7 +30,7 @@ export default function ClassListToolbar({
         value={query}
         onChange={(e) => onQuery(e.target.value)}
         placeholder={t('searchPlaceholder')}
-        className="w-full lg:w-80 px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-indigo-500"
+        className="w-full lg:w-80 px-3 py-2 border border-gray-200 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
       />
       <div className="flex flex-wrap gap-2">
         {(['all', 'active', 'inactive'] as const).map((value) => (
@@ -40,7 +40,7 @@ export default function ClassListToolbar({
             onClick={() => onActiveFilter(value)}
             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
               activeFilter === value
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-primary text-primary-foreground'
                 : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
             }`}
           >
