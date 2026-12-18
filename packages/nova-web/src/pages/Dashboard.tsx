@@ -45,6 +45,7 @@ export default function Dashboard() {
     editMode,
     setEditMode,
     handleGridLayoutChange,
+    handleInteractionStart,
     handleDragStop,
     addWidget,
     removeWidgetById,
@@ -131,6 +132,7 @@ export default function Dashboard() {
           layout={layout}
           editMode={editMode}
           onLayoutChange={handleGridLayoutChange}
+          onInteractionStart={handleInteractionStart}
           onDragStop={handleDragStop}
           onRemoveWidget={removeWidgetById}
           onConfigChange={setWidgetConfig}

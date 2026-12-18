@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import type { Layout, LayoutItem } from 'react-grid-layout';
+import { verticalCompactor, type Layout, type LayoutItem } from 'react-grid-layout';
 import { hasAnyRole } from '@/utils/roles';
 import { DASHBOARD_COLS_BY_BREAKPOINT, MAX_DASHBOARD_WIDGETS } from './constants';
 import { getWidgetDefinition, isKnownWidgetType } from './registry';
@@ -58,7 +58,38 @@ export function sanitizeDashboardLayout(
     });
   }
 
-  return { version: 1, widgets: repairOverlappingWidgets(widgets) };
+  // Match the grid's verticalCompactor so persisted coords match what the user sees.
+  return { version: 1, widgets: compactWidgets(repairOverlappingWidgets(widgets)) };
+}
+
+/** Collapse vertical gaps the same way ResponsiveGridLayout does when rendering. */
+export function compactWidgets(widgets: DashboardWidgetInstance[]): DashboardWidgetInstance[] {
+  if (widgets.length <= 1) return widgets;
+
+  const cols = DASHBOARD_COLS_BY_BREAKPOINT.lg;
+  const compacted = verticalCompactor.compact(
+    widgets.map((widget) => ({
+      i: widget.id,
+      x: widget.x,
+      y: widget.y,
+      w: widget.w,
+      h: widget.h,
+    })),
+    cols,
+  );
+  const byId = new Map(compacted.map((item) => [item.i, item]));
+
+  return widgets.map((widget) => {
+    const item = byId.get(widget.id);
+    if (!item) return widget;
+    return {
+      ...widget,
+      x: item.x,
+      y: item.y,
+      w: item.w,
+      h: item.h,
+    };
+  });
 }
 
 function widgetsOverlap(a: DashboardWidgetInstance, b: DashboardWidgetInstance): boolean {

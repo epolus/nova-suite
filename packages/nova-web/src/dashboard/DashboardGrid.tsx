@@ -24,6 +24,7 @@ interface Props {
   layout: DashboardLayout;
   editMode: boolean;
   onLayoutChange: (layout: import('react-grid-layout').Layout) => void;
+  onInteractionStart: () => void;
   onDragStop: () => void;
   onRemoveWidget: (id: string) => void;
   onConfigChange: (id: string, config: Record<string, unknown>) => void;
@@ -34,6 +35,7 @@ export default function DashboardGrid({
   layout,
   editMode,
   onLayoutChange,
+  onInteractionStart,
   onDragStop,
   onRemoveWidget,
   onConfigChange,
@@ -83,6 +85,8 @@ export default function DashboardGrid({
           }}
           resizeConfig={{ enabled: editMode }}
           onLayoutChange={editMode ? onLayoutChange : undefined}
+          onDragStart={editMode ? onInteractionStart : undefined}
+          onResizeStart={editMode ? onInteractionStart : undefined}
           onDragStop={editMode ? onDragStop : undefined}
           onResizeStop={editMode ? onDragStop : undefined}
         >
