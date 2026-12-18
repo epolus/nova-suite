@@ -86,16 +86,29 @@ export function useDashboardLayout({
 
   const handleGridLayoutChange = useCallback((grid: Layout) => {
     if (!editModeRef.current) return;
+    setLayout((prev) => {
+      const next = sanitizeDashboardLayout(applyGridLayout(prev, grid), roles);
+      // While dragging/resizing, only update local state; persist on stop.
+      // When the grid settles after add/remove, persist the compacted coords.
+      if (!isDraggingRef.current) {
+        persistLayout(next);
+      }
+      return next;
+    });
+  }, [editModeRef, persistLayout, roles]);
 
+  const handleInteractionStart = useCallback(() => {
     isDraggingRef.current = true;
-    setLayout((prev) => applyGridLayout(prev, grid));
-  }, [editModeRef]);
+  }, []);
 
   const handleDragStop = useCallback(() => {
     isDraggingRef.current = false;
     if (!editModeRef.current) return;
-    persistLayout(layoutRef.current);
-  }, [editModeRef, layoutRef, persistLayout]);
+    // Persist the compacted positions the grid settled on (not a stale pre-compact snapshot).
+    const next = sanitizeDashboardLayout(layoutRef.current, roles);
+    setLayout(next);
+    persistLayout(next);
+  }, [editModeRef, layoutRef, persistLayout, roles]);
 
   const addWidget = useCallback((type: DashboardWidgetType, initialConfig?: Record<string, unknown>) => {
     setLayout((prev) => {
@@ -143,6 +156,7 @@ export function useDashboardLayout({
     editMode,
     setEditMode,
     handleGridLayoutChange,
+    handleInteractionStart,
     handleDragStop,
     addWidget,
     removeWidgetById,
