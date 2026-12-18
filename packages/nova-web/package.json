@@ -14,6 +14,7 @@
     "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
+    "@iconify-icons/ph": "^2.0.0",
     "@nova-suite/shared": "0.1.7",
     "@tanstack/react-query": "^5.108.6",
     "@workflowbuilder/sdk": "^4.0.0",
