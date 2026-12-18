@@ -284,9 +284,9 @@ html.dark .workflow-builder-sdk__canvas {
 }
 
 /* Hide SDK app bar (DefaultLayout header) — theme is driven by Nova Suite's dark-mode toggle.
-   SDK 3 puts `workflow-builder-root` on the layout container; first child is the header. */
+   SDK 4 styles that header with :is(#\#, .workflow-builder-root), which outranks a plain class rule. */
 .workflow-builder-sdk__canvas .workflow-builder-root > [class*="_header_"] {
-  display: none;
+  display: none !important;
 }
 
 /* Embedded catalog automation builder (React Flow / Workflow Builder SDK) */
