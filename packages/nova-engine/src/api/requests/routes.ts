@@ -29,6 +29,7 @@ import {
 } from '../../temporal/workflow-start-queue';
 import { catalogWorkflowForItem } from '../catalog/item-fulfillment';
 import { isAdminRole, isFulfillerRole } from '../roles';
+import { listRequestTaskQueue } from './task-queue';
 import { getRequestApprovalTrigger } from '../../notifications/triggers';
 import { insertCatalogIncident } from '../../domain/incidents/create-catalog-incident';
 
@@ -588,128 +589,14 @@ router.get(
       const client = getRequestClient(req);
       const page = Number(req.query.page) || 1;
       const limit = Number(req.query.limit) || 20;
-      const offset = (page - 1) * limit;
-      const userId = req.user!.id;
-
-      const conditions: string[] = [];
-      const params: unknown[] = [];
-      let paramIdx = 0;
-
-      // Default to active tasks unless explicit status filter
-      if (req.query.status) {
-        paramIdx++;
-        conditions.push(`rt.status = $${paramIdx}`);
-        params.push(req.query.status);
-      } else {
-        conditions.push(`rt.status IN ('pending', 'in_progress')`);
-      }
-
-      if (req.query.assigned_to_me === 'true') {
-        paramIdx++;
-        const assignedParam = paramIdx;
-        params.push(userId);
-        paramIdx++;
-        const managerParam = paramIdx;
-        params.push(userId);
-        conditions.push(
-          `(rt.assigned_to = $${assignedParam}
-            OR (
-              rt.assigned_to IS NULL
-              AND rt.assigned_group_id IN (
-                SELECT group_id FROM assignment_group_members WHERE user_id = $${assignedParam}
-              )
-            )
-            OR (
-              rt.task_type = 'approval'
-              AND rt.assigned_group_id IS NULL
-              AND rt.assigned_to IS NULL
-              AND EXISTS (
-                SELECT 1 FROM users req_u
-                WHERE req_u.id = r.requester_id
-                  AND req_u.manager_id = $${managerParam}
-              )
-            ))`,
-        );
-      }
-
-      if (req.query.my_groups === 'true') {
-        paramIdx++;
-        conditions.push(
-          `rt.assigned_group_id IN (SELECT group_id FROM assignment_group_members WHERE user_id = $${paramIdx})`,
-        );
-        params.push(userId);
-      }
-
-      if (req.query.search) {
-        paramIdx++;
-        conditions.push(
-          `(rt.name ILIKE $${paramIdx} OR r.number ILIKE $${paramIdx} OR si.name ILIKE $${paramIdx})`,
-        );
-        params.push(`%${req.query.search}%`);
-      }
-
-      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-
-      const countResult = await client.query(
-        `SELECT count(*) FROM request_tasks rt
-         JOIN requests r ON r.id = rt.request_id
-         JOIN service_items si ON si.id = r.service_item_id
-         ${whereClause}`,
-        params,
+      const result = await listRequestTaskQueue(
+        client,
+        req.user!.id,
+        req.query as Record<string, unknown>,
+        page,
+        limit,
       );
-      const total = parseInt(countResult.rows[0].count, 10);
-
-      paramIdx++;
-      params.push(limit);
-      paramIdx++;
-      params.push(offset);
-
-      const taskSortColumns: Record<string, string> = {
-        number: 'rt.number',
-        name: 'rt.name',
-        task_type: 'rt.task_type',
-        status: 'rt.status',
-        request_number: 'r.number',
-        service_item_name: 'si.name',
-        requester_name: 'req_user.display_name',
-        assigned_group_name: 'ag.name',
-        assigned_to_name: 'u.display_name',
-        created_at: 'rt.created_at',
-        completed_at: 'rt.completed_at',
-      };
-      const sortCol = typeof req.query.sort_by === 'string' && taskSortColumns[req.query.sort_by]
-        ? taskSortColumns[req.query.sort_by]
-        : 'rt.created_at';
-      const sortDir = sqlSortDirection(req.query.sort_dir);
-
-      const result = await client.query(
-        `SELECT rt.*,
-                r.number AS request_number,
-                r.status AS request_status,
-                r.requester_id AS requester_id,
-                r.requested_for AS requested_for,
-                si.name AS service_item_name,
-                req_user.display_name AS requester_name,
-                u.display_name AS assigned_to_name,
-                cb.display_name AS completed_by_name,
-                ag.name AS assigned_group_name
-         FROM request_tasks rt
-         JOIN requests r ON r.id = rt.request_id
-         JOIN service_items si ON si.id = r.service_item_id
-         JOIN users req_user ON req_user.id = r.requester_id
-         LEFT JOIN users u ON u.id = rt.assigned_to
-         LEFT JOIN users cb ON cb.id = rt.completed_by
-         LEFT JOIN assignment_groups ag ON ag.id = rt.assigned_group_id
-         ${whereClause}
-         ORDER BY ${sortCol} ${sortDir}
-         LIMIT $${paramIdx - 1} OFFSET $${paramIdx}`,
-        params,
-      );
-
-      res.json({
-        tasks: result.rows,
-        pagination: { page, limit, total, pages: Math.ceil(total / limit) },
-      });
+      res.json(result);
     } catch (err) {
       next(err);
     }

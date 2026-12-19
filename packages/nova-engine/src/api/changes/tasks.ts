@@ -479,14 +479,10 @@ const CHANGE_TASK_QUEUE_SORT: Record<string, string> = {
   updated_at: 't.updated_at',
 };
 
-/** Cross-change task queue. RLS on the parent change still limits visibility. */
-export async function listChangeTaskQueue(
-  client: PoolClient,
-  userId: string,
+export function buildChangeTaskQueueFilters(
   query: Record<string, unknown>,
-  page: number,
-  limit: number,
-) {
+  userId: string,
+): { conditions: string[]; params: unknown[]; whereClause: string } {
   const conditions: string[] = ['t.tenant_id = current_tenant_id()'];
   const params: unknown[] = [];
   let idx = 1;
@@ -542,10 +538,20 @@ export async function listChangeTaskQueue(
       OR c.title ILIKE $${idx}
     )`);
     params.push(`%${query.search.trim()}%`);
-    idx += 1;
   }
 
-  const where = `WHERE ${conditions.join(' AND ')}`;
+  return { conditions, params, whereClause: `WHERE ${conditions.join(' AND ')}` };
+}
+
+/** Cross-change task queue. RLS on the parent change still limits visibility. */
+export async function listChangeTaskQueue(
+  client: PoolClient,
+  userId: string,
+  query: Record<string, unknown>,
+  page: number,
+  limit: number,
+) {
+  const { params, whereClause: where } = buildChangeTaskQueueFilters(query, userId);
   const from = `FROM change_tasks t
     JOIN changes c ON c.id = t.change_id
     LEFT JOIN users u ON u.id = t.assigned_to
@@ -558,7 +564,7 @@ export async function listChangeTaskQueue(
     : 't.updated_at';
   const sortDir = typeof query.sort_by === 'string' ? sqlSortDirection(query.sort_dir) : 'DESC';
   const offset = (page - 1) * limit;
-  params.push(limit, offset);
+  const listParams = [...params, limit, offset];
   const rows = await client.query(
     `SELECT t.*,
             c.number AS change_number,
@@ -570,8 +576,8 @@ export async function listChangeTaskQueue(
        ${from}
        ${where}
        ORDER BY ${sortCol} ${sortDir}, t.created_at DESC
-       LIMIT $${idx} OFFSET $${idx + 1}`,
-    params,
+       LIMIT $${listParams.length - 1} OFFSET $${listParams.length}`,
+    listParams,
   );
   return { tasks: rows.rows, pagination: paginationMeta(page, limit, total) };
 }

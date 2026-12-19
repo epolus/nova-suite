@@ -4106,13 +4106,45 @@
       "groupsDescription": "Work items assigned to your assignment groups.",
       "searchPlaceholder": "Search by number, title, description...",
       "emptySearch": "No incidents matching \"{query}\"",
+      "emptySearchGeneric": "No items matching \"{query}\"",
       "emptyMe": "No open incidents assigned to you.",
       "emptyGroup": "No open incidents in your groups.",
+      "emptyChangesMe": "No open changes assigned to you.",
+      "emptyChangesGroup": "No open changes in your groups.",
+      "emptyApprovalsMe": "No approvals waiting for you.",
+      "emptyApprovalsGroup": "No group approvals waiting.",
+      "emptyProblemsMe": "No open problems assigned to you.",
+      "emptyProblemsGroup": "No open problems in your groups.",
+      "emptyProblemTasksMe": "No open problem tasks assigned to you.",
+      "emptyProblemTasksGroup": "No open problem tasks in your groups.",
+      "emptyMajorMe": "No open major incidents where you are a participant.",
+      "emptyMajorGroup": "No open major incidents assigned to your groups.",
+      "emptyImprovements": "No open improvements you own.",
+      "emptyReleases": "No open releases you own.",
+      "allCaughtUp": "All caught up",
+      "allCaughtUpHint": "Nothing in your queue needs attention right now.",
+      "loadFailed": "Could not load this queue.",
+      "retry": "Retry",
+      "waitingSince": "Waiting since {date}",
       "unassigned": "Unassigned",
       "tabs": {
         "incidents": "Incidents",
         "requestTasks": "Request Tasks",
-        "changeTasks": "Change Tasks"
+        "changes": "Changes",
+        "changeTasks": "Change Tasks",
+        "approvals": "Approvals",
+        "problems": "Problems",
+        "problemTasks": "Problem Tasks",
+        "majorIncidents": "Major Incidents",
+        "improvements": "Improvements",
+        "releases": "Releases"
+      },
+      "columns": {
+        "sla": "SLA",
+        "due": "Due",
+        "scheduled": "Scheduled",
+        "problem": "Problem",
+        "declared": "Declared"
       },
       "filters": {
         "allOpen": "All Open"
@@ -4877,7 +4909,7 @@
         },
         "myGroups": {
           "title": "My Groups",
-          "subtitle": "Incidents from my groups"
+          "subtitle": "Work sitting in my groups"
         },
         "catalog": {
           "title": "Service Catalog",

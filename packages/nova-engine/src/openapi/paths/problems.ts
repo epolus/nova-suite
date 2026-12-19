@@ -58,9 +58,28 @@ export function registerProblemPaths(registry: OpenAPIRegistry): void {
     403: { description: 'Insufficient permissions' },
   }, jsonBody(fromRecurringSchema));
 
+  registerOp(registry, 'get', '/problems/tasks', 'Problems', 'List problem tasks across problems', {
+    200: { description: 'Paginated problem tasks' },
+  }, { query: paginationSchema.merge(z.object({
+    assigned_to_me: z.enum(['true', 'false']).optional(),
+    my_groups: z.enum(['true', 'false']).optional(),
+    status: z.string().optional(),
+    search: z.string().optional(),
+    sort_by: z.string().optional(),
+    sort_dir: z.enum(['asc', 'desc']).optional(),
+  }).partial()).loose() });
+
   registerOp(registry, 'get', '/problems', 'Problems', 'List problems', {
     200: { description: 'Paginated problems' },
-  }, { query: paginationSchema });
+  }, { query: paginationSchema.merge(z.object({
+    assigned_to_me: z.enum(['true', 'false']).optional(),
+    my_groups: z.enum(['true', 'false']).optional(),
+    open: z.enum(['true', 'false']).optional(),
+    status: z.string().optional(),
+    search: z.string().optional(),
+    sort_by: z.string().optional(),
+    sort_dir: z.enum(['asc', 'desc']).optional(),
+  }).partial()).loose() });
 
   registerOp(registry, 'get', '/problems/nav', 'Problems', 'Problem list prev/next navigation', {
     200: { description: 'Adjacent problem ids' },

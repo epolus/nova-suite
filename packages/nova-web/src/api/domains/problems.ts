@@ -18,6 +18,10 @@ export const problems = {
     const qs = new URLSearchParams({ page: String(page), limit: String(limit), ...params });
     return request<{ problems: Problem[]; pagination: Pagination }>(`/problems?${qs}`);
   },
+  taskQueue: (params: Record<string, string> = {}, page = 1, limit = 20) => {
+    const qs = new URLSearchParams({ page: String(page), limit: String(limit), ...params });
+    return request<{ tasks: Array<ProblemTask & { problem_number?: string; problem_title?: string }>; pagination: Pagination }>(`/problems/tasks?${qs}`);
+  },
   get: (id: string) => request<Problem>(`/problems/${id}`),
   create: (data: CreateProblemInput) =>
     request<Problem>('/problems', { method: 'POST', body: JSON.stringify(data) }),

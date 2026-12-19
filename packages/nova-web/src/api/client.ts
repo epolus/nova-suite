@@ -25,6 +25,8 @@ export { knowledge } from './domains/knowledge';
 export { notifications } from './domains/notifications';
 export { search } from './domains/search';
 export { approvals } from './domains/approvals';
+export { todo } from './domains/todo';
+export type { TodoSummary } from './domains/todo';
 export { temporal } from './domains/temporal';
 export { importer } from './domains/importer';
 export { dataManagement } from './domains/dataManagement';

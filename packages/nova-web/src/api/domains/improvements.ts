@@ -10,7 +10,13 @@ import type { Improvement, ImprovementJournalEntry } from '../types';
 export type ImprovementSource = 'postmortem' | 'change' | 'problem';
 
 export const improvements = {
-  list: () => request<{ improvements: Improvement[] }>('/improvements'),
+  list: (params: Record<string, string> = {}, page?: number, limit?: number) => {
+    const qs = new URLSearchParams(params);
+    if (page) qs.set('page', String(page));
+    if (limit) qs.set('limit', String(limit));
+    const suffix = qs.size ? `?${qs}` : '';
+    return request<{ improvements: Improvement[]; pagination?: { page: number; limit: number; total: number; pages: number } }>(`/improvements${suffix}`);
+  },
   get: (id: string) => request<Improvement>(`/improvements/${id}`),
   create: (data: CreateImprovementInput) =>
     request<{ id: string; number: string }>('/improvements', { method: 'POST', body: JSON.stringify(data) }),

@@ -4100,22 +4100,54 @@
       }
     },
     "todo": {
-      "title": "My Todo",
-      "groupsTitle": "My Groups",
-      "description": "Work items assigned to you that need attention.",
-      "groupsDescription": "Work items assigned to your assignment groups.",
-      "searchPlaceholder": "Search by number, title, description...",
-      "emptySearch": "No incidents matching \"{query}\"",
-      "emptyMe": "No open incidents assigned to you.",
-      "emptyGroup": "No open incidents in your groups.",
-      "unassigned": "Unassigned",
+      "title": "Mein Todo",
+      "groupsTitle": "Meine Gruppen",
+      "description": "Ihnen zugewiesene Arbeitselemente, die Aufmerksamkeit brauchen.",
+      "groupsDescription": "Arbeitselemente, die Ihren Zuweisungsgruppen zugewiesen sind.",
+      "searchPlaceholder": "Nach Nummer, Titel, Beschreibung suchen...",
+      "emptySearch": "Keine Vorfälle für \"{query}\"",
+      "emptySearchGeneric": "Keine Einträge für \"{query}\"",
+      "emptyMe": "Keine offenen Vorfälle, die Ihnen zugewiesen sind.",
+      "emptyGroup": "Keine offenen Vorfälle in Ihren Gruppen.",
+      "emptyChangesMe": "Keine offenen Changes, die Ihnen zugewiesen sind.",
+      "emptyChangesGroup": "Keine offenen Changes in Ihren Gruppen.",
+      "emptyApprovalsMe": "Keine Genehmigungen warten auf Sie.",
+      "emptyApprovalsGroup": "Keine Gruppen-Genehmigungen warten.",
+      "emptyProblemsMe": "Keine offenen Probleme, die Ihnen zugewiesen sind.",
+      "emptyProblemsGroup": "Keine offenen Probleme in Ihren Gruppen.",
+      "emptyProblemTasksMe": "Keine offenen Problem-Aufgaben, die Ihnen zugewiesen sind.",
+      "emptyProblemTasksGroup": "Keine offenen Problem-Aufgaben in Ihren Gruppen.",
+      "emptyMajorMe": "Keine offenen Major Incidents, an denen Sie beteiligt sind.",
+      "emptyMajorGroup": "Keine offenen Major Incidents Ihrer Gruppen.",
+      "emptyImprovements": "Keine offenen Verbesserungen in Ihrer Verantwortung.",
+      "emptyReleases": "Keine offenen Releases in Ihrer Verantwortung.",
+      "allCaughtUp": "Alles erledigt",
+      "allCaughtUpHint": "In Ihrer Queue braucht derzeit nichts Aufmerksamkeit.",
+      "loadFailed": "Diese Queue konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "waitingSince": "Wartend seit {date}",
+      "unassigned": "Nicht zugewiesen",
       "tabs": {
-        "incidents": "Incidents",
-        "requestTasks": "Request Tasks",
-        "changeTasks": "Change-Aufgaben"
+        "incidents": "Vorfälle",
+        "requestTasks": "Anfrage-Aufgaben",
+        "changes": "Changes",
+        "changeTasks": "Change-Aufgaben",
+        "approvals": "Genehmigungen",
+        "problems": "Probleme",
+        "problemTasks": "Problem-Aufgaben",
+        "majorIncidents": "Major Incidents",
+        "improvements": "Verbesserungen",
+        "releases": "Releases"
+      },
+      "columns": {
+        "sla": "SLA",
+        "due": "Fällig",
+        "scheduled": "Geplant",
+        "problem": "Problem",
+        "declared": "Deklariert"
       },
       "filters": {
-        "allOpen": "All Open"
+        "allOpen": "Alle offenen"
       }
     },
     "reports": {
@@ -4877,7 +4909,7 @@
         },
         "myGroups": {
           "title": "My Groups",
-          "subtitle": "Incidents from my groups"
+          "subtitle": "Arbeit in meinen Gruppen"
         },
         "catalog": {
           "title": "Service Catalog",

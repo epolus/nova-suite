@@ -53,6 +53,24 @@ describe('buildChangeListFilters', () => {
     expect(f.conditions.join(' ')).not.toContain('bogus');
   });
 
+  it('scopes assigned_to_me and my_groups and hides closed work by default', () => {
+    const mine = buildChangeListFilters(
+      { assigned_to_me: 'true' },
+      USER,
+      { hasChangeRole: true, includeAssignmentGroup: true },
+    );
+    expect(mine.conditions).toContain('c.assigned_to = $1');
+    expect(mine.conditions.some((c) => c.includes(`c.status NOT IN ('closed'`))).toBe(true);
+    expect(mine.params).toEqual(['user-1']);
+
+    const groups = buildChangeListFilters(
+      { my_groups: 'true' },
+      USER,
+      { hasChangeRole: true, includeAssignmentGroup: true },
+    );
+    expect(groups.conditions.some((c) => c.includes('assignment_group_members'))).toBe(true);
+  });
+
   it('whitelists sort columns and defaults to updated_at DESC', () => {
     const opts = { hasChangeRole: true, includeAssignmentGroup: true };
     expect(buildChangeListFilters(FULL_QUERY, USER, opts).orderClause).toBe('ORDER BY c.risk_level DESC');

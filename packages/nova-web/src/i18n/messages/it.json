@@ -4100,22 +4100,54 @@
       }
     },
     "todo": {
-      "title": "My Todo",
-      "groupsTitle": "My Groups",
-      "description": "Work items assigned to you that need attention.",
-      "groupsDescription": "Work items assigned to your assignment groups.",
-      "searchPlaceholder": "Search by number, title, description...",
-      "emptySearch": "No incidents matching \"{query}\"",
-      "emptyMe": "No open incidents assigned to you.",
-      "emptyGroup": "No open incidents in your groups.",
-      "unassigned": "Unassigned",
+      "title": "Il mio Todo",
+      "groupsTitle": "I miei gruppi",
+      "description": "Elementi di lavoro assegnati a te che richiedono attenzione.",
+      "groupsDescription": "Elementi di lavoro assegnati ai tuoi gruppi.",
+      "searchPlaceholder": "Cerca per numero, titolo, descrizione...",
+      "emptySearch": "Nessun incidente corrispondente a \"{query}\"",
+      "emptySearchGeneric": "Nessun elemento corrispondente a \"{query}\"",
+      "emptyMe": "Nessun incidente aperto assegnato a te.",
+      "emptyGroup": "Nessun incidente aperto nei tuoi gruppi.",
+      "emptyChangesMe": "Nessun change aperto assegnato a te.",
+      "emptyChangesGroup": "Nessun change aperto nei tuoi gruppi.",
+      "emptyApprovalsMe": "Nessuna approvazione in attesa.",
+      "emptyApprovalsGroup": "Nessuna approvazione di gruppo in attesa.",
+      "emptyProblemsMe": "Nessun problema aperto assegnato a te.",
+      "emptyProblemsGroup": "Nessun problema aperto nei tuoi gruppi.",
+      "emptyProblemTasksMe": "Nessuna attività di problema aperta assegnata a te.",
+      "emptyProblemTasksGroup": "Nessuna attività di problema aperta nei tuoi gruppi.",
+      "emptyMajorMe": "Nessun major incident aperto in cui sei partecipante.",
+      "emptyMajorGroup": "Nessun major incident aperto assegnato ai tuoi gruppi.",
+      "emptyImprovements": "Nessun miglioramento aperto di cui sei responsabile.",
+      "emptyReleases": "Nessuna release aperta di cui sei responsabile.",
+      "allCaughtUp": "Tutto in pari",
+      "allCaughtUpHint": "Nella tua coda non c'è nulla che richieda attenzione.",
+      "loadFailed": "Impossibile caricare questa coda.",
+      "retry": "Riprova",
+      "waitingSince": "In attesa dal {date}",
+      "unassigned": "Non assegnato",
       "tabs": {
-        "incidents": "Incidents",
-        "requestTasks": "Request Tasks",
-        "changeTasks": "Attività di change"
+        "incidents": "Incidenti",
+        "requestTasks": "Attività di richiesta",
+        "changes": "Change",
+        "changeTasks": "Attività di change",
+        "approvals": "Approvazioni",
+        "problems": "Problemi",
+        "problemTasks": "Attività di problema",
+        "majorIncidents": "Major incident",
+        "improvements": "Miglioramenti",
+        "releases": "Release"
+      },
+      "columns": {
+        "sla": "SLA",
+        "due": "Scadenza",
+        "scheduled": "Pianificato",
+        "problem": "Problema",
+        "declared": "Dichiarato"
       },
       "filters": {
-        "allOpen": "All Open"
+        "allOpen": "Tutti aperti"
       }
     },
     "reports": {
@@ -4877,7 +4909,7 @@
         },
         "myGroups": {
           "title": "My Groups",
-          "subtitle": "Incidents from my groups"
+          "subtitle": "Lavoro nei miei gruppi"
         },
         "catalog": {
           "title": "Service Catalog",

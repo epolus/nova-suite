@@ -26,9 +26,13 @@ type Scope = (typeof SCOPE_OPTIONS)[number];
 export default function ChangeTasksPage({
   lockedScope,
   embedded = false,
+  storageKey,
+  onChanged,
 }: {
   lockedScope?: Exclude<Scope, 'all'>;
   embedded?: boolean;
+  storageKey?: string;
+  onChanged?: () => void;
 }) {
   const t = useTranslations('pages.changeTasks');
   const tChanges = useTranslations('pages.changes');
@@ -40,7 +44,7 @@ export default function ChangeTasksPage({
   const { params, setSearch, setSort, setCols, setPage, setFilter } = useListParams({
     defaultCols: DEFAULT_COLS,
     filterKeys: ['status', 'scope'],
-    storageKey: embedded ? 'todo_change_tasks' : 'change_tasks_page',
+    storageKey: storageKey || (embedded ? 'todo_change_tasks' : 'change_tasks_page'),
     prefix: embedded ? 'ct_' : undefined,
   });
 
@@ -98,12 +102,13 @@ export default function ChangeTasksPage({
     try {
       await changes.updateTask(task.change_id, task.id, patch);
       refresh();
+      onChanged?.();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : tChanges('taskSaveFailed'));
     } finally {
       setActionId(null);
     }
-  }, [refresh, tChanges]);
+  }, [onChanged, refresh, tChanges]);
 
   const columns = useMemo<DataColumnDef<ChangeTaskListItem>[]>(() => [
     {

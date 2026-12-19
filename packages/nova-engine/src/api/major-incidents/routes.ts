@@ -126,7 +126,7 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const client = getRequestClient(req);
-      const { page, limit, status, status_not_in, search, sort_by, sort_dir, priority_lte } = req.query as unknown as {
+      const { page, limit, status, status_not_in, search, sort_by, sort_dir, priority_lte, participant_me, my_groups } = req.query as unknown as {
         page: number;
         limit: number;
         status?: string;
@@ -135,6 +135,8 @@ router.get(
         sort_by?: string;
         sort_dir?: string;
         priority_lte?: number;
+        participant_me?: string;
+        my_groups?: string;
       };
       const offset = (page - 1) * limit;
       const params: unknown[] = [req.user!.tenant_id];
@@ -166,6 +168,25 @@ router.get(
         p += 1;
         conds.push(`(mi.title ILIKE '%' || $${p} || '%' OR mi.number ILIKE '%' || $${p} || '%')`);
         params.push(search.trim());
+      }
+      if (participant_me === 'true') {
+        p += 1;
+        conds.push(`EXISTS (
+          SELECT 1 FROM major_incident_participants mp
+          WHERE mp.major_incident_id = mi.id
+            AND mp.user_id = $${p}
+        )`);
+        params.push(req.user!.id);
+      }
+      if (my_groups === 'true') {
+        p += 1;
+        conds.push(`mi.assigned_team_id IN (
+          SELECT group_id FROM assignment_group_members WHERE user_id = $${p}
+        )`);
+        params.push(req.user!.id);
+      }
+      if ((participant_me === 'true' || my_groups === 'true') && !status && !status_not_in) {
+        conds.push(`mi.status::text NOT IN ('resolved', 'cancelled')`);
       }
       const columnFilters: Record<string, string> = {
         number: 'mi.number',
