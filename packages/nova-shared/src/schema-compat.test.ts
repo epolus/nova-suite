@@ -16,7 +16,7 @@ describe('checkSchemaCompatibility', () => {
   });
 
   it('accepts a newer schema during a rolling upgrade', async () => {
-    const result = await checkSchemaCompatibility(dbWith('v00.01.62'), 'v00.01.62');
+    const result = await checkSchemaCompatibility(dbWith('v00.01.63'), 'v00.01.62');
     expect(result.ok).toBe(true);
     expect(result.reason).toBe('compatible');
   });
