@@ -27,6 +27,8 @@ export interface NotificationRule {
   templates?: NotificationRuleTemplate[];
   title_template: string;
   body_template: string | null;
+  email_footer_mode?: 'tenant_default' | 'none' | 'specific';
+  email_footer_id?: string | null;
   is_active: boolean;
   sort_order: number;
   created_at: string;
@@ -38,6 +40,22 @@ export interface NotificationRuleTemplate {
   title_template: string;
   body_template: string | null;
   body_html_template: string | null;
+}
+
+export interface NotificationEmailFooterTemplate {
+  locale: string;
+  body_text: string | null;
+  body_html: string | null;
+}
+
+export interface NotificationEmailFooter {
+  id: string;
+  name: string;
+  is_default: boolean;
+  is_active: boolean;
+  templates: NotificationEmailFooterTemplate[];
+  created_at: string;
+  updated_at: string;
 }
 
 export interface NotificationEmailDelivery {

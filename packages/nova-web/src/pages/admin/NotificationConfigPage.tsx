@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { useLocaleContext } from '../../context/LocaleContext';
 import { admin as adminApi } from '../../api/client';
 import type {
   AssignmentGroupItem,
   AdminUser,
+  NotificationEmailFooter,
   NotificationRule,
   NotificationWebhook,
   NotificationWebhookChannel,
@@ -14,14 +16,19 @@ import Spinner from '../../components/Spinner';
 import NotificationForm from './notifications/NotificationForm';
 import NotificationList from './notifications/NotificationList';
 import WebhookConfigSection from './notifications/WebhookConfigSection';
+import FooterConfigSection from './notifications/FooterConfigSection';
 import {
+  TEMPLATE_LOCALES,
   getTemplatesFromRule,
+  isTemplateLocale,
   type TemplateLocale,
   type NotificationRuleForm,
 } from './notifications/constants';
 
 export default function NotificationConfigPage() {
   const t = useTranslations('pages.admin.notificationConfig');
+  const tLang = useTranslations('common.language');
+  const { locale } = useLocaleContext();
 
   const emptyForm = useMemo((): NotificationRuleForm => ({
     name: '',
@@ -32,6 +39,8 @@ export default function NotificationConfigPage() {
     recipient_user_id: null,
     recipient_group_id: null,
     channels: ['in_app'],
+    email_footer_mode: 'tenant_default',
+    email_footer_id: null,
     templates: [
       {
         locale: 'en',
@@ -45,6 +54,7 @@ export default function NotificationConfigPage() {
 
   const [rules, setRules] = useState<NotificationRule[]>([]);
   const [webhooks, setWebhooks] = useState<NotificationWebhook[]>([]);
+  const [footers, setFooters] = useState<NotificationEmailFooter[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [groups, setGroups] = useState<AssignmentGroupItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,18 +62,25 @@ export default function NotificationConfigPage() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<NotificationRuleForm>(emptyForm);
-  const [activeTemplateLocale, setActiveTemplateLocale] = useState<TemplateLocale>('en');
+  const [recipientLanguage, setRecipientLanguage] = useState<TemplateLocale>(
+    isTemplateLocale(locale) ? locale : 'en',
+  );
+  const [activeTemplateLocale, setActiveTemplateLocale] = useState<TemplateLocale>(
+    isTemplateLocale(locale) ? locale : 'en',
+  );
 
   const load = () => {
     Promise.all([
       adminApi.notificationRules(),
       adminApi.notificationWebhooks().catch(() => ({ notification_webhooks: [] as NotificationWebhook[] })),
+      adminApi.notificationEmailFooters().catch(() => ({ notification_email_footers: [] as NotificationEmailFooter[] })),
       adminApi.users(),
       adminApi.assignmentGroups(),
     ])
-      .then(([rRes, wRes, uRes, gRes]) => {
+      .then(([rRes, wRes, fRes, uRes, gRes]) => {
         setRules(rRes.notification_rules);
         setWebhooks(wRes.notification_webhooks);
+        setFooters(fRes.notification_email_footers);
         setUsers(uRes.users);
         setGroups(gRes.assignment_groups.filter((g) => g.is_active));
         setLoading(false);
@@ -81,7 +98,7 @@ export default function NotificationConfigPage() {
     setCreating(true);
     setEditing(null);
     setForm({ ...emptyForm });
-    setActiveTemplateLocale('en');
+    setActiveTemplateLocale(recipientLanguage);
   };
 
   const startEdit = (rule: NotificationRule) => {
@@ -98,16 +115,23 @@ export default function NotificationConfigPage() {
       recipient_group_id: rule.recipient_group_id,
       channels: rule.channels?.length ? rule.channels : ['in_app'],
       templates: getTemplatesFromRule(rule),
+      email_footer_mode: rule.email_footer_mode || 'tenant_default',
+      email_footer_id: rule.email_footer_id || null,
       sort_order: rule.sort_order,
     });
-    setActiveTemplateLocale('en');
+    setActiveTemplateLocale(recipientLanguage);
   };
 
   const cancelEdit = () => {
     setCreating(false);
     setEditing(null);
     setForm({ ...emptyForm });
-    setActiveTemplateLocale('en');
+    setActiveTemplateLocale(recipientLanguage);
+  };
+
+  const selectRecipientLanguage = (next: TemplateLocale) => {
+    setRecipientLanguage(next);
+    setActiveTemplateLocale(next);
   };
 
   const save = async () => {
@@ -132,8 +156,10 @@ export default function NotificationConfigPage() {
           body_template: template.body_template || null,
           body_html_template: template.body_html_template || null,
         })),
-        title_template: form.templates[0]?.title_template || '',
-        body_template: form.templates[0]?.body_template || null,
+        title_template: (form.templates.find((template) => template.locale === 'en') || form.templates[0])?.title_template || '',
+        body_template: (form.templates.find((template) => template.locale === 'en') || form.templates[0])?.body_template || null,
+        email_footer_mode: form.email_footer_mode,
+        email_footer_id: form.email_footer_mode === 'specific' ? form.email_footer_id : null,
         sort_order: form.sort_order ?? 100,
       };
       if (creating) await adminApi.createNotificationRule(payload);
@@ -212,6 +238,26 @@ export default function NotificationConfigPage() {
         ) : undefined}
       />
 
+      <div className="mb-6 rounded-lg border border-gray-200 bg-white p-4">
+        <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="recipient-language">
+          {t('recipientLanguage')}
+        </label>
+        <p className="text-xs text-gray-500 mb-2">{t('recipientLanguageHint')}</p>
+        <select
+          id="recipient-language"
+          value={recipientLanguage}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (isTemplateLocale(next)) selectRecipientLanguage(next);
+          }}
+          className="w-full md:w-72 px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring bg-white"
+        >
+          {TEMPLATE_LOCALES.map((templateLocale) => (
+            <option key={templateLocale} value={templateLocale}>{tLang(templateLocale)}</option>
+          ))}
+        </select>
+      </div>
+
       {isFormOpen && (
         <NotificationForm
           form={form}
@@ -220,6 +266,7 @@ export default function NotificationConfigPage() {
           saving={saving}
           users={users}
           groups={groups}
+          footers={footers}
           activeTemplateLocale={activeTemplateLocale}
           setActiveTemplateLocale={setActiveTemplateLocale}
           onSave={save}
@@ -230,10 +277,47 @@ export default function NotificationConfigPage() {
       {!isFormOpen && (
         <NotificationList
           rules={rules}
+          recipientLanguage={recipientLanguage}
           onTest={testRule}
           onEdit={startEdit}
           onToggleActive={toggleActive}
           onDelete={remove}
+        />
+      )}
+
+      {!isFormOpen && (
+        <FooterConfigSection
+          footers={footers}
+          recipientLanguage={recipientLanguage}
+          saving={saving}
+          onCreate={async (data) => {
+            setSaving(true);
+            try {
+              await adminApi.createNotificationEmailFooter(data);
+              await load();
+            } catch (err) {
+              alert(err instanceof Error ? err.message : String(err));
+            } finally {
+              setSaving(false);
+            }
+          }}
+          onUpdate={async (footer, data) => {
+            try {
+              await adminApi.updateNotificationEmailFooter(footer.id, data);
+              await load();
+            } catch (err) {
+              alert(err instanceof Error ? err.message : String(err));
+            }
+          }}
+          onDelete={async (footer) => {
+            if (!confirm(t('confirmDeleteFooter', { name: footer.name }))) return;
+            try {
+              await adminApi.deleteNotificationEmailFooter(footer.id);
+              await load();
+            } catch (err) {
+              alert(err instanceof Error ? err.message : String(err));
+            }
+          }}
         />
       )}
 

@@ -21,6 +21,7 @@ import { config } from '../config';
 import { withTenantContext } from '../db';
 import { fetchPublicHttp, loadCredentialSecretsBySlugs } from '@nova-suite/shared/node';
 import { getEmailProvider } from './email-provider';
+import { loadUserLocale, renderLocalizedSystemNotice } from './notification-locale';
 
 export interface ExecuteAutomatedCatalogTaskInput {
   requestTaskId: string;
@@ -149,14 +150,19 @@ async function createInFlowApprovalTask(
   );
   const approvalTaskId = inserted.rows[0].id as string;
   if (assignee.assignedTo) {
+    const locale = await loadUserLocale(client, assignee.assignedTo);
     await client.query(
       `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
        VALUES ($1, $2, 'assignment', $3, $4, 'request', $5)`,
       [
         tenantId,
         assignee.assignedTo,
-        `${String(request.number ?? 'Request')}: approval required`,
-        `Please review task "${approval.name || 'Approval'}".`,
+        renderLocalizedSystemNotice('catalog.approval_required', locale, {
+          number: String(request.number ?? 'Request'),
+        }),
+        renderLocalizedSystemNotice('catalog.approval_required_body', locale, {
+          task: approval.name || 'Approval',
+        }),
         requestId,
       ],
     );

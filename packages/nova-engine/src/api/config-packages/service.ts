@@ -62,6 +62,7 @@ export type ApplyResult = {
     service_items: number;
     catalog_tasks: number;
     notification_rules: number;
+    notification_footers: number;
     data_sources: number;
     workflow_definitions: number;
   };
@@ -1074,13 +1075,25 @@ async function upsertNotificationRule(
     ? await findAssignmentGroupId(client, tenantId, rule.recipient_group_name)
     : null;
   const defaultTemplate = rule.templates.find((template) => template.locale === 'en') || rule.templates[0];
+  const footerMode = rule.email_footer_mode || 'tenant_default';
+  let footerId: string | null = null;
+  if (footerMode === 'specific' && rule.email_footer_name) {
+    const footer = await client.query<{ id: string }>(
+      `SELECT id FROM notification_email_footers
+       WHERE tenant_id = $1 AND name = $2
+       LIMIT 1`,
+      [tenantId, rule.email_footer_name],
+    );
+    footerId = footer.rows[0]?.id || null;
+    if (!footerId) throw BadRequest(`Missing email footer "${rule.email_footer_name}"`);
+  }
   const row = await client.query<{ id: string }>(
     `INSERT INTO notification_rules (
        tenant_id, external_key, name, description, entity_type, trigger_key, recipient_type,
        recipient_user_id, recipient_group_id, channels, title_template, body_template,
-       is_active, sort_order
+       is_active, sort_order, email_footer_mode, email_footer_id
      ) VALUES (
-       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text[], $11, $12, $13, $14
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text[], $11, $12, $13, $14, $15, $16
      )
      ON CONFLICT (tenant_id, external_key) DO UPDATE SET
        name = EXCLUDED.name,
@@ -1095,6 +1108,8 @@ async function upsertNotificationRule(
        body_template = EXCLUDED.body_template,
        is_active = EXCLUDED.is_active,
        sort_order = EXCLUDED.sort_order,
+       email_footer_mode = EXCLUDED.email_footer_mode,
+       email_footer_id = EXCLUDED.email_footer_id,
        updated_at = now()
      RETURNING id`,
     [
@@ -1112,6 +1127,8 @@ async function upsertNotificationRule(
       defaultTemplate.body_template || null,
       rule.is_active,
       rule.sort_order,
+      footerMode,
+      footerId,
     ],
   );
   const ruleId = row.rows[0].id;
@@ -1136,6 +1153,45 @@ async function upsertNotificationRule(
     );
   }
   return ruleId;
+}
+
+async function upsertNotificationFooter(
+  client: PoolClient,
+  tenantId: string,
+  footer: ConfigPackageBundle['contents']['notifications']['footers'][number],
+): Promise<void> {
+  if (footer.is_default) {
+    await client.query(
+      `UPDATE notification_email_footers
+       SET is_default = false, updated_at = now()
+       WHERE tenant_id = $1 AND is_default = true AND name <> $2`,
+      [tenantId, footer.name],
+    );
+  }
+  const row = await client.query<{ id: string }>(
+    `INSERT INTO notification_email_footers (tenant_id, name, is_default, is_active)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (tenant_id, name) DO UPDATE SET
+       is_default = EXCLUDED.is_default,
+       is_active = EXCLUDED.is_active,
+       updated_at = now()
+     RETURNING id`,
+    [tenantId, footer.name, footer.is_default, footer.is_active],
+  );
+  const footerId = row.rows[0].id;
+  await client.query(
+    `DELETE FROM notification_email_footer_templates
+     WHERE tenant_id = $1 AND footer_id = $2`,
+    [tenantId, footerId],
+  );
+  for (const template of footer.templates) {
+    await client.query(
+      `INSERT INTO notification_email_footer_templates (
+         tenant_id, footer_id, locale, body_text, body_html
+       ) VALUES ($1, $2, $3, $4, $5)`,
+      [tenantId, footerId, template.locale, template.body_text || null, template.body_html || null],
+    );
+  }
 }
 
 async function upsertDataSource(
@@ -1250,6 +1306,7 @@ export async function applyBundle(
       service_items: 0,
       catalog_tasks: 0,
       notification_rules: 0,
+      notification_footers: 0,
       data_sources: 0,
       workflow_definitions: bundle.contents.workflows.definitions.length,
     };
@@ -1286,6 +1343,11 @@ export async function applyBundle(
         await upsertCatalogTask(client, tenantId, itemId, task);
         applied.catalog_tasks += 1;
       }
+    }
+
+    for (const footer of bundle.contents.notifications.footers) {
+      await upsertNotificationFooter(client, tenantId, footer);
+      applied.notification_footers += 1;
     }
 
     for (const rule of bundle.contents.notifications.rules) {

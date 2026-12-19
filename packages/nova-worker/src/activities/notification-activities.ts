@@ -1,8 +1,20 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { log } from '@temporalio/activity';
+import {
+  appendEmailFooter,
+  normalizeLocale,
+  renderEmailFooter,
+  renderNotificationTemplate,
+  resolveRecipientLocale,
+  resolveTemplateForLocale as resolveSharedTemplateForLocale,
+  toPlainTextFromHtml,
+  type EmailFooterMode,
+  type EmailFooterTemplate,
+} from '@nova-suite/shared';
 import { withTenantContext } from '../db';
 import { getEmailProvider } from './email-provider';
 import { dispatchTenantWebhookNotifications } from './webhook-dispatcher';
+import { loadTenantDefaultLocale } from './notification-locale';
 
 export interface NotificationDispatchInput {
   tenantId: string;
@@ -28,6 +40,8 @@ type NotificationRuleRow = {
   channels: NotificationRuleChannel[] | null;
   title_template: string | null;
   body_template: string | null;
+  email_footer_mode: EmailFooterMode | null;
+  email_footer_id: string | null;
 };
 
 type RecipientRow = {
@@ -37,44 +51,10 @@ type RecipientRow = {
   locale_preference: string | null;
 };
 
-const SUPPORTED_LOCALES = new Set(['en', 'de', 'de-ch', 'fr', 'it']);
 const EMAIL_IDEMPOTENCY_WINDOW_MINUTES = 15;
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function renderTemplate(template: string, vars: Record<string, string>, htmlEscape = false): string {
-  return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (_m, key: string) => {
-    const raw = vars[key] ?? '';
-    return htmlEscape ? escapeHtml(raw) : raw;
-  });
-}
-
-function normalizeLocale(raw: string | null | undefined): string {
-  const value = String(raw || '').trim().toLowerCase();
-  if (!value) return '';
-  if (SUPPORTED_LOCALES.has(value)) return value;
-  const base = value.split('-')[0] || '';
-  if (SUPPORTED_LOCALES.has(base)) return base;
-  return '';
-}
-
-function resolveRecipientLocale(
-  recipient: Pick<RecipientRow, 'locale_preference' | 'preferred_language'>,
-  tenantDefaultLocale: string,
-): string {
-  return (
-    normalizeLocale(recipient.locale_preference)
-    || normalizeLocale(recipient.preferred_language)
-    || normalizeLocale(tenantDefaultLocale)
-    || 'en'
-  );
+  return renderNotificationTemplate(template, vars, htmlEscape);
 }
 
 function resolveTemplateForLocale(
@@ -92,23 +72,7 @@ function resolveTemplateForLocale(
       },
     };
   }
-
-  const normalizedRequested = normalizeLocale(requestedLocale);
-  const byLocale = new Map(templates.map((template) => [normalizeLocale(template.locale), template]));
-  const exact = normalizedRequested ? byLocale.get(normalizedRequested) : undefined;
-  if (exact) return { locale: normalizedRequested, template: exact };
-  const base = normalizedRequested.split('-')[0] || '';
-  if (base && byLocale.has(base)) {
-    return { locale: base, template: byLocale.get(base)! };
-  }
-  const english = byLocale.get('en');
-  if (english) return { locale: 'en', template: english };
-  const first = templates[0]!;
-  return { locale: normalizeLocale(first.locale) || 'en', template: first };
-}
-
-function toPlainTextFromHtml(html: string): string {
-  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return resolveSharedTemplateForLocale(templates, requestedLocale);
 }
 
 export async function dispatchConfiguredNotifications(input: NotificationDispatchInput): Promise<number> {
@@ -189,17 +153,11 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
       return 0;
     }
 
-    const tenantLocaleRes = await client.query<{ value: string }>(
-      `SELECT value
-       FROM tenant_settings
-       WHERE tenant_id = current_tenant_id()
-         AND key = 'default_locale'
-       LIMIT 1`,
-    );
-    const tenantDefaultLocale = tenantLocaleRes.rows[0]?.value || 'en';
+    const tenantDefaultLocale = await loadTenantDefaultLocale(client);
 
     const rulesRes = await client.query(
-      `SELECT id, recipient_type, recipient_user_id, recipient_group_id, channels, title_template, body_template
+      `SELECT id, recipient_type, recipient_user_id, recipient_group_id, channels, title_template, body_template,
+              email_footer_mode, email_footer_id
        FROM notification_rules
        WHERE tenant_id = current_tenant_id()
          AND entity_type = $1
@@ -232,6 +190,38 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
          AND notification_rule_id = ANY($1::uuid[])`,
       [ruleIds],
     );
+    const defaultFooterRes = await client.query<{ id: string }>(
+      `SELECT id
+       FROM notification_email_footers
+       WHERE tenant_id = current_tenant_id()
+         AND is_default = true
+         AND is_active = true
+       LIMIT 1`,
+    );
+    const defaultFooterId = defaultFooterRes.rows[0]?.id || null;
+    const specificFooterIds = rules
+      .filter((rule) => rule.email_footer_mode === 'specific' && rule.email_footer_id)
+      .map((rule) => rule.email_footer_id as string);
+    const footerIds = Array.from(new Set([
+      ...(defaultFooterId ? [defaultFooterId] : []),
+      ...specificFooterIds,
+    ]));
+    const footerTemplatesById = new Map<string, EmailFooterTemplate[]>();
+    if (footerIds.length > 0) {
+      const footerTemplateRes = await client.query<EmailFooterTemplate & { footer_id: string }>(
+        `SELECT footer_id, locale, body_text, body_html
+         FROM notification_email_footer_templates
+         WHERE tenant_id = current_tenant_id()
+           AND footer_id = ANY($1::uuid[])`,
+        [footerIds],
+      );
+      for (const row of footerTemplateRes.rows) {
+        const list = footerTemplatesById.get(row.footer_id) || [];
+        list.push({ locale: row.locale, body_text: row.body_text, body_html: row.body_html });
+        footerTemplatesById.set(row.footer_id, list);
+      }
+    }
+
     const templatesByRule = new Map<string, NotificationRuleTemplate[]>();
     for (const row of templateRes.rows) {
       const list = templatesByRule.get(row.notification_rule_id) || [];
@@ -378,6 +368,17 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
           ? renderTemplate(resolved.template.body_html_template, vars, true)
           : null;
 
+        const footerMode = rule.email_footer_mode || 'tenant_default';
+        const footerId = footerMode === 'none'
+          ? null
+          : footerMode === 'specific'
+            ? rule.email_footer_id
+            : defaultFooterId;
+        const footer = footerId
+          ? renderEmailFooter(footerTemplatesById.get(footerId) || [], recipientLocale, vars)
+          : null;
+        const emailed = appendEmailFooter({ bodyText: textBody, bodyHtml: htmlBody, footer });
+
         if (channelSet.has('in_app')) {
           const inAppInsert = await client.query(
             `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
@@ -435,8 +436,8 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
               input.triggerKey,
               resolved.locale,
               subject,
-              textBody,
-              htmlBody,
+              emailed.bodyText,
+              emailed.bodyHtml,
             ],
           );
           const deliveryId = deliveryInsertRes.rows[0]?.id;
@@ -446,8 +447,8 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
           const emailResult = await emailProvider.send({
             to: recipient.email,
             subject,
-            text: textBody || (htmlBody ? toPlainTextFromHtml(htmlBody) : null),
-            html: htmlBody,
+            text: emailed.bodyText || (emailed.bodyHtml ? toPlainTextFromHtml(emailed.bodyHtml) : null),
+            html: emailed.bodyHtml,
           });
 
           if (emailResult.accepted) {
@@ -497,11 +498,3 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
     return inserted;
   });
 }
-
-export const __test__ = {
-  normalizeLocale,
-  resolveRecipientLocale,
-  resolveTemplateForLocale,
-  toPlainTextFromHtml,
-  renderTemplate,
-};

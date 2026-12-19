@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
-import type { AssignmentGroupItem, AdminUser, NotificationRule } from '../../../api/client';
+import type { AssignmentGroupItem, AdminUser, NotificationEmailFooter, NotificationRule } from '../../../api/client';
 import Card from '../../../components/Card';
 import {
   TRIGGER_DEFS,
   RECIPIENT_IDS,
   ENTITY_OPTIONS,
   TEMPLATE_LOCALES,
+  isTemplateLocale,
   type TemplateLocale,
   type NotificationRuleForm,
 } from './constants';
@@ -19,6 +20,7 @@ interface NotificationFormProps {
   saving: boolean;
   users: AdminUser[];
   groups: AssignmentGroupItem[];
+  footers: NotificationEmailFooter[];
   activeTemplateLocale: TemplateLocale;
   setActiveTemplateLocale: (locale: TemplateLocale) => void;
   onSave: () => void;
@@ -32,6 +34,7 @@ export default function NotificationForm({
   saving,
   users,
   groups,
+  footers,
   activeTemplateLocale,
   setActiveTemplateLocale,
   onSave,
@@ -40,6 +43,7 @@ export default function NotificationForm({
   const t = useTranslations('pages.admin.notificationConfig');
   const tActions = useTranslations('common.actions');
   const tFields = useTranslations('common.fields');
+  const tLang = useTranslations('common.language');
 
   const triggers = useMemo(
     () => TRIGGER_DEFS.map((trigger) => ({
@@ -58,8 +62,7 @@ export default function NotificationForm({
   );
 
   const availableTriggers = triggers.filter((trigger) => trigger.entity === (form.entity_type || 'incident'));
-  const activeTemplate = form.templates.find((template) => template.locale === activeTemplateLocale)
-    || form.templates[0];
+  const activeTemplate = form.templates.find((template) => template.locale === activeTemplateLocale);
   const activeTemplateIndex = activeTemplate
     ? form.templates.findIndex((template) => template.locale === activeTemplate.locale)
     : -1;
@@ -180,6 +183,29 @@ export default function NotificationForm({
             </label>
           </div>
         </div>
+        {form.channels.includes('email') && (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('emailFooter')}</label>
+            <select
+              value={form.email_footer_mode === 'specific' ? (form.email_footer_id || '') : form.email_footer_mode}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === 'tenant_default' || value === 'none') {
+                  setForm({ ...form, email_footer_mode: value, email_footer_id: null });
+                  return;
+                }
+                setForm({ ...form, email_footer_mode: 'specific', email_footer_id: value || null });
+              }}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-hidden focus:ring-2 focus:ring-ring"
+            >
+              <option value="tenant_default">{t('footerTenantDefault')}</option>
+              <option value="none">{t('footerNone')}</option>
+              {footers.filter((footer) => footer.is_active).map((footer) => (
+                <option key={footer.id} value={footer.id}>{footer.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">{t('sortOrder')}</label>
           <input
@@ -219,7 +245,8 @@ export default function NotificationForm({
         )}
 
         <div className="md:col-span-2">
-          <label className="block text-sm font-medium text-gray-700 mb-2">{t('localizedTemplates')}</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('recipientLanguage')}</label>
+          <p className="text-xs text-gray-500 mb-2">{t('recipientLanguageTemplateHint')}</p>
           <div className="flex items-center gap-2 flex-wrap mb-3">
             {TEMPLATE_LOCALES.map((locale) => {
               const hasTemplate = form.templates.some((template) => template.locale === locale);
@@ -227,10 +254,7 @@ export default function NotificationForm({
                 <button
                   key={locale}
                   type="button"
-                  onClick={() => {
-                    ensureLocaleTemplate(locale);
-                    setActiveTemplateLocale(locale);
-                  }}
+                  onClick={() => setActiveTemplateLocale(locale)}
                   className={`px-2.5 py-1 rounded-full text-xs border transition-colors ${
                     activeTemplateLocale === locale
                       ? 'bg-primary text-primary-foreground border-primary'
@@ -239,17 +263,76 @@ export default function NotificationForm({
                         : 'bg-white text-gray-500 border-gray-200'
                   }`}
                 >
-                  {locale}
+                  {tLang(locale)}
                 </button>
               );
             })}
           </div>
 
-          {activeTemplate && activeTemplateIndex >= 0 && (
+          {!form.templates.some((template) => template.locale === activeTemplateLocale) && (
+            <div className="space-y-3 rounded-lg border border-dashed border-gray-300 p-3">
+              <p className="text-sm text-gray-600">
+                {t('missingLanguageTemplate', { language: tLang(activeTemplateLocale) })}
+              </p>
+              <button
+                type="button"
+                onClick={() => ensureLocaleTemplate(activeTemplateLocale)}
+                className="px-3 py-1.5 text-sm text-primary border border-primary/30 rounded-lg hover:bg-primary/5"
+              >
+                {t('addLanguageTemplate', { language: tLang(activeTemplateLocale) })}
+              </button>
+            </div>
+          )}
+
+          {activeTemplate && activeTemplateIndex >= 0 && form.templates.some((template) => template.locale === activeTemplateLocale) && (
             <div className="space-y-3 rounded-lg border border-gray-200 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-medium text-gray-700">
+                  {isTemplateLocale(activeTemplate.locale) ? tLang(activeTemplate.locale) : activeTemplate.locale}
+                </span>
+                <div className="flex items-center gap-3">
+                  {activeTemplate.locale !== 'en' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const english = form.templates.find((template) => template.locale === 'en');
+                        if (!english) return;
+                        const templates = [...form.templates];
+                        templates[activeTemplateIndex] = {
+                          ...activeTemplate,
+                          title_template: english.title_template,
+                          body_template: english.body_template,
+                          body_html_template: english.body_html_template,
+                        };
+                        setForm({ ...form, templates });
+                      }}
+                      className="text-xs text-primary hover:underline"
+                    >
+                      {t('copyEnglishTemplate')}
+                    </button>
+                  )}
+                  {activeTemplate.locale !== 'en' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForm({
+                          ...form,
+                          templates: form.templates.filter((template) => template.locale !== activeTemplate.locale),
+                        });
+                        setActiveTemplateLocale('en');
+                      }}
+                      className="text-xs text-red-600 hover:underline"
+                    >
+                      {t('removeLocale')}
+                    </button>
+                  )}
+                </div>
+              </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('subjectTemplate', { locale: activeTemplate.locale })}
+                  {t('subjectTemplate', {
+                    locale: isTemplateLocale(activeTemplate.locale) ? tLang(activeTemplate.locale) : activeTemplate.locale,
+                  })}
                 </label>
                 <input
                   value={activeTemplate.title_template}

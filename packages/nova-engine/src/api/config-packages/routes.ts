@@ -67,7 +67,7 @@ function emptyBundle(name: string, tenantId: string): ConfigPackageBundle {
     source: { tenant_id: tenantId },
     contents: {
       catalog: { categories: [], fulfillment_models: [], service_items: [] },
-      notifications: { rules: [] },
+      notifications: { rules: [], footers: [] },
       data_sources: { sources: [] },
       workflows: { definitions: [] },
     },
@@ -305,13 +305,17 @@ async function exportNotificationRule(
     channels: Array<'in_app' | 'email' | 'slack' | 'teams'>;
     title_template: string;
     body_template: string | null;
+    email_footer_mode: 'tenant_default' | 'none' | 'specific';
+    email_footer_name: string | null;
     is_active: boolean;
     sort_order: number;
   }>(
-    `SELECT nr.*, u.email AS recipient_user_email, ag.name AS recipient_group_name
+    `SELECT nr.*, u.email AS recipient_user_email, ag.name AS recipient_group_name,
+            nf.name AS email_footer_name
      FROM notification_rules nr
      LEFT JOIN users u ON u.id = nr.recipient_user_id
      LEFT JOIN assignment_groups ag ON ag.id = nr.recipient_group_id
+     LEFT JOIN notification_email_footers nf ON nf.id = nr.email_footer_id
      WHERE nr.tenant_id = $1 AND nr.id = $2`,
     [tenantId, ruleId],
   );
@@ -339,9 +343,50 @@ async function exportNotificationRule(
     templates: templates.rows,
     title_template: rule.title_template,
     body_template: rule.body_template,
+    email_footer_mode: rule.email_footer_mode || 'tenant_default',
+    email_footer_name: rule.email_footer_name,
     is_active: rule.is_active,
     sort_order: rule.sort_order,
   };
+}
+
+async function exportNotificationFooters(
+  client: PoolClient,
+  tenantId: string,
+): Promise<ConfigPackageBundle['contents']['notifications']['footers']> {
+  const footers = await client.query<{
+    id: string;
+    name: string;
+    is_default: boolean;
+    is_active: boolean;
+  }>(
+    `SELECT id, name, is_default, is_active
+     FROM notification_email_footers
+     WHERE tenant_id = $1
+     ORDER BY name`,
+    [tenantId],
+  );
+  const exported: ConfigPackageBundle['contents']['notifications']['footers'] = [];
+  for (const footer of footers.rows) {
+    const templates = await client.query<{
+      locale: string;
+      body_text: string | null;
+      body_html: string | null;
+    }>(
+      `SELECT locale, body_text, body_html
+       FROM notification_email_footer_templates
+       WHERE tenant_id = $1 AND footer_id = $2
+       ORDER BY locale`,
+      [tenantId, footer.id],
+    );
+    exported.push({
+      name: footer.name,
+      is_default: footer.is_default,
+      is_active: footer.is_active,
+      templates: templates.rows,
+    });
+  }
+  return exported;
 }
 
 async function exportDataSource(
@@ -463,6 +508,7 @@ router.get('/export/notifications/rules/:id', async (req: Request, res: Response
     if (!rule) throw BadRequest('Notification rule not found');
     const bundle = emptyBundle(`Notification rule: ${rule.name}`, req.user!.tenant_id);
     bundle.contents.notifications.rules.push(rule);
+    bundle.contents.notifications.footers = await exportNotificationFooters(client, req.user!.tenant_id);
     res.json({ package: bundle, checksum: checksumBundle(bundle) });
   } catch (err) {
     next(err);
@@ -492,6 +538,7 @@ router.get('/export/notifications', async (req: Request, res: Response, next: Ne
       const rule = await exportNotificationRule(client, tenantId, row.id);
       if (rule) bundle.contents.notifications.rules.push(rule);
     }
+    bundle.contents.notifications.footers = await exportNotificationFooters(client, tenantId);
     res.json({ package: bundle, checksum: checksumBundle(bundle) });
   } catch (err) {
     next(err);

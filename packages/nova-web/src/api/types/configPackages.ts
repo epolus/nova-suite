@@ -14,6 +14,7 @@ export interface ConfigPackageBundle {
     };
     notifications: {
       rules: Array<Record<string, unknown>>;
+      footers?: Array<Record<string, unknown>>;
     };
     data_sources?: {
       sources: Array<Record<string, unknown>>;

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { log } from '@temporalio/activity';
 import { listTenants, withTenantContext } from '../db';
+import { loadUserLocale, renderLocalizedSystemNotice } from './notification-locale';
 
 export async function scanIncidentOpsForAllTenants(): Promise<{
   tenants: number;
@@ -35,10 +36,16 @@ export async function scanIncidentOpsForAllTenants(): Promise<{
         inactive = stale.rows.length;
         for (const row of stale.rows) {
           if (row.assigned_to) {
+            const locale = await loadUserLocale(client, row.assigned_to);
             await client.query(
               `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
                VALUES (current_tenant_id(), $1, 'sla', $2, $3, 'incident', $4)`,
-              [row.assigned_to, `${row.number}: no recent update`, row.title, row.id],
+              [
+                row.assigned_to,
+                renderLocalizedSystemNotice('ops.inactivity', locale, { number: String(row.number) }),
+                row.title,
+                row.id,
+              ],
             );
           }
         }
@@ -74,10 +81,16 @@ export async function scanIncidentOpsForAllTenants(): Promise<{
               [row.id, next],
             );
             if (row.caller_id) {
+              const locale = await loadUserLocale(client, row.caller_id);
               await client.query(
                 `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
                  VALUES (current_tenant_id(), $1, 'assignment', $2, $3, 'incident', $4)`,
-                [row.caller_id, `${row.number}: waiting for your reply`, 'Please update this incident.', row.id],
+                [
+                  row.caller_id,
+                  renderLocalizedSystemNotice('ops.waiting_for_reply', locale, { number: String(row.number) }),
+                  renderLocalizedSystemNotice('ops.waiting_for_reply_body', locale),
+                  row.id,
+                ],
               );
             }
           }

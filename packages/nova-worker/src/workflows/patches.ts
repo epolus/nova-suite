@@ -7,4 +7,6 @@
  */
 export const WORKFLOW_PATCHES = {
   dataSourceFailOrphanRun: 'datasource-sync/fail-orphan-run',
+  incidentEscalationLocalizedNotices: 'incident-escalation/localized-notices',
+  incidentAutoCloseLocalizedNotice: 'incident-auto-close/localized-notice',
 } as const;
