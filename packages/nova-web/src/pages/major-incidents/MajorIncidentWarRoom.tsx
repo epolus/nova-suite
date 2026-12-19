@@ -16,6 +16,7 @@ import { RejectPromotionModal, ResolveModal, StakeholderUpdateModal } from './wa
 import { WarRoomRoles } from './WarRoomRoles';
 import { MajorIncidentProgress } from './MajorIncidentProgress';
 import { WarRoomLinkedIncidents } from './WarRoomLinkedIncidents';
+import { WarRoomSupportCards } from './WarRoomSupportCards';
 
 type Detail = Awaited<ReturnType<typeof majorIncidentsApi.get>>;
 
@@ -368,37 +369,16 @@ export default function MajorIncidentWarRoom() {
             onAssigned={load}
             onError={setErr}
           />
-          <Card>
-            <h3 className="font-semibold text-gray-900 mb-2">{t('runbooks')}</h3>
-            <ul className="text-sm space-y-1 text-gray-800">
-              {(data.suggested_runbooks || []).map((rb) => (
-                <li key={String((rb as Record<string, unknown>).id)}>
-                  {String((rb as Record<string, unknown>).article_number)} — {String((rb as Record<string, unknown>).article_title)}
-                </li>
-              ))}
-            </ul>
-            {(data.suggested_runbooks || []).length === 0 && (
-              <p className="text-xs text-gray-500">{t('noRunbooks')}</p>
-            )}
-          </Card>
-          <Card>
-            <h3 className="font-semibold text-gray-900 mb-2">{t('onCall')}</h3>
-            <p className="text-sm text-gray-800">{assignedTeamId && onCallName ? onCallName : t('noOnCall')}</p>
-          </Card>
-          <Card>
-            <h3 className="font-semibold text-gray-900 mb-2">{t('commPlans')}</h3>
-            {commPlans.length === 0 ? <p className="text-xs text-gray-500">{t('noCommPlans')}</p> : commPlans.map((plan) => (
-              <p key={String(plan.id)} className="text-sm">{String(plan.name)} · {String(plan.status)}</p>
-            ))}
-            {canManage && !isPendingAcceptance && (
-              <Button className="mt-2" size="sm" variant="outline" onClick={() => {
-                if (!id) return;
-                void majorIncidentsApi.createCommPlan(id, { name: t('defaultCommPlan'), cadence_minutes: 30 }).then(() =>
-                  majorIncidentsApi.commPlans(id).then((res) => setCommPlans(res.plans)),
-                );
-              }}>{t('addCommPlan')}</Button>
-            )}
-          </Card>
+          <WarRoomSupportCards
+            suggestedRunbooks={data.suggested_runbooks || []}
+            assignedTeamId={assignedTeamId}
+            onCallName={onCallName}
+            commPlans={commPlans}
+            canManage={canManage}
+            disabled={isPendingAcceptance}
+            majorIncidentId={id || ''}
+            onCommPlansChange={setCommPlans}
+          />
           <WarRoomLinkedIncidents
             related={related}
             primaryIncidentId={primaryIncidentId}
