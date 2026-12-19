@@ -68,6 +68,7 @@ export default function AppRoutes() {
         <Route element={<RoleGate allow={isAgent} />}>
           <Route path="/my-todo" element={<Lazy><Pages.MyTodoPage /></Lazy>} />
           <Route path="/workbench" element={<Lazy><Pages.WorkbenchPage /></Lazy>} />
+          <Route path="/service-health" element={<Lazy><Pages.ServiceHealthPage /></Lazy>} />
           <Route path="/my-groups" element={<Lazy><Pages.MyGroupsTodoPage /></Lazy>} />
           <Route path="/request-tasks" element={<Lazy><Pages.RequestTasksPage /></Lazy>} />
           <Route path="/request-tasks/:taskId" element={<Lazy><Pages.RequestTaskDetailPage /></Lazy>} />

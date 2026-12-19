@@ -1295,7 +1295,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.58', 'change_phase_tasks'),
   ('v00.01.59', 'ai_triage_category_id'),
   ('v00.01.60', 'notification_locale_and_email_footers'),
-  ('v00.01.61', 'notification_locale_preference_read');
+  ('v00.01.61', 'notification_locale_preference_read'),
+  ('v00.01.62', 'service_health');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -5716,6 +5717,263 @@ CREATE TABLE major_incident_comm_tasks (
   due_at               timestamptz,
   sent_at              timestamptz,
   created_at           timestamptz NOT NULL DEFAULT now()
+);
+
+-- Service health alert mapping. SECURITY DEFINER so fulfillers can count
+-- firing alerts without reading the alert table.
+CREATE OR REPLACE FUNCTION service_health_alert_links()
+RETURNS TABLE (
+  service_id uuid,
+  alert_id uuid,
+  number text,
+  title text,
+  severity text,
+  configuration_item_id uuid,
+  ci_name text,
+  incident_id uuid,
+  incident_number text,
+  company_id uuid
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH tenant AS (
+    SELECT NULLIF(current_tenant_id(), '00000000-0000-0000-0000-000000000000'::uuid) AS id
+  ),
+  service_cis AS (
+    SELECT DISTINCT i.service_id, i.configuration_item_id AS ci_id, i.company_id
+      FROM incidents i
+      JOIN tenant t ON i.tenant_id = t.id
+     WHERE i.service_id IS NOT NULL
+       AND i.configuration_item_id IS NOT NULL
+       AND i.updated_at >= now() - interval '30 days'
+    UNION
+    SELECT DISTINCT i.service_id, ac.ci_id, i.company_id
+      FROM incident_affected_cis ac
+      JOIN incidents i ON i.id = ac.incident_id
+      JOIN tenant t ON i.tenant_id = t.id
+     WHERE i.service_id IS NOT NULL
+       AND i.updated_at >= now() - interval '30 days'
+    UNION
+    SELECT DISTINCT c.service_id, cc.ci_id, NULL::uuid AS company_id
+      FROM changes c
+      JOIN change_cis cc ON cc.change_id = c.id AND cc.tenant_id = c.tenant_id
+      JOIN tenant t ON c.tenant_id = t.id
+     WHERE c.service_id IS NOT NULL
+       AND c.status::text NOT IN ('cancelled', 'rejected')
+  ),
+  mapped AS (
+    SELECT li.service_id,
+           al.id AS alert_id,
+           al.number,
+           al.title,
+           al.severity,
+           al.configuration_item_id,
+           ci.name AS ci_name,
+           al.incident_id,
+           li.number AS incident_number,
+           li.company_id
+      FROM alerts al
+      JOIN tenant t ON al.tenant_id = t.id
+      JOIN incidents li ON li.id = al.incident_id AND li.tenant_id = al.tenant_id
+      LEFT JOIN configuration_items ci ON ci.id = al.configuration_item_id
+     WHERE al.status = 'firing'
+       AND li.service_id IS NOT NULL
+    UNION
+    SELECT sc.service_id,
+           al.id,
+           al.number,
+           al.title,
+           al.severity,
+           al.configuration_item_id,
+           ci.name,
+           al.incident_id,
+           li.number,
+           COALESCE(li.company_id, sc.company_id)
+      FROM alerts al
+      JOIN tenant t ON al.tenant_id = t.id
+      JOIN service_cis sc ON sc.ci_id = al.configuration_item_id
+      LEFT JOIN incidents li ON li.id = al.incident_id AND li.tenant_id = al.tenant_id
+      LEFT JOIN configuration_items ci ON ci.id = al.configuration_item_id
+     WHERE al.status = 'firing'
+  )
+  SELECT DISTINCT ON (mapped.service_id, mapped.alert_id)
+         mapped.service_id,
+         mapped.alert_id,
+         mapped.number,
+         mapped.title,
+         mapped.severity,
+         mapped.configuration_item_id,
+         mapped.ci_name,
+         mapped.incident_id,
+         mapped.incident_number,
+         mapped.company_id
+    FROM mapped
+   WHERE mapped.service_id IS NOT NULL
+   ORDER BY mapped.service_id, mapped.alert_id, mapped.company_id NULLS LAST;
+$$;
+
+REVOKE ALL ON FUNCTION service_health_alert_links() FROM PUBLIC;
+
+UPDATE services
+   SET assignment_group_id = CASE name
+     WHEN 'Email Service' THEN 'a5000000-0000-0000-0000-000000000001'::uuid
+     WHEN 'VPN' THEN 'a5000000-0000-0000-0000-000000000002'::uuid
+     WHEN 'SAP ERP' THEN 'a5000000-0000-0000-0000-000000000003'::uuid
+     WHEN 'Corporate Network' THEN 'a5000000-0000-0000-0000-000000000002'::uuid
+     WHEN 'File Storage' THEN 'a5000000-0000-0000-0000-000000000004'::uuid
+     ELSE assignment_group_id
+   END
+ WHERE tenant_id = 'a0000000-0000-0000-0000-000000000001'
+   AND assignment_group_id IS NULL;
+
+INSERT INTO incidents (
+  id, tenant_id, number, title, description, status, impact, urgency, priority,
+  assigned_to, assignment_group_id, caller_id, service_id, configuration_item_id,
+  company_id, opened_via, sla_due_at, sla_breached
+) VALUES
+  ('f1000000-0000-0000-0000-000000000001',
+   'a0000000-0000-0000-0000-000000000001',
+   'INC0000901',
+   'Mailbox delivery delayed',
+   'Users cannot send or receive mail. The production web tier is returning errors.',
+   'in_progress', 'high', 'high', 1,
+   'b0000000-0000-0000-0000-000000000002',
+   'a5000000-0000-0000-0000-000000000001',
+   'b0000000-0000-0000-0000-000000000003',
+   'a6000000-0000-0000-0000-000000000001',
+   'f0000000-0000-0000-0000-000000000001',
+   'a4000000-0000-0000-0000-000000000001',
+   'monitoring',
+   now() - interval '20 minutes',
+   true),
+  ('f1000000-0000-0000-0000-000000000002',
+   'a0000000-0000-0000-0000-000000000001',
+   'INC0000902',
+   'VPN disconnects for remote staff',
+   'Remote users drop off the VPN every few minutes.',
+   'assigned', 'medium', 'medium', 3,
+   'b0000000-0000-0000-0000-000000000005',
+   'a5000000-0000-0000-0000-000000000002',
+   'b0000000-0000-0000-0000-000000000009',
+   'a6000000-0000-0000-0000-000000000002',
+   'f0000000-0000-0000-0000-000000000005',
+   'a4000000-0000-0000-0000-000000000001',
+   'phone',
+   now() + interval '6 hours',
+   false),
+  ('f1000000-0000-0000-0000-000000000003',
+   'a0000000-0000-0000-0000-000000000001',
+   'INC0000903',
+   'SAP login latency',
+   'Finance users report slow SAP logins. Resolution clock has breached.',
+   'in_progress', 'medium', 'high', 3,
+   'b0000000-0000-0000-0000-000000000007',
+   'a5000000-0000-0000-0000-000000000003',
+   'b0000000-0000-0000-0000-000000000010',
+   'a6000000-0000-0000-0000-000000000003',
+   'f0000000-0000-0000-0000-000000000003',
+   'a4000000-0000-0000-0000-000000000001',
+   'ess',
+   now() - interval '2 hours',
+   true);
+
+INSERT INTO alerts (
+  id, tenant_id, number, source, fingerprint, status, severity, title,
+  configuration_item_id, incident_id, event_count, first_seen_at, last_seen_at
+) VALUES
+  ('f2000000-0000-0000-0000-000000000001',
+   'a0000000-0000-0000-0000-000000000001',
+   'ALT0000901', 'alertmanager', 'web-prod-01-http', 'firing', 'critical',
+   'HTTP 5xx on web-prod-01',
+   'f0000000-0000-0000-0000-000000000001',
+   'f1000000-0000-0000-0000-000000000001',
+   3, now() - interval '40 minutes', now() - interval '2 minutes'),
+  ('f2000000-0000-0000-0000-000000000002',
+   'a0000000-0000-0000-0000-000000000001',
+   'ALT0000902', 'zabbix', 'db-prod-01-latency', 'firing', 'warning',
+   'Database latency high on db-prod-01',
+   'f0000000-0000-0000-0000-000000000003',
+   'f1000000-0000-0000-0000-000000000003',
+   3, now() - interval '40 minutes', now() - interval '2 minutes');
+
+UPDATE changes
+   SET service_id = 'a6000000-0000-0000-0000-000000000003'
+ WHERE id = 'ac000000-0000-0000-0000-000000000001'
+   AND service_id IS NULL;
+
+INSERT INTO changes (
+  id, tenant_id, number, change_type_id, category, title, description, reason_for_change,
+  stage, status, risk_level, impact, impact_description,
+  implementation_plan, backout_plan, test_plan,
+  requested_by, assigned_to, assignment_group_id, service_id,
+  scheduled_start, scheduled_end, downtime_required, maintenance_window,
+  priority, business_justification
+) VALUES (
+  'f4000000-0000-0000-0000-000000000001',
+  'a0000000-0000-0000-0000-000000000001',
+  'CHG0000901',
+  'a9000000-0000-0000-0000-000000000002',
+  'infrastructure',
+  'SAP database index rebuild',
+  'Rebuild indexes on db-prod-01 during the SAP maintenance window.',
+  'SAP login latency is tied to index bloat on the production database.',
+  'implementation',
+  'scheduled',
+  'medium',
+  'medium',
+  'Brief SAP slowdown while indexes rebuild.',
+  'Rebuild indexes and validate SAP login time.',
+  'Restore the previous indexes from the pre-change snapshot.',
+  'Time a SAP login and confirm latency is back within target.',
+  'b0000000-0000-0000-0000-000000000002',
+  'b0000000-0000-0000-0000-000000000002',
+  'a5000000-0000-0000-0000-000000000003',
+  'a6000000-0000-0000-0000-000000000003',
+  now() - interval '30 minutes',
+  now() + interval '90 minutes',
+  false,
+  'after_hours',
+  'medium',
+  'Clear the SAP login latency before the finance close.'
+);
+
+INSERT INTO change_cis (tenant_id, change_id, ci_id) VALUES
+  ('a0000000-0000-0000-0000-000000000001',
+   'ac000000-0000-0000-0000-000000000001',
+   'f0000000-0000-0000-0000-000000000003'),
+  ('a0000000-0000-0000-0000-000000000001',
+   'f4000000-0000-0000-0000-000000000001',
+   'f0000000-0000-0000-0000-000000000003');
+
+SELECT setval(
+  'change_number_seq',
+  GREATEST(
+    (SELECT last_value FROM change_number_seq),
+    COALESCE((
+      SELECT MAX(NULLIF(regexp_replace(number, '[^0-9]', '', 'g'), '')::bigint)
+        FROM changes
+    ), 1)
+  )
+);
+
+INSERT INTO major_incidents (
+  id, tenant_id, title, number, description, status, priority,
+  affected_service_ids, created_by, assigned_team_id, primary_incident_id
+) VALUES (
+  'f3000000-0000-0000-0000-000000000001',
+  'a0000000-0000-0000-0000-000000000001',
+  'Corporate mail outage',
+  'MI0000901',
+  'Mail delivery is failing for the company.',
+  'declared',
+  1,
+  ARRAY['a6000000-0000-0000-0000-000000000001']::uuid[],
+  'b0000000-0000-0000-0000-000000000001',
+  'a5000000-0000-0000-0000-000000000001',
+  'f1000000-0000-0000-0000-000000000001'
 );
 
 -- ============================================================

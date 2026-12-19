@@ -59,6 +59,12 @@ export const queryKeys = {
     queue: (bucket: string, search: string) => [...queryKeys.workbench.all, 'queue', bucket, search] as const,
     resolve: (numbers: readonly string[]) => [...queryKeys.workbench.all, 'resolve', numbers] as const,
   },
+  serviceHealth: {
+    all: ['service-health'] as const,
+    list: (params: Record<string, string>) => [...queryKeys.serviceHealth.all, 'list', params] as const,
+    detail: (id: string, companyId: string, assignmentGroupId: string) =>
+      [...queryKeys.serviceHealth.all, 'detail', id, companyId, assignmentGroupId] as const,
+  },
   majorIncidents: {
     all: ['major-incidents'] as const,
     lists: () => [...queryKeys.majorIncidents.all, 'list'] as const,

@@ -66,6 +66,7 @@ export default function WorkbenchPage() {
   const queueQuery = useQuery({
     queryKey: queryKeys.workbench.queue(url.queue, deferredSearch),
     queryFn: () => workbench.queue({ bucket: url.queue, search: deferredSearch, limit: 50 }),
+    refetchInterval: 30_000,
   });
   const resolveQuery = useQuery({
     queryKey: queryKeys.workbench.resolve(url.tabs),
