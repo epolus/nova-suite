@@ -27,6 +27,8 @@ export {
   createProblemSchema,
   updateProblemSchema,
   updateProblemTaskSchema,
+  problemLifecycleSchema,
+  addProblemJournalSchema,
   createChangeSchema,
   updateChangeSchema,
   changeTransitionSchema,

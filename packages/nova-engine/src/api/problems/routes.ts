@@ -8,12 +8,29 @@ import {
   setTenantRLS,
 } from '../../middleware/auth';
 import { validateBody, validateQuery } from '../../middleware/validate';
-import { createProblemSchema, paginationSchema, updateProblemSchema, updateProblemTaskSchema } from '../../domain/schemas';
+import {
+  addProblemJournalSchema,
+  createProblemSchema,
+  paginationSchema,
+  problemLifecycleSchema,
+  updateProblemSchema,
+  updateProblemTaskSchema,
+} from '../../domain/schemas';
+import { resolveProblemPriority } from '../../domain/problem-priority';
+import {
+  applyProblemLifecycle,
+  communicateProblemOutcome,
+  copyTaskAnalysisToProblem,
+  createChangeFromProblem,
+  linkedChangeCount,
+  listProblemChanges,
+  writeProblemJournal,
+} from './workflow';
 import { AppError, NotFound } from '../../middleware/errorHandler';
 import { isAdminRole, hasProblemRole } from '../roles';
 import { enqueueNotificationDispatchStartJob } from '../../temporal/workflow-start-queue';
 import { resolveSlaDueAt } from '../../domain/sla';
-import { canRetireKnownError, hasKnownErrorContent } from '../../domain/known-errors';
+import { canRetireKnownError } from '../../domain/known-errors';
 import { usesStoredRecurrenceScan } from '../../domain/problem-recurrence';
 import { appendPrefixColumnFilters, paginationMeta, sqlSortDirection } from '../../domain/list-query';
 import {
@@ -42,58 +59,34 @@ function problemActorFrom(req: Request) {
   };
 }
 
-async function linkedChangeCount(client: { query: (sql: string, params?: unknown[]) => Promise<{ rows: Array<{ c?: number }> }> }, problemId: string): Promise<number> {
-  const row = await client.query(
-    `SELECT count(*)::int AS c
-     FROM changes
-     WHERE tenant_id = current_tenant_id()
-       AND related_problem_id = $1
-       AND status NOT IN ('cancelled', 'rejected')`,
-    [problemId],
-  );
-  return Number(row.rows[0]?.c || 0);
-}
-
-async function upsertKnownErrorForProblem(
-  client: { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }> },
-  problem: { id: string; title: string; symptoms: string | null; workaround: string | null; priority?: string | null },
-): Promise<void> {
-  const symptoms = String(problem.symptoms || '').trim();
-  const workaround = String(problem.workaround || '').trim();
-  const updated = await client.query(
-    `UPDATE known_errors
-     SET title = $2,
-         symptoms = $3,
-         workaround = $4,
-         is_active = true,
-         updated_at = now()
-     WHERE id = (
-       SELECT id FROM known_errors
-       WHERE tenant_id = current_tenant_id()
-         AND problem_id = $1
-       ORDER BY is_active DESC, updated_at DESC
-       LIMIT 1
-     )
-     RETURNING id`,
-    [problem.id, problem.title, symptoms, workaround],
-  );
-  if (updated.rows.length > 0) return;
-  const severity = ['low', 'medium', 'high', 'critical'].includes(String(problem.priority))
-    ? problem.priority
-    : 'medium';
-  await client.query(
-    `INSERT INTO known_errors
-     (tenant_id, problem_id, title, symptoms, workaround, severity, is_active)
-     VALUES (current_tenant_id(), $1, $2, $3, $4, $5, true)`,
-    [problem.id, problem.title, symptoms, workaround, severity],
-  );
-}
-
 router.get('/assignment-groups', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
-    const assignment_groups = await listProblemAssignmentGroups(client);
-    res.json({ assignment_groups });
+    const groups = await listProblemAssignmentGroups(client);
+    const ids = groups.map((group) => group.id);
+    const members = ids.length === 0
+      ? { rows: [] as Array<{ group_id: string; id: string; display_name: string }> }
+      : await client.query(
+        `SELECT agm.group_id, u.id, u.display_name
+         FROM assignment_group_members agm
+         JOIN users u ON u.id = agm.user_id
+         WHERE agm.tenant_id = current_tenant_id()
+           AND agm.group_id = ANY($1::uuid[])
+         ORDER BY u.display_name`,
+        [ids],
+      );
+    const membersByGroup = new Map<string, Array<{ id: string; display_name: string }>>();
+    for (const row of members.rows) {
+      const list = membersByGroup.get(String(row.group_id)) || [];
+      list.push({ id: String(row.id), display_name: String(row.display_name) });
+      membersByGroup.set(String(row.group_id), list);
+    }
+    res.json({
+      assignment_groups: groups.map((group) => ({
+        ...group,
+        members: membersByGroup.get(group.id) || [],
+      })),
+    });
   } catch (err) {
     next(err);
   }
@@ -206,9 +199,13 @@ router.post('/from-recurring-incidents', async (req: Request, res: Response, nex
 
     const seq = await client.query(`SELECT nextval('problem_number_seq') AS n`);
     const number = `PRB${String(seq.rows[0].n).padStart(7, '0')}`;
+    const urgency = b.urgency || 'medium';
+    const impact = b.impact || 'medium';
+    const priority = await resolveProblemPriority(client, impact, urgency);
     const slaDueAt = await resolveSlaDueAt(client, 'problem', {
-      priority: b.priority || 'medium',
-      impact: b.impact || 'medium',
+      priority,
+      impact,
+      urgency,
       category: b.category || null,
       serviceId: null,
     });
@@ -218,12 +215,12 @@ router.post('/from-recurring-incidents', async (req: Request, res: Response, nex
 
     const created = await client.query(
       `INSERT INTO problems (
-         tenant_id, number, title, description, priority, impact, category, status,
+         tenant_id, number, title, description, priority, impact, urgency, category, status,
          root_cause, symptoms, workaround, permanent_fix,
          reported_by, assigned_to, assignment_group_id, affected_ci, resolution_notes,
          sla_due_at, sla_breached
        ) VALUES (
-         current_tenant_id(), $1, $2, $3, $4, $5, $6, COALESCE($7::problem_status_enum, 'new'::problem_status_enum),
+         current_tenant_id(), $1, $2, $3, $4, $5, $6, $7, 'new'::problem_status_enum,
          $8, $9, $10, $11,
          $12, $13, $14, $15, $16, $17, false
        ) RETURNING *`,
@@ -231,10 +228,10 @@ router.post('/from-recurring-incidents', async (req: Request, res: Response, nex
         number,
         title,
         description,
-        b.priority || 'medium',
-        b.impact || 'medium',
+        priority,
+        impact,
+        urgency,
         b.category || null,
-        b.status || null,
         b.root_cause || null,
         b.symptoms || null,
         b.workaround || null,
@@ -390,7 +387,7 @@ router.get(
          LEFT JOIN (
            SELECT pi.problem_id,
                   count(*) AS incident_count,
-                  count(*) FILTER (WHERE i.status <> 'closed') AS open_incident_count
+                  count(*) FILTER (WHERE i.status NOT IN ('resolved', 'closed', 'cancelled')) AS open_incident_count
            FROM problem_incidents pi
            JOIN incidents i ON i.id = pi.incident_id
            WHERE pi.tenant_id = current_tenant_id()
@@ -473,6 +470,46 @@ router.get('/nav', async (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
+router.get('/known-errors', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!hasElevatedProblemRole(req)) throw new AppError(403, 'Insufficient permissions');
+    const client = getRequestClient(req);
+    const q = String(req.query.q || '').trim();
+    const activeOnly = String(req.query.active || 'true') !== 'false';
+    const params: unknown[] = [];
+    const conditions = ['ke.tenant_id = current_tenant_id()'];
+    if (activeOnly) conditions.push('ke.is_active = true');
+    if (q) {
+      params.push(`%${q}%`);
+      conditions.push(`(
+        ke.title ILIKE $1 OR ke.symptoms ILIKE $1 OR ke.workaround ILIKE $1
+        OR COALESCE(ke.root_cause, '') ILIKE $1 OR p.number ILIKE $1
+        OR COALESCE(ci.display_name, '') ILIKE $1 OR COALESCE(ci.name, '') ILIKE $1
+      )`);
+    }
+    const rows = await client.query(
+      `SELECT ke.*,
+              p.number AS problem_number,
+              p.title AS problem_title,
+              p.affected_ci,
+              ci.display_name AS affected_ci_name,
+              ka.number AS kb_article_number,
+              ka.title AS kb_article_title
+       FROM known_errors ke
+       JOIN problems p ON p.id = ke.problem_id AND p.tenant_id = ke.tenant_id
+       LEFT JOIN configuration_items ci ON ci.id = p.affected_ci AND ci.tenant_id = p.tenant_id
+       LEFT JOIN knowledge_articles ka ON ka.id = ke.kb_article_id AND ka.tenant_id = ke.tenant_id
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY ke.updated_at DESC
+       LIMIT 100`,
+      params,
+    );
+    res.json({ known_errors: rows.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/by-ci/:ciId', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
@@ -499,6 +536,7 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
               u.display_name AS assigned_to_name,
               r.display_name AS reported_by_name,
               ci.display_name AS affected_ci_name,
+              dup.number AS duplicate_of_number,
               COALESCE(pi_stats.incident_count, 0)::int AS incident_count,
               COALESCE(pi_stats.open_incident_count, 0)::int AS open_incident_count
        FROM problems p
@@ -506,10 +544,11 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
        LEFT JOIN users u ON u.id = p.assigned_to
        LEFT JOIN users r ON r.id = p.reported_by
        LEFT JOIN configuration_items ci ON ci.id = p.affected_ci
+       LEFT JOIN problems dup ON dup.id = p.duplicate_of_id AND dup.tenant_id = p.tenant_id
        LEFT JOIN (
          SELECT pi.problem_id,
                 count(*) AS incident_count,
-                count(*) FILTER (WHERE i.status <> 'closed') AS open_incident_count
+                count(*) FILTER (WHERE i.status NOT IN ('resolved', 'closed', 'cancelled')) AS open_incident_count
          FROM problem_incidents pi
          JOIN incidents i ON i.id = pi.incident_id
          WHERE pi.tenant_id = current_tenant_id()
@@ -543,20 +582,24 @@ router.post('/', validateBody(createProblemSchema), async (req: Request, res: Re
 
     const seq = await client.query(`SELECT nextval('problem_number_seq') AS n`);
     const number = `PRB${String(seq.rows[0].n).padStart(7, '0')}`;
+    const impact = b.impact || 'medium';
+    const urgency = b.urgency || 'medium';
+    const priority = await resolveProblemPriority(client, impact, urgency);
     const sla = await resolveSlaDueAt(client, 'problem', {
-      priority: b.priority || 'medium',
-      impact: b.impact || 'medium',
+      priority,
+      impact,
+      urgency,
       category: b.category || null,
       serviceId: null,
     });
     const created = await client.query(
       `INSERT INTO problems (
-         tenant_id, number, title, description, priority, impact, category, status,
+         tenant_id, number, title, description, priority, impact, urgency, category, status,
          root_cause, symptoms, workaround, permanent_fix,
          reported_by, assigned_to, assignment_group_id, affected_ci, resolution_notes,
          sla_due_at, sla_breached
        ) VALUES (
-         current_tenant_id(), $1, $2, $3, $4, $5, $6, COALESCE($7::problem_status_enum, 'new'::problem_status_enum),
+         current_tenant_id(), $1, $2, $3, $4, $5, $6, $7, 'new'::problem_status_enum,
          $8, $9, $10, $11,
          $12, $13, $14, $15, $16, $17, false
        ) RETURNING *`,
@@ -564,10 +607,10 @@ router.post('/', validateBody(createProblemSchema), async (req: Request, res: Re
         number,
         b.title,
         b.description || null,
-        b.priority || 'medium',
-        b.impact || 'medium',
+        priority,
+        impact,
+        urgency,
         b.category || null,
-        b.status || null,
         b.root_cause || null,
         b.symptoms || null,
         b.workaround || null,
@@ -623,42 +666,16 @@ router.patch('/:id', validateBody(updateProblemSchema), async (req: Request, res
       if (!ok) throw new AppError(400, 'Assignment group is not enabled for Problem Management');
     }
 
-    const nextStatus = updates.status !== undefined ? String(updates.status) : String(current.status);
-    if (nextStatus === 'known_error') {
-      const symptoms = updates.symptoms !== undefined ? updates.symptoms : current.symptoms;
-      const workaround = updates.workaround !== undefined ? updates.workaround : current.workaround;
-      if (!hasKnownErrorContent(symptoms, workaround)) {
-        throw new AppError(400, 'Symptoms and a workaround are required before marking a problem as a known error');
-      }
-    }
-    const retiringKnownError = ['resolved', 'closed'].includes(nextStatus)
-      && !['resolved', 'closed'].includes(String(current.status));
-    if (retiringKnownError) {
-      const active = await client.query(
-        `SELECT count(*)::int AS c
-         FROM known_errors
-         WHERE tenant_id = current_tenant_id()
-           AND problem_id = $1
-           AND is_active = true`,
-        [req.params.id],
-      );
-      const hasActiveKnownError = Number(active.rows[0]?.c || 0) > 0 || current.status === 'known_error';
-      if (hasActiveKnownError) {
-        const permanentFix = updates.permanent_fix !== undefined ? updates.permanent_fix : current.permanent_fix;
-        const changes = await linkedChangeCount(client, String(req.params.id));
-        if (!canRetireKnownError(permanentFix, changes)) {
-          throw new AppError(400, 'A permanent fix or a linked change is required before closing a known error');
-        }
-      }
+    if (updates.status !== undefined && String(updates.status) !== String(current.status)) {
+      throw new AppError(400, 'Use a lifecycle action to change problem status');
     }
 
     const ALLOWED_PROBLEM_COLUMNS = new Set([
       'title',
       'description',
-      'priority',
       'impact',
+      'urgency',
       'category',
-      'status',
       'root_cause',
       'symptoms',
       'workaround',
@@ -677,30 +694,27 @@ router.patch('/:id', validateBody(updateProblemSchema), async (req: Request, res
       sets.push(`${k} = $${i++}`);
       vals.push(v);
     }
-    if (updates.status === 'resolved' && !current.resolved_at) {
-      sets.push(`resolved_at = now()`);
-      sets.push(`resolved_by = $${i++}`);
-      vals.push(req.user!.id);
-      sets.push(`sla_breached = CASE WHEN sla_due_at IS NOT NULL AND now() > sla_due_at THEN true ELSE sla_breached END`);
+    const priorityInputsChanged = updates.impact !== undefined || updates.urgency !== undefined;
+    const priority = priorityInputsChanged
+      ? await resolveProblemPriority(
+        client,
+        String(updates.impact ?? current.impact),
+        String(updates.urgency ?? current.urgency ?? 'medium'),
+      )
+      : String(current.priority || 'medium');
+    if (priorityInputsChanged) {
+      sets.push(`priority = $${i++}`);
+      vals.push(priority);
     }
-    if (updates.status === 'closed' && !current.closed_at) {
-      sets.push(`closed_at = now()`);
-      sets.push(`closed_by = $${i++}`);
-      vals.push(req.user!.id);
-    }
-    if (updates.status && ['resolved', 'closed'].includes(String(updates.status))) {
-      sets.push(`sla_due_at = NULL`);
-    } else if (
-      updates.priority !== undefined
-      || updates.impact !== undefined
+    if (
+      priorityInputsChanged
       || updates.category !== undefined
-      || updates.status !== undefined
     ) {
-      const nextStatus = String(updates.status ?? current.status);
-      if (!['resolved', 'closed'].includes(nextStatus)) {
+      if (!['resolved', 'closed', 'cancelled'].includes(String(current.status))) {
         const due = await resolveSlaDueAt(client, 'problem', {
-          priority: updates.priority ?? current.priority,
+          priority,
           impact: updates.impact ?? current.impact,
+          urgency: updates.urgency ?? current.urgency,
           category: updates.category ?? current.category,
           serviceId: null,
         });
@@ -719,33 +733,18 @@ router.patch('/:id', validateBody(updateProblemSchema), async (req: Request, res
       vals,
     );
     const updatedProblem = updated.rows[0];
-    if (updatedProblem.status === 'known_error') {
-      await upsertKnownErrorForProblem(client, updatedProblem);
-    }
-    if (retiringKnownError) {
-      await client.query(
-        `UPDATE known_errors
-         SET is_active = false, updated_at = now()
-         WHERE tenant_id = current_tenant_id()
-           AND problem_id = $1
-           AND is_active = true`,
-        [req.params.id],
-      );
-    }
     if (updates.assigned_to !== undefined && String(updates.assigned_to || '') !== String(current.assigned_to || '')) {
+      await writeProblemJournal(
+        client,
+        String(req.params.id),
+        req.user!.id,
+        'assignment',
+        updates.assigned_to ? 'Problem assigned.' : 'Problem unassigned.',
+      );
       enqueueNotificationDispatchStartJob({
         tenantId: req.user!.tenant_id,
         entityType: 'problem',
         triggerKey: 'problem.assigned',
-        entityId: String(req.params.id),
-        actorUserId: req.user!.id,
-      }).catch(() => {});
-    }
-    if (updates.status === 'resolved' && current.status !== 'resolved') {
-      enqueueNotificationDispatchStartJob({
-        tenantId: req.user!.tenant_id,
-        entityType: 'problem',
-        triggerKey: 'problem.resolved',
         entityId: String(req.params.id),
         actorUserId: req.user!.id,
       }).catch(() => {});
@@ -789,9 +788,10 @@ router.get('/:id/tasks', async (req: Request, res: Response, next: NextFunction)
     );
     if (parent.rows.length === 0) throw NotFound('Problem not found');
     const rows = await client.query(
-      `SELECT t.*, u.display_name AS assigned_to_name
+      `SELECT t.*, u.display_name AS assigned_to_name, ag.name AS assignment_group_name
        FROM problem_tasks t
        LEFT JOIN users u ON u.id = t.assigned_to
+       LEFT JOIN assignment_groups ag ON ag.id = t.assignment_group_id
        WHERE t.tenant_id = current_tenant_id()
          AND t.problem_id = $1
        ORDER BY CASE t.status
@@ -819,14 +819,21 @@ router.post('/:id/tasks', async (req: Request, res: Response, next: NextFunction
     const canWork = await canWorkOnProblem(client, problemActorFrom(req), problemRes.rows[0]);
     if (!canWork) throw new AppError(403, 'Only assigned problem group members or admins can work on this problem');
 
-    const { title, description, task_type, status, assigned_to, due_date } = req.body || {};
+    const {
+      title, description, task_type, status, assigned_to, assignment_group_id, due_date,
+      cause_notes, workaround, proposed_fix,
+    } = req.body || {};
     if (!title) throw new AppError(400, 'title is required');
     const created = await client.query(
       `INSERT INTO problem_tasks
-       (tenant_id, problem_id, title, description, task_type, status, assigned_to, due_date)
-       VALUES (current_tenant_id(), $1, $2, $3, $4, COALESCE($5, 'pending'), $6, $7)
+       (tenant_id, problem_id, title, description, task_type, status, assigned_to, assignment_group_id, due_date, cause_notes, workaround, proposed_fix)
+       VALUES (current_tenant_id(), $1, $2, $3, $4, COALESCE($5, 'pending'), $6, $7, $8, $9, $10, $11)
        RETURNING *`,
-      [req.params.id, title, description || null, task_type || null, status || null, assigned_to || null, due_date || null],
+      [
+        req.params.id, title, description || null, task_type || null, status || null,
+        assigned_to || null, assignment_group_id || null, due_date || null,
+        cause_notes || null, workaround || null, proposed_fix || null,
+      ],
     );
     res.status(201).json(created.rows[0]);
   } catch (err) {
@@ -841,7 +848,11 @@ const ALLOWED_PROBLEM_TASK_COLUMNS = new Set([
   'is_active',
   'status',
   'assigned_to',
+  'assignment_group_id',
   'due_date',
+  'cause_notes',
+  'workaround',
+  'proposed_fix',
 ]);
 
 router.patch('/:id/tasks/:taskId', validateBody(updateProblemTaskSchema), async (req: Request, res: Response, next: NextFunction) => {
@@ -957,15 +968,15 @@ router.post('/:id/known-errors', async (req: Request, res: Response, next: NextF
     if (problemRes.rows.length === 0) throw NotFound('Problem not found');
     const canWork = await canWorkOnProblem(client, problemActorFrom(req), problemRes.rows[0]);
     if (!canWork) throw new AppError(403, 'Only assigned problem group members or admins can work on this problem');
-    const { title, symptoms, workaround, permanent_fix_eta, tags, severity, is_active, kb_article_id } = req.body || {};
+    const { title, symptoms, workaround, root_cause, permanent_fix_eta, tags, severity, is_active, kb_article_id } = req.body || {};
     if (!title || !symptoms || !workaround) throw new AppError(400, 'title, symptoms and workaround are required');
     const kbArticleId = await resolveKbArticleId(client, kb_article_id);
     const created = await client.query(
       `INSERT INTO known_errors
-       (tenant_id, problem_id, title, symptoms, workaround, permanent_fix_eta, tags, severity, is_active, kb_article_id)
-       VALUES (current_tenant_id(), $1, $2, $3, $4, $5, COALESCE($6, '{}'::text[]), $7, COALESCE($8, true), $9)
+       (tenant_id, problem_id, title, symptoms, workaround, root_cause, permanent_fix_eta, tags, severity, is_active, kb_article_id)
+       VALUES (current_tenant_id(), $1, $2, $3, $4, $5, $6, COALESCE($7, '{}'::text[]), $8, COALESCE($9, true), $10)
        RETURNING *`,
-      [req.params.id, title, symptoms, workaround, permanent_fix_eta || null, Array.isArray(tags) ? tags : [], severity || null, is_active, kbArticleId ?? null],
+      [req.params.id, title, symptoms, workaround, root_cause || problemRes.rows[0].root_cause || null, permanent_fix_eta || null, Array.isArray(tags) ? tags : [], severity || null, is_active, kbArticleId ?? null],
     );
     const row = await client.query(
       `${KNOWN_ERROR_SELECT}
@@ -990,7 +1001,7 @@ router.patch('/:id/known-errors/:knownErrorId', async (req: Request, res: Respon
     if (!canWork) throw new AppError(403, 'Only assigned problem group members or admins can work on this problem');
 
     const allowed = new Set([
-      'title', 'symptoms', 'workaround', 'permanent_fix_eta', 'tags', 'severity', 'is_active', 'kb_article_id',
+      'title', 'symptoms', 'workaround', 'root_cause', 'permanent_fix_eta', 'tags', 'severity', 'is_active', 'kb_article_id',
     ]);
     const sets: string[] = [];
     const vals: unknown[] = [];
@@ -1060,13 +1071,15 @@ router.post('/:id/known-errors/:knownErrorId/create-knowledge', async (req: Requ
       '',
       String(error.title),
       '',
-      '## Environment',
-      '',
       '## Cause',
+      '',
+      String(error.root_cause || problemRes.rows[0].root_cause || ''),
+      '',
+      '## Symptoms',
       '',
       String(error.symptoms ?? ''),
       '',
-      '## Resolution',
+      '## Workaround',
       '',
       String(error.workaround ?? ''),
     ].join('\n');
@@ -1168,6 +1181,152 @@ router.post('/:id/incidents', async (req: Request, res: Response, next: NextFunc
       [req.params.id, incidentId, relationshipType],
     );
     res.status(201).json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id/journal', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const parent = await client.query(
+      'SELECT 1 FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()',
+      [req.params.id],
+    );
+    if (parent.rows.length === 0) throw NotFound('Problem not found');
+    const rows = await client.query(
+      `SELECT j.*, u.display_name AS author_name
+       FROM problem_journal j
+       JOIN users u ON u.id = j.author_id
+       WHERE j.tenant_id = current_tenant_id() AND j.problem_id = $1
+       ORDER BY j.created_at DESC`,
+      [req.params.id],
+    );
+    res.json({ entries: rows.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/journal', validateBody(addProblemJournalSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const problemRes = await client.query(
+      `SELECT * FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()`,
+      [req.params.id],
+    );
+    if (problemRes.rows.length === 0) throw NotFound('Problem not found');
+    const canWork = await canWorkOnProblem(client, problemActorFrom(req), problemRes.rows[0]);
+    if (!canWork) throw new AppError(403, 'Only assigned problem group members or admins can work on this problem');
+    const created = await client.query(
+      `INSERT INTO problem_journal (tenant_id, problem_id, author_id, entry_type, content, is_customer_visible)
+       VALUES (current_tenant_id(), $1, $2, $3, $4, COALESCE($5, false))
+       RETURNING *`,
+      [req.params.id, req.user!.id, req.body.entry_type || 'work_note', req.body.content, req.body.is_customer_visible],
+    );
+    res.status(201).json(created.rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/lifecycle', validateBody(problemLifecycleSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const problemRes = await client.query(
+      `SELECT * FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()`,
+      [req.params.id],
+    );
+    if (problemRes.rows.length === 0) throw NotFound('Problem not found');
+    const canWork = await canWorkOnProblem(client, problemActorFrom(req), problemRes.rows[0]);
+    if (!canWork) throw new AppError(403, 'Only assigned problem group members or admins can work on this problem');
+    const updated = await applyProblemLifecycle(
+      client,
+      { id: req.user!.id, tenantId: req.user!.tenant_id },
+      String(req.params.id),
+      req.body,
+    );
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/communicate-workaround', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const problemRes = await client.query(
+      `SELECT * FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()`,
+      [req.params.id],
+    );
+    if (problemRes.rows.length === 0) throw NotFound('Problem not found');
+    const canWork = await canWorkOnProblem(client, problemActorFrom(req), problemRes.rows[0]);
+    if (!canWork) throw new AppError(403, 'Only assigned problem group members or admins can work on this problem');
+    res.json(await communicateProblemOutcome(client, { id: req.user!.id, tenantId: req.user!.tenant_id }, String(req.params.id), 'workaround'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/communicate-fix', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const problemRes = await client.query(
+      `SELECT * FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()`,
+      [req.params.id],
+    );
+    if (problemRes.rows.length === 0) throw NotFound('Problem not found');
+    const canWork = await canWorkOnProblem(client, problemActorFrom(req), problemRes.rows[0]);
+    if (!canWork) throw new AppError(403, 'Only assigned problem group members or admins can work on this problem');
+    res.json(await communicateProblemOutcome(client, { id: req.user!.id, tenantId: req.user!.tenant_id }, String(req.params.id), 'fix'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id/changes', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const parent = await client.query(
+      'SELECT 1 FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()',
+      [req.params.id],
+    );
+    if (parent.rows.length === 0) throw NotFound('Problem not found');
+    res.json({ changes: await listProblemChanges(client, String(req.params.id)) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/changes', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const problemRes = await client.query(
+      `SELECT * FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()`,
+      [req.params.id],
+    );
+    if (problemRes.rows.length === 0) throw NotFound('Problem not found');
+    const canWork = await canWorkOnProblem(client, problemActorFrom(req), problemRes.rows[0]);
+    if (!canWork) throw new AppError(403, 'Only assigned problem group members or admins can work on this problem');
+    const kind = req.body?.kind === 'emergency' ? 'emergency' : 'normal';
+    const created = await createChangeFromProblem(client, { id: req.user!.id }, String(req.params.id), kind);
+    res.status(201).json(created);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/tasks/:taskId/copy-analysis', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const problemRes = await client.query(
+      `SELECT * FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()`,
+      [req.params.id],
+    );
+    if (problemRes.rows.length === 0) throw NotFound('Problem not found');
+    const canWork = await canWorkOnProblem(client, problemActorFrom(req), problemRes.rows[0]);
+    if (!canWork) throw new AppError(403, 'Only assigned problem group members or admins can work on this problem');
+    res.json(await copyTaskAnalysisToProblem(client, req.user!.id, String(req.params.id), String(req.params.taskId)));
   } catch (err) {
     next(err);
   }

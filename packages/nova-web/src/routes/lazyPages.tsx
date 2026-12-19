@@ -20,6 +20,7 @@ export const CIDetail = lazy(() => import('@/pages/cmdb/CIDetail'));
 export const CIForm = lazy(() => import('@/pages/cmdb/CIForm'));
 export const ProblemsPage = lazy(() => import('@/pages/problems/ProblemsPage'));
 export const ProblemDetail = lazy(() => import('@/pages/problems/ProblemDetail'));
+export const KnownErrorsPage = lazy(() => import('@/pages/problems/KnownErrorsPage'));
 export const ChangesPage = lazy(() => import('@/pages/changes/ChangesPage'));
 export const ChangeDetailPage = lazy(() => import('@/pages/changes/ChangeDetail'));
 export const AssetsPage = lazy(() => import('@/pages/assets/AssetsPage'));

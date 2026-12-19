@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import type { CreateProblemInput, UpdateProblemInput } from '@nova-suite/shared/schemas';
+import type { CreateProblemInput, ProblemLifecycleInput, UpdateProblemInput } from '@nova-suite/shared/schemas';
 import { request } from '../http';
 import type {
   AssignmentGroupItem,
   KnownError,
   Pagination,
   Problem,
+  ProblemChangeLink,
   ProblemIncidentLink,
+  ProblemJournalEntry,
   ProblemTask,
   RecurrenceCandidate,
 } from '../types';
@@ -21,6 +23,8 @@ export const problems = {
     request<Problem>('/problems', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: UpdateProblemInput) =>
     request<Problem>(`/problems/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  lifecycle: (id: string, data: ProblemLifecycleInput) =>
+    request<Problem>(`/problems/${id}/lifecycle`, { method: 'POST', body: JSON.stringify(data) }),
   nav: (currentId: string, params: Record<string, string> = {}) => {
     const qs = new URLSearchParams({ current: currentId, ...params });
     return request<{ prev_id: string | null; next_id: string | null }>(`/problems/nav?${qs}`);
@@ -43,6 +47,7 @@ export const problems = {
     description?: string;
     priority?: Problem['priority'];
     impact?: Problem['impact'];
+    urgency?: Problem['urgency'];
     category?: string | null;
     affected_ci?: string | null;
   }) =>
@@ -67,8 +72,16 @@ export const problems = {
     request<ProblemTask>(`/problems/${problemId}/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteTask: (problemId: string, taskId: string) =>
     request<{ success: boolean }>(`/problems/${problemId}/tasks/${taskId}`, { method: 'DELETE' }),
+  copyTaskAnalysis: (problemId: string, taskId: string) =>
+    request<Problem>(`/problems/${problemId}/tasks/${taskId}/copy-analysis`, { method: 'POST', body: '{}' }),
   knownErrors: (problemId: string) =>
     request<{ known_errors: KnownError[] }>(`/problems/${problemId}/known-errors`),
+  knownErrorDatabase: (params: { q?: string; active?: boolean } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set('q', params.q);
+    if (params.active === false) qs.set('active', 'false');
+    return request<{ known_errors: KnownError[] }>(`/problems/known-errors${qs.size ? `?${qs}` : ''}`);
+  },
   createKnownError: (problemId: string, data: Partial<KnownError>) =>
     request<KnownError>(`/problems/${problemId}/known-errors`, { method: 'POST', body: JSON.stringify(data) }),
   updateKnownError: (problemId: string, knownErrorId: string, data: Partial<KnownError>) =>
@@ -82,5 +95,20 @@ export const problems = {
     }),
   unlinkKnownErrorKbArticle: (problemId: string, knownErrorId: string) =>
     request<KnownError>(`/problems/${problemId}/known-errors/${knownErrorId}/kb-article`, { method: 'DELETE' }),
+  journal: (problemId: string) =>
+    request<{ entries: ProblemJournalEntry[] }>(`/problems/${problemId}/journal`),
+  addJournal: (problemId: string, data: { entry_type?: 'comment' | 'work_note'; content: string; is_customer_visible?: boolean }) =>
+    request<ProblemJournalEntry>(`/problems/${problemId}/journal`, { method: 'POST', body: JSON.stringify(data) }),
+  communicateWorkaround: (problemId: string) =>
+    request<{ incident_count: number }>(`/problems/${problemId}/communicate-workaround`, { method: 'POST', body: '{}' }),
+  communicateFix: (problemId: string) =>
+    request<{ incident_count: number }>(`/problems/${problemId}/communicate-fix`, { method: 'POST', body: '{}' }),
+  changes: (problemId: string) =>
+    request<{ changes: ProblemChangeLink[] }>(`/problems/${problemId}/changes`),
+  createChange: (problemId: string, kind: 'normal' | 'emergency' = 'normal') =>
+    request<{ id: string; number: string }>(`/problems/${problemId}/changes`, {
+      method: 'POST',
+      body: JSON.stringify({ kind }),
+    }),
   byCi: (ciId: string) => request<{ problems: Problem[] }>(`/problems/by-ci/${ciId}`),
 };

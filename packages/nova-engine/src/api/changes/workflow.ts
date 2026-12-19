@@ -14,6 +14,8 @@ import {
 import { isUserMemberOfAssignmentGroup } from '../../domain/assignment-groups';
 import { canWorkOnChange } from './permissions';
 import { refreshChangeConflicts } from './conflicts';
+import { enqueueNotificationDispatchStartJob } from '../../temporal/workflow-start-queue';
+import { resolveWaitingIncidents, writeProblemJournal } from '../problems/workflow';
 import type { ChangeActor, ChangeTransitionAction } from './types';
 
 export async function refreshStandardChangeOutcome(
@@ -122,7 +124,11 @@ export function computeAllowedChangeActions(
 }
 
 /** When a change closes, propagate the outcome to the linked incident / problem. */
-export async function syncRelatedRecords(client: PoolClient, change: ChangeSyncRow): Promise<void> {
+export async function syncRelatedRecords(
+  client: PoolClient,
+  change: ChangeSyncRow,
+  actor?: { id: string; tenantId: string },
+): Promise<void> {
   if (change.status !== 'closed') return;
   if (change.related_incident_id) {
     await client.query(
@@ -135,18 +141,58 @@ export async function syncRelatedRecords(client: PoolClient, change: ChangeSyncR
       [change.number, change.success, change.related_incident_id],
     );
   }
-  if (change.related_problem_id && change.success === true) {
-    await client.query(
-      `UPDATE problems
-       SET status = 'resolved'::problem_status_enum,
-           resolution_notes = COALESCE(resolution_notes, '') || E'\nResolved via change ' || $1,
-           resolved_at = COALESCE(resolved_at, now()),
-           updated_at = now()
-       WHERE tenant_id = current_tenant_id()
-         AND id = $2
-         AND status <> 'closed'::problem_status_enum`,
-      [change.number, change.related_problem_id],
+  if (change.related_problem_id) {
+    const problem = await client.query(
+      `SELECT id, number, assigned_to, status, permanent_fix, resolution_notes
+       FROM problems
+       WHERE tenant_id = current_tenant_id() AND id = $1`,
+      [change.related_problem_id],
     );
+    const row = problem.rows[0];
+    if (row && actor) {
+      await writeProblemJournal(
+        client,
+        String(row.id),
+        actor.id,
+        'work_note',
+        `Linked change ${change.number} closed${change.success === true ? ' successfully' : ''}.`,
+      );
+    }
+    if (change.success === true && row && !['closed', 'cancelled'].includes(String(row.status))) {
+      await client.query(
+        `UPDATE problems
+         SET status = 'resolved'::problem_status_enum,
+             resolution_code = COALESCE(resolution_code, 'fix_applied'),
+             resolution_notes = COALESCE(resolution_notes, '') || E'\nResolved via change ' || $1,
+             resolved_at = COALESCE(resolved_at, now()),
+             resolved_by = COALESCE(resolved_by, $3),
+             sla_due_at = NULL,
+             updated_at = now()
+         WHERE tenant_id = current_tenant_id()
+           AND id = $2
+           AND status NOT IN ('closed'::problem_status_enum, 'cancelled'::problem_status_enum)`,
+        [change.number, change.related_problem_id, actor?.id ?? null],
+      );
+      if (actor) {
+        const notes = `Resolved by problem ${row.number}. Linked change ${change.number} closed.`;
+        await resolveWaitingIncidents(client, actor, row, notes);
+        enqueueNotificationDispatchStartJob({
+          tenantId: actor.tenantId,
+          entityType: 'problem',
+          triggerKey: 'problem.resolved',
+          entityId: String(row.id),
+          actorUserId: actor.id,
+        }).catch(() => {});
+      }
+    } else if (actor && row?.assigned_to) {
+      enqueueNotificationDispatchStartJob({
+        tenantId: actor.tenantId,
+        entityType: 'problem',
+        triggerKey: 'problem.assigned',
+        entityId: String(row.id),
+        actorUserId: actor.id,
+      }).catch(() => {});
+    }
   }
 }
 
@@ -377,7 +423,7 @@ export async function transitionChange(
     after: updated.rows[0] || {},
     notes: notes || null,
   });
-  await syncRelatedRecords(client, updated.rows[0]);
+  await syncRelatedRecords(client, updated.rows[0], { id: actor.id, tenantId: actor.tenant_id });
   if (action === 'close' && updated.rows[0]?.standard_change_id) {
     await refreshStandardChangeOutcome(client, String(updated.rows[0].standard_change_id));
   }

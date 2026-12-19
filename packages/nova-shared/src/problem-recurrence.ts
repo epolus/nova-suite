@@ -16,7 +16,7 @@ WITH open_inc AS (
       JOIN problems p ON p.id = pi.problem_id
       WHERE pi.tenant_id = current_tenant_id()
         AND pi.incident_id = i.id
-        AND p.status NOT IN ('resolved', 'closed')
+        AND p.status NOT IN ('resolved', 'closed', 'cancelled')
     )
 ),
 matched AS (

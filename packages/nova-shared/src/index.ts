@@ -11,6 +11,7 @@ export * from './notification-webhooks';
 export * from './chat-inbound';
 export * from './alert-inbound';
 export * from './problem-recurrence';
+export * from './problem-lifecycle';
 export * from './data-management';
 export * from './html-to-markdown';
 export * from './knowledge-import';

@@ -2,6 +2,7 @@
 import type { PoolClient } from 'pg';
 import { AppError, NotFound } from '../../middleware/errorHandler';
 import { resolveSlaDueAt } from '../../domain/sla';
+import { resolveProblemPriority } from '../../domain/problem-priority';
 import { createIncident } from './mutations';
 import type { IncidentActor, IncidentServiceResult } from './types';
 
@@ -230,24 +231,30 @@ export async function createProblemFromIncident(client: PoolClient, actor: Incid
   const incident = await loadIncident(client, incidentId);
   const seq = await client.query(`SELECT nextval('problem_number_seq') AS n`);
   const number = `PRB${String(seq.rows[0].n).padStart(7, '0')}`;
+  const impact = String(incident.impact ?? 'medium');
+  const urgency = String(incident.urgency ?? 'medium');
+  const priority = await resolveProblemPriority(client, impact, urgency);
   const sla = await resolveSlaDueAt(client, 'problem', {
-    priority: 'medium',
-    impact: String(incident.impact ?? 'medium'),
+    priority,
+    impact,
+    urgency,
     category: (incident.category as string | null) ?? null,
   });
   const created = await client.query(
     `INSERT INTO problems (
-       tenant_id, number, title, description, priority, impact, category, status,
+       tenant_id, number, title, description, priority, impact, urgency, category, status,
        reported_by, assignment_group_id, affected_ci, sla_due_at, sla_breached
      ) VALUES (
-       current_tenant_id(), $1, $2, $3, 'medium', $4, $5, 'new',
-       $6, $7, $8, $9, false
+       current_tenant_id(), $1, $2, $3, $4, $5, $6, $7, 'new',
+       $8, $9, $10, $11, false
      ) RETURNING *`,
     [
       number,
       incident.title,
       incident.description,
-      incident.impact ?? 'medium',
+      priority,
+      impact,
+      urgency,
       incident.category ?? null,
       actor.id,
       incident.assignment_group_id,

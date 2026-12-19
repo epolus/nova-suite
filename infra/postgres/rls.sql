@@ -56,6 +56,7 @@ ALTER TABLE configuration_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ci_relationships ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ci_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE problems ENABLE ROW LEVEL SECURITY;
+ALTER TABLE problem_journal ENABLE ROW LEVEL SECURITY;
 ALTER TABLE problem_incidents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE known_errors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE problem_tasks ENABLE ROW LEVEL SECURITY;
@@ -430,6 +431,11 @@ CREATE POLICY tenant_isolation_problems ON problems
       OR assigned_to = current_user_id()
     )
   );
+
+-- ─── Problem Journal ───
+CREATE POLICY tenant_isolation_problem_journal ON problem_journal
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
 
 -- ─── Problem Incidents ───
 CREATE POLICY tenant_isolation_problem_incidents ON problem_incidents
@@ -932,6 +938,7 @@ ALTER TABLE configuration_items FORCE ROW LEVEL SECURITY;
 ALTER TABLE ci_relationships FORCE ROW LEVEL SECURITY;
 ALTER TABLE ci_history FORCE ROW LEVEL SECURITY;
 ALTER TABLE problems FORCE ROW LEVEL SECURITY;
+ALTER TABLE problem_journal FORCE ROW LEVEL SECURITY;
 ALTER TABLE problem_incidents FORCE ROW LEVEL SECURITY;
 ALTER TABLE known_errors FORCE ROW LEVEL SECURITY;
 ALTER TABLE problem_tasks FORCE ROW LEVEL SECURITY;

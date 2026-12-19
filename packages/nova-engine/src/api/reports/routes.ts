@@ -205,7 +205,7 @@ router.get('/kpis', async (req: Request, res: Response, next: NextFunction) => {
          WHERE tenant_id = current_tenant_id()`,
       ),
       client.query(
-        `SELECT count(*) FILTER (WHERE status NOT IN ('resolved', 'closed'))::int AS open_count
+        `SELECT count(*) FILTER (WHERE status NOT IN ('resolved', 'closed', 'cancelled'))::int AS open_count
          FROM problems
          WHERE tenant_id = current_tenant_id()`,
       ),

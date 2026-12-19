@@ -12,6 +12,7 @@
       "save": "Speichern",
       "saving": "Speichern...",
       "cancel": "Abbrechen",
+      "confirm": "Bestätigen",
       "close": "Schließen",
       "search": "Suchen",
       "clear": "Löschen",
@@ -355,7 +356,8 @@
       "releases": "Releases",
       "reports": "Berichte",
       "cmdb": "CMDB",
-      "catalogDesigner": "Katalogdesigner"
+      "catalogDesigner": "Katalogdesigner",
+      "knownErrors": "Known Errors"
     },
     "ess": {
       "home": "Startseite",
@@ -1117,13 +1119,15 @@
       "howProblemResolved": "How was the problem resolved?",
       "selectAssignmentGroup": "Select assignment group...",
       "affectedCi": "Affected CI",
+      "searchCi": "Search CI...",
       "noCi": "— No CI —",
       "reportedBy": "Reported By",
       "lastUpdated": "Last Updated",
       "tabs": {
         "incidents": "Incidents ({count})",
         "tasks": "Tasks ({count})",
-        "knownErrors": "Known Errors ({count})"
+        "knownErrors": "Known Errors ({count})",
+        "changes": "Changes ({count})"
       },
       "searchIncidentsPlaceholder": "Search incidents by number/title...",
       "noLinkedIncidents": "No linked incidents.",
@@ -1161,13 +1165,16 @@
         "fixInProgress": "Fix In Progress",
         "resolved": "Resolved",
         "closed": "Closed",
-        "knownError": "Known Error"
+        "knownError": "Known Error",
+        "cancelled": "Cancelled"
       },
       "taskTypes": {
         "investigate": "Investigate",
         "analyze": "Analyze",
         "test": "Test",
-        "document": "Document"
+        "document": "Document",
+        "rca": "Root Cause Analysis",
+        "general": "General"
       },
       "taskStatuses": {
         "pending": "Pending",
@@ -1175,7 +1182,55 @@
         "blocked": "Blocked",
         "completed": "Completed"
       },
-      "createKnowledge": "Knowledge erstellen"
+      "createKnowledge": "Knowledge erstellen",
+      "lifecycle": "Lifecycle",
+      "lifecycleFailed": "Failed to update problem lifecycle.",
+      "communicateWorkaround": "Communicate workaround",
+      "communicateFix": "Communicate fix",
+      "relatedChanges": "Related changes",
+      "createChange": "Create change",
+      "createEmergencyChange": "Create emergency change",
+      "noRelatedChanges": "No related changes.",
+      "activityJournal": "Activity",
+      "journalPlaceholder": "Add a work note...",
+      "journalWorkNote": "Work note",
+      "journalComment": "Comment",
+      "journalPost": "Post",
+      "journalFailed": "Failed to update the journal.",
+      "noActivity": "No activity yet.",
+      "resolutionCode": "Resolution code",
+      "duplicateOf": "Duplicate of",
+      "riskReasonPlaceholder": "Why is the risk accepted?",
+      "cancelReasonPlaceholder": "Why is this problem cancelled?",
+      "searchDuplicatePlaceholder": "Search for the surviving problem...",
+      "causeNotes": "Cause notes",
+      "proposedFix": "Proposed fix",
+      "copyAnalysis": "Copy analysis to problem",
+      "knownErrorDatabase": "Known Errors",
+      "knownErrorDatabaseDescription": "Search known errors by symptom, CI, cause, or workaround.",
+      "knownErrorSearchPlaceholder": "Search symptoms, workaround, CI, or problem...",
+      "activeKnownErrorsOnly": "Active only",
+      "knownErrorLoadFailed": "Failed to load known errors.",
+      "noKnownErrorMatches": "No known errors match this search.",
+      "actions": {
+        "confirm": "Confirm",
+        "identify_root_cause": "Identify root cause",
+        "mark_known_error": "Mark known error",
+        "start_fix": "Start fix",
+        "resolve": "Resolve",
+        "complete": "Close",
+        "cancel": "Cancel",
+        "accept_risk": "Accept risk",
+        "duplicate": "Mark duplicate",
+        "reanalyze": "Re-analyze",
+        "resolve_related_incidents": "Resolve related incidents"
+      },
+      "resolutionCodes": {
+        "fix_applied": "Fix Applied",
+        "risk_accepted": "Risk Accepted",
+        "duplicate": "Duplicate",
+        "canceled": "Canceled"
+      }
     },
     "knowledge": {
       "title": "Wissensdatenbank",
@@ -4946,6 +5001,10 @@
         "adminAiSettings": {
           "title": "AI Settings",
           "subtitle": "Admin · System"
+        },
+        "knownErrors": {
+          "title": "Known Errors",
+          "subtitle": "Known error database"
         }
       }
     }
