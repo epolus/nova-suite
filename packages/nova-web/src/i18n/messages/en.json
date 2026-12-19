@@ -340,6 +340,7 @@
       "dashboard": "Dashboard",
       "myTodo": "My Todo",
       "workbench": "Workbench",
+      "serviceHealth": "Service health",
       "myGroups": "My Groups",
       "catalog": "Catalog",
       "knowledge": "Knowledge",
@@ -4473,6 +4474,9 @@
       "createFailed": "Could not create the incident",
       "openedVia": "Opened via",
       "company": "Company",
+      "service": "Service",
+      "configurationItem": "Configuration item",
+      "sla": "SLA",
       "channels": {
         "phone": "Phone",
         "walkIn": "Walk-in",
@@ -4483,6 +4487,41 @@
         "catalog": "Catalog",
         "api": "API",
         "import": "Import"
+      }
+    },
+    "serviceHealth": {
+      "title": "Service health",
+      "description": "See which services are unhealthy, why, and open the related work.",
+      "filterHint": "Company, assignment group, and service filter the incidents behind each service. The list shows those services.",
+      "service": "Service behind incidents",
+      "allServices": "All services",
+      "group": "Incident assignment group",
+      "company": "Incident company",
+      "allGroups": "All groups",
+      "allCompanies": "All companies",
+      "chartMix": "Health mix",
+      "chartLoad": "Work behind these services",
+      "chartEmpty": "No services to chart.",
+      "chartOpen": "Open incidents",
+      "empty": "No services match these filters.",
+      "loadFailed": "Could not load service health.",
+      "selectService": "Select a service to see incidents, alerts, and changes.",
+      "noGroup": "No owning group",
+      "noDescription": "No description",
+      "incidents": "Open incidents",
+      "alerts": "Firing alerts",
+      "changes": "Related changes",
+      "noIncidents": "No open incidents.",
+      "noAlerts": "No firing alerts.",
+      "noChanges": "No related changes.",
+      "slaBreached": "SLA breached",
+      "alertsHidden": "{count} firing alerts. Alert details need an event role.",
+      "counts": "{incidents} open · {sla} SLA breached · {alerts} alerts · {majors} major",
+      "severity": {
+        "all": "All",
+        "critical": "Critical",
+        "warning": "Warning",
+        "ok": "OK"
       }
     },
     "changeTasks": {
@@ -4931,6 +4970,10 @@
         "workbench": {
           "title": "Workbench",
           "subtitle": "Agent console"
+        },
+        "serviceHealth": {
+          "title": "Service health",
+          "subtitle": "Which services need attention"
         },
         "myGroups": {
           "title": "My Groups",

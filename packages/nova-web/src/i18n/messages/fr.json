@@ -358,7 +358,8 @@
       "cmdb": "CMDB",
       "catalogDesigner": "Concepteur de catalogue",
       "knownErrors": "Known Errors",
-      "changeTasks": "Tâches de changement"
+      "changeTasks": "Tâches de changement",
+      "serviceHealth": "Santé des services"
     },
     "ess": {
       "home": "Accueil",
@@ -4483,7 +4484,10 @@
         "catalog": "Catalogue",
         "api": "API",
         "import": "Import"
-      }
+      },
+      "service": "Service",
+      "configurationItem": "Élément de configuration",
+      "sla": "SLA"
     },
     "changeTasks": {
       "title": "Tâches de changement",
@@ -4524,6 +4528,41 @@
       "changeStatus": "Statut du changement",
       "taskDetails": "Détails de la tâche",
       "completed": "Terminée"
+    },
+    "serviceHealth": {
+      "title": "Santé des services",
+      "description": "Voir quels services sont dégradés, pourquoi, et ouvrir le travail associé.",
+      "filterHint": "La société, le groupe d’affectation et le service filtrent les incidents derrière chaque service. La liste montre ces services.",
+      "service": "Service derrière les incidents",
+      "allServices": "Tous les services",
+      "group": "Groupe d’affectation des incidents",
+      "company": "Société des incidents",
+      "allGroups": "Tous les groupes",
+      "allCompanies": "Toutes les sociétés",
+      "chartMix": "Répartition de santé",
+      "chartLoad": "Travail derrière ces services",
+      "chartEmpty": "Aucun service à représenter.",
+      "chartOpen": "Incidents ouverts",
+      "empty": "Aucun service ne correspond à ces filtres.",
+      "loadFailed": "Impossible de charger la santé des services.",
+      "selectService": "Sélectionnez un service pour voir les incidents, alertes et changements.",
+      "noGroup": "Aucun groupe propriétaire",
+      "noDescription": "Aucune description",
+      "incidents": "Incidents ouverts",
+      "alerts": "Alertes actives",
+      "changes": "Changements liés",
+      "noIncidents": "Aucun incident ouvert.",
+      "noAlerts": "Aucune alerte active.",
+      "noChanges": "Aucun changement lié.",
+      "slaBreached": "SLA dépassé",
+      "alertsHidden": "{count} alertes actives. Le détail des alertes nécessite un rôle événement.",
+      "counts": "{incidents} ouverts · {sla} SLA dépassé · {alerts} alertes · {majors} majeurs",
+      "severity": {
+        "all": "Tous",
+        "critical": "Critique",
+        "warning": "Avertissement",
+        "ok": "OK"
+      }
     }
   },
   "components": {
@@ -5155,6 +5194,10 @@
         "changeTasks": {
           "title": "Tâches de changement",
           "subtitle": "Tâches de vos changements"
+        },
+        "serviceHealth": {
+          "title": "Santé des services",
+          "subtitle": "Services qui demandent une attention"
         }
       }
     }

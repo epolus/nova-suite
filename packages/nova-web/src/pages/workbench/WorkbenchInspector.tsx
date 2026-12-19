@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'use-intl';
 import { cmdb, type ChangeDetail, type Incident } from '@/api/client';
@@ -13,6 +14,8 @@ import { sectionsForEntity } from '@/components/customFieldSections';
 import { queryKeys } from '@/hooks/queries/keys';
 import { useIncidentLinkedProblems } from '@/hooks/queries';
 import WorkbenchInsights from './WorkbenchInsights';
+import { formatDateTime } from '@/utils/dateTime';
+import { slaCountdown } from './workbenchSla';
 import type { WorkbenchKind } from './workbenchUrl';
 
 type Props = {
@@ -56,8 +59,33 @@ export default function WorkbenchInspector({
     return <p className="p-4 text-sm text-muted-foreground">{t('noActive')}</p>;
   }
 
+  const sla = incident ? slaCountdown(incident.sla_due_at, incident.sla_breached, Date.now()) : null;
+
   return (
-    <Tabs value={tab} onValueChange={setTab} className="h-full min-h-0">
+    <div className="flex h-full min-h-0 flex-col">
+    {incident && (
+      <div className="space-y-1 border-b border-border px-3 py-2 text-sm">
+        <p><span className="text-muted-foreground">{t('service')}: </span>{incident.service_name || '—'}</p>
+        <p>
+          <span className="text-muted-foreground">{t('configurationItem')}: </span>
+          {incident.configuration_item_id ? (
+            <Link className="text-primary hover:underline" to={`/cmdb/${incident.configuration_item_id}`}>
+              {incident.ci_display_name || incident.ci_name || t('configurationItem')}
+            </Link>
+          ) : '—'}
+        </p>
+        <p>
+          <span className="text-muted-foreground">{t('sla')}: </span>
+          {sla?.tone === 'breached' ? t('slaBreached') : incident.sla_due_at ? formatDateTime(incident.sla_due_at) : '—'}
+        </p>
+      </div>
+    )}
+    {change && (
+      <div className="border-b border-border px-3 py-2 text-sm">
+        <p><span className="text-muted-foreground">{t('service')}: </span>{change.service_name || '—'}</p>
+      </div>
+    )}
+    <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1">
       <TabsList className="mx-2 mt-2 grid !h-auto w-[calc(100%-1rem)] grid-cols-2 !items-stretch gap-1">
         {showRequester && <TabsTrigger value="requester" className="!h-auto flex-none whitespace-normal px-2 py-1.5 text-xs">{t('requester')}</TabsTrigger>}
         {showRequester && <TabsTrigger value="insights" className="!h-auto flex-none whitespace-normal px-2 py-1.5 text-xs">{t('insights')}</TabsTrigger>}
@@ -159,5 +187,6 @@ export default function WorkbenchInspector({
         </ScrollArea>
       </TabsContent>
     </Tabs>
+    </div>
   );
 }

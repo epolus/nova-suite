@@ -22,6 +22,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useReferenceIncidentResolutionCodes } from '@/hooks/queries';
 import { Input } from '@/components/ui/input';
 import { formatDateTime } from '@/utils/dateTime';
+import { slaCountdown } from './workbenchSla';
 import type { ActivityItem } from './mergeActivity';
 import type { StatusUpdate, useWorkbenchCommands } from './useWorkbenchCommands';
 
@@ -52,6 +53,17 @@ type Props = {
 };
 
 const QUICK_STATUSES = ['in_progress', 'pending', 'resolved'] as const;
+
+function IncidentSlaBadge({ dueAt, breached }: { dueAt: string | null; breached: boolean }) {
+  const t = useTranslations('pages.workbench');
+  const countdown = slaCountdown(dueAt, breached, Date.now());
+  if (countdown.tone === 'none') return null;
+  if (countdown.tone === 'breached') return <Badge variant="destructive">{t('slaBreached')}</Badge>;
+  const label = countdown.minutes >= 90
+    ? t('slaHours', { hours: Math.max(1, Math.round(countdown.minutes / 60)) })
+    : t('slaMinutes', { minutes: Math.max(1, countdown.minutes) });
+  return <Badge variant={countdown.tone === 'soon' ? 'outline' : 'secondary'}>{label}</Badge>;
+}
 
 export default function WorkbenchStream({
   activeNumber,
@@ -117,8 +129,17 @@ export default function WorkbenchStream({
           <div className="mt-1 flex flex-wrap items-center gap-1">
             {incident && <Badge variant="outline">{incident.status}</Badge>}
             {incident && <Badge variant="secondary">P{incident.priority}</Badge>}
+            {incident?.service_name && <Badge variant="outline">{incident.service_name}</Badge>}
+            {incident?.configuration_item_id && (
+              <Link to={`/cmdb/${incident.configuration_item_id}`} className="text-xs text-primary hover:underline">
+                {incident.ci_display_name || incident.ci_name || t('configurationItem')}
+              </Link>
+            )}
+            {incident && <IncidentSlaBadge dueAt={incident.sla_due_at} breached={incident.sla_breached} />}
             {problem && <Badge variant="outline">{problem.status}</Badge>}
+            {problem?.affected_ci_name && <Badge variant="outline">{problem.affected_ci_name}</Badge>}
             {change && <Badge variant="outline">{change.status}</Badge>}
+            {change?.service_name && <Badge variant="outline">{change.service_name}</Badge>}
             {record.kind === 'major_incident' && <Badge>{t('queues.major')}</Badge>}
           </div>
         </div>

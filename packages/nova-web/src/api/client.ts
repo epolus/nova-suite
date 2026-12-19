@@ -8,6 +8,8 @@ export { catalog } from './domains/catalog';
 export { requests } from './domains/requests';
 export { incidents } from './domains/incidents';
 export { workbench } from './domains/workbench';
+export { serviceHealth } from './domains/serviceHealth';
+export type { ServiceHealthDetail, ServiceHealthItem, ServiceHealthState } from './domains/serviceHealth';
 export type { WorkbenchBucket, WorkbenchQueueItem, WorkbenchRecordKind, WorkbenchResolvedRecord } from './domains/workbench';
 export { majorIncidents } from './domains/majorIncidents';
 export { problems } from './domains/problems';

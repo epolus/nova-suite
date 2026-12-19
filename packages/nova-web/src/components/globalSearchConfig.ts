@@ -73,6 +73,7 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   { id: 'dashboard', path: '/', icon: 'home' },
   { id: 'myTodo', path: '/my-todo', icon: 'check' },
   { id: 'workbench', path: '/workbench', icon: 'workbench' },
+  { id: 'serviceHealth', path: '/service-health', icon: 'status' },
   { id: 'myGroups', path: '/my-groups', icon: 'users' },
   { id: 'catalog', path: '/catalog', icon: 'catalog' },
   { id: 'knowledge', path: '/knowledge', icon: 'knowledge' },

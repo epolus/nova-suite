@@ -52,6 +52,7 @@ import {
 } from './email-templates/routes';
 import workLogRoutes from './work-logs/routes';
 import workbenchRoutes from './workbench/routes';
+import serviceHealthRoutes from './service-health/routes';
 import todoRoutes from './todo/routes';
 import csatRoutes from './csat/routes';
 import checklistRoutes, { checklistTemplatesAdminRoutes } from './checklists/routes';
@@ -83,6 +84,7 @@ router.use('/catalog', catalogRoutes);
 router.use('/requests', requestRoutes);
 router.use('/incidents', incidentRoutes);
 router.use('/workbench', workbenchRoutes);
+router.use('/service-health', serviceHealthRoutes);
 router.use('/todo', todoRoutes);
 router.use('/major-incidents', majorIncidentRoutes);
 router.use('/cmdb', cmdbRoutes);

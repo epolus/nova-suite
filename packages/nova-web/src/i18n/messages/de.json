@@ -358,7 +358,8 @@
       "cmdb": "CMDB",
       "catalogDesigner": "Katalogdesigner",
       "knownErrors": "Known Errors",
-      "changeTasks": "Change-Aufgaben"
+      "changeTasks": "Change-Aufgaben",
+      "serviceHealth": "Servicezustand"
     },
     "ess": {
       "home": "Startseite",
@@ -4483,7 +4484,10 @@
         "catalog": "Katalog",
         "api": "API",
         "import": "Import"
-      }
+      },
+      "service": "Service",
+      "configurationItem": "Configuration Item",
+      "sla": "SLA"
     },
     "changeTasks": {
       "title": "Change-Aufgaben",
@@ -4524,6 +4528,41 @@
       "changeStatus": "Change-Status",
       "taskDetails": "Aufgabendetails",
       "completed": "Abgeschlossen"
+    },
+    "serviceHealth": {
+      "title": "Servicezustand",
+      "description": "Sehen, welche Services beeinträchtigt sind, warum, und die zugehörige Arbeit öffnen.",
+      "filterHint": "Firma, Zuweisungsgruppe und Service filtern die Vorfälle hinter jedem Service. Die Liste zeigt diese Services.",
+      "service": "Service hinter den Vorfällen",
+      "allServices": "Alle Services",
+      "group": "Zuweisungsgruppe der Vorfälle",
+      "company": "Firma der Vorfälle",
+      "allGroups": "Alle Gruppen",
+      "allCompanies": "Alle Firmen",
+      "chartMix": "Zustandsverteilung",
+      "chartLoad": "Arbeit hinter diesen Services",
+      "chartEmpty": "Keine Services für das Diagramm.",
+      "chartOpen": "Offene Vorfälle",
+      "empty": "Keine Services entsprechen diesen Filtern.",
+      "loadFailed": "Servicezustand konnte nicht geladen werden.",
+      "selectService": "Wählen Sie einen Service, um Vorfälle, Alerts und Changes zu sehen.",
+      "noGroup": "Keine zuständige Gruppe",
+      "noDescription": "Keine Beschreibung",
+      "incidents": "Offene Vorfälle",
+      "alerts": "Aktive Alerts",
+      "changes": "Zugehörige Changes",
+      "noIncidents": "Keine offenen Vorfälle.",
+      "noAlerts": "Keine aktiven Alerts.",
+      "noChanges": "Keine zugehörigen Changes.",
+      "slaBreached": "SLA verletzt",
+      "alertsHidden": "{count} aktive Alerts. Alertdetails brauchen eine Event-Rolle.",
+      "counts": "{incidents} offen · {sla} SLA verletzt · {alerts} Alerts · {majors} schwerwiegend",
+      "severity": {
+        "all": "Alle",
+        "critical": "Kritisch",
+        "warning": "Warnung",
+        "ok": "OK"
+      }
     }
   },
   "components": {
@@ -5155,6 +5194,10 @@
         "changeTasks": {
           "title": "Change-Aufgaben",
           "subtitle": "Aufgaben an Ihren Changes"
+        },
+        "serviceHealth": {
+          "title": "Servicezustand",
+          "subtitle": "Welche Services Aufmerksamkeit brauchen"
         }
       }
     }

@@ -10,6 +10,7 @@ export const agentNav: RawNavItemDef[] = [
   { to: '/', labelKey: 'agent.dashboard', icon: 'home' },
   { to: '/my-todo', labelKey: 'agent.myTodo', icon: 'check' },
   { to: '/workbench', labelKey: 'agent.workbench', icon: 'workbench' },
+  { to: '/service-health', labelKey: 'agent.serviceHealth', icon: 'status' },
   { to: '/my-groups', labelKey: 'agent.myGroups', icon: 'users' },
   { to: '/catalog', labelKey: 'agent.catalog', icon: 'catalog' },
   { to: '/knowledge', labelKey: 'agent.knowledge', icon: 'knowledge' },
@@ -66,6 +67,7 @@ export function useFullWidthContent(pathname: string): boolean {
   const fullWidthPaths = new Set([
     '/my-todo',
     '/workbench',
+    '/service-health',
     '/my-groups',
     '/incidents',
     '/alerts',
