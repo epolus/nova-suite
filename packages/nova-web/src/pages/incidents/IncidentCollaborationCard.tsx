@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { incidents as incidentsApi, type Incident, type UserListItem } from '@/api/client';
+import { incidents as incidentsApi, knowledge as knowledgeApi, type Incident, type KnowledgeIncidentResolution, type UserListItem } from '@/api/client';
+import { Link } from 'react-router';
 import Card from '@/components/Card';
 import { SearchableDropdown } from '@/components/SearchableDropdown';
 import { Button } from '@/components/ui/button';
@@ -28,10 +29,12 @@ export function IncidentCollaborationCard({
   const [watcherId, setWatcherId] = useState('');
   const [listType, setListType] = useState<'watch' | 'work_notes'>('watch');
   const [restricted, setRestricted] = useState(Boolean(incident.restricted));
+  const [resolutions, setResolutions] = useState<KnowledgeIncidentResolution[]>([]);
   const [copyMode, setCopyMode] = useState<'copy' | 'child' | null>(null);
   const [copying, setCopying] = useState(false);
 
   const reload = useCallback(() => {
+    knowledgeApi.incidentResolutions(incident.id).then((res) => setResolutions(res.resolutions)).catch(() => setResolutions([]));
     incidentsApi.watchers(incident.id).then((r) => setWatchers(r.watchers)).catch(() => {});
     incidentsApi.children(incident.id).then((r) => setChildren(r.incidents)).catch(() => {});
     incidentsApi.sameCaller(incident.id).then((r) => setSameCaller(r.incidents)).catch(() => {});
@@ -62,7 +65,10 @@ export function IncidentCollaborationCard({
             <Button size="sm" variant="outline" onClick={() => incidentsApi.createProblem(incident.id).then((row) => navigate(`/problems/${row.id}`))}>{t('createProblem')}</Button>
             <Button size="sm" variant="outline" onClick={() => incidentsApi.createChange(incident.id).then((row) => navigate(`/changes/${row.id}`))}>{t('createChange')}</Button>
             {(incident.status === 'resolved' || incident.status === 'closed') && (
-              <Button size="sm" variant="outline" onClick={() => incidentsApi.createKnowledge(incident.id).then(() => reload())}>{t('createKnowledge')}</Button>
+              <>
+                <Button size="sm" variant="outline" onClick={() => incidentsApi.createKnowledge(incident.id).then((created) => navigate(`/knowledge?articleId=${created.id}`))}>{t('createKnowledge')}</Button>
+                <Button size="sm" variant="outline" onClick={() => knowledgeApi.createGap({ title: incident.title, description: incident.description || undefined, source: 'incident', incident_id: incident.id })}>{t('noArticleHelped')}</Button>
+              </>
             )}
             {linkedProblemIds[0] ? (
               <Button size="sm" variant="outline" onClick={() => incidentsApi.communicateProblem(incident.id, linkedProblemIds[0]!)}>{t('communicateProblem')}</Button>
@@ -152,6 +158,19 @@ export function IncidentCollaborationCard({
           <p key={email.id} className="text-sm">{email.subject || email.from_address || email.id}</p>
         ))}
       </Card>
+      {(incident.knowledge_article_id || resolutions.length > 0) && (
+        <div className="mt-3 text-sm">
+          <h4 className="font-medium mb-1">{t('linkedKnowledge')}</h4>
+          {incident.knowledge_article_id && (
+            <Link className="text-primary" to={`/knowledge?articleId=${incident.knowledge_article_id}`}>{t('createdKnowledge')}</Link>
+          )}
+          {resolutions.map((row) => (
+            <p key={row.kb_id}>
+              <Link className="text-primary" to={`/knowledge?articleId=${row.kb_id}`}>{row.kb_number} — {row.kb_title}</Link>
+            </p>
+          ))}
+        </div>
+      )}
       <ConfirmDialog
         open={copyMode !== null}
         title={copyMode === 'child' ? t('createChild') : t('copyIncident')}

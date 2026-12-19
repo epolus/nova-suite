@@ -22,6 +22,7 @@ const ENTITY_TYPES: RecordLinkEntityType[] = [
   'change',
   'configuration_item',
   'asset',
+  'knowledge',
 ];
 
 const LINK_TYPES: RecordLinkType[] = ['related', 'parent', 'duplicate'];

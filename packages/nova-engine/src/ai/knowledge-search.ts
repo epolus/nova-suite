@@ -44,6 +44,7 @@ export async function searchKnowledgeByText(
        LEFT JOIN knowledge_categories kc ON kc.id = a.category_id
        WHERE a.tenant_id = current_tenant_id()
          AND a.status = 'published'
+         AND knowledge_article_readable(a.id, a.status, a.valid_to, a.knowledge_base_id)
      )
      SELECT * FROM ranked
      WHERE suggestion_score > 0
@@ -71,7 +72,8 @@ export async function getPublishedArticleSummary(
   const res = await client.query(
     `SELECT id, number, title, content
      FROM knowledge_articles
-     WHERE id = $1 AND tenant_id = current_tenant_id() AND status = 'published'`,
+     WHERE id = $1 AND tenant_id = current_tenant_id() AND status = 'published'
+       AND knowledge_article_readable(id, status, valid_to, knowledge_base_id)`,
     [articleId],
   );
   if (res.rows.length === 0) return null;
@@ -136,6 +138,7 @@ export async function suggestKbForIncident(
        LEFT JOIN knowledge_categories kc ON kc.id = a.category_id
        WHERE a.tenant_id = current_tenant_id()
          AND a.status = 'published'
+         AND knowledge_article_readable(a.id, a.status, a.valid_to, a.knowledge_base_id)
      )
      SELECT * FROM ranked
      WHERE suggestion_score > 0

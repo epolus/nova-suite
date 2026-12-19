@@ -51,6 +51,7 @@ export {
 } from './servicenow-migration-activities';
 
 export {
+  getKnowledgeApprovalDecisions,
   setKnowledgeArticleStatus,
 } from './knowledge-activities';
 

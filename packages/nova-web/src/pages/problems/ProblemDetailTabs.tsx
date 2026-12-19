@@ -174,6 +174,7 @@ export function ProblemKnownErrorsPanel({
   clearKbArticle,
   linkKbArticle,
   unlinkKbArticle,
+  createKbFromKnownError,
   linkingKeId,
   setLinkingKeId,
   linkKbSearch,
@@ -195,6 +196,7 @@ export function ProblemKnownErrorsPanel({
   clearKbArticle: () => void;
   linkKbArticle: (ke: KnownError, articleId: string) => void;
   unlinkKbArticle: (ke: KnownError) => void;
+  createKbFromKnownError: (ke: KnownError) => void;
   linkingKeId: string | null;
   setLinkingKeId: Dispatch<SetStateAction<string | null>>;
   linkKbSearch: string;
@@ -281,6 +283,15 @@ export function ProblemKnownErrorsPanel({
                     className="text-xs text-primary hover:text-primary/80 mt-1"
                   >
                     {tProblems('linkKbArticle')}
+                  </button>
+                )}
+                {!ke.kb_article_id && (
+                  <button
+                    type="button"
+                    onClick={() => createKbFromKnownError(ke)}
+                    className="text-xs text-primary hover:text-primary/80 mt-1 ml-2"
+                  >
+                    {tProblems('createKnowledge')}
                   </button>
                 )}
               </div>

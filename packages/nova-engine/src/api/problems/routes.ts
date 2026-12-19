@@ -1035,6 +1035,58 @@ router.patch('/:id/known-errors/:knownErrorId', async (req: Request, res: Respon
   }
 });
 
+router.post('/:id/known-errors/:knownErrorId/create-knowledge', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const problemRes = await client.query(
+      `SELECT * FROM problems WHERE id = $1 AND tenant_id = current_tenant_id()`,
+      [req.params.id],
+    );
+    if (problemRes.rows.length === 0) throw NotFound('Problem not found');
+    const canWork = await canWorkOnProblem(client, problemActorFrom(req), problemRes.rows[0]);
+    if (!canWork) throw new AppError(403, 'Only assigned problem group members or admins can work on this problem');
+
+    const known = await client.query(
+      `SELECT * FROM known_errors
+       WHERE tenant_id = current_tenant_id() AND problem_id = $1 AND id = $2`,
+      [req.params.id, req.params.knownErrorId],
+    );
+    if (known.rows.length === 0) throw NotFound('Known error not found');
+    const error = known.rows[0];
+    const seq = await client.query(`SELECT nextval('kb_number_seq') AS n`);
+    const number = `KB${String(seq.rows[0].n).padStart(7, '0')}`;
+    const content = [
+      '## Issue',
+      '',
+      String(error.title),
+      '',
+      '## Environment',
+      '',
+      '## Cause',
+      '',
+      String(error.symptoms ?? ''),
+      '',
+      '## Resolution',
+      '',
+      String(error.workaround ?? ''),
+    ].join('\n');
+    const created = await client.query(
+      `INSERT INTO knowledge_articles
+         (tenant_id, number, title, content, template_key, version_no, status, author_id)
+       VALUES (current_tenant_id(), $1, $2, $3, 'kcs', 1, 'draft', $4)
+       RETURNING id, number`,
+      [number, error.title, content, req.user!.id],
+    );
+    await client.query(
+      `UPDATE known_errors SET kb_article_id = $2 WHERE id = $1`,
+      [error.id, created.rows[0].id],
+    );
+    res.status(201).json(created.rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/:id/known-errors/:knownErrorId/kb-article', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);

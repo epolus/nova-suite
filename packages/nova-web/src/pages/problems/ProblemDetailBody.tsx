@@ -72,6 +72,7 @@ export function ProblemDetailBody({
   clearKbArticle,
   linkKbArticle,
   unlinkKbArticle,
+  createKbFromKnownError,
   linkingKeId,
   setLinkingKeId,
   linkKbSearch,
@@ -125,6 +126,7 @@ export function ProblemDetailBody({
   clearKbArticle: () => void;
   linkKbArticle: (ke: KnownError, articleId: string) => void;
   unlinkKbArticle: (ke: KnownError) => void;
+  createKbFromKnownError: (ke: KnownError) => void;
   linkingKeId: string | null;
   setLinkingKeId: Dispatch<SetStateAction<string | null>>;
   linkKbSearch: string;
@@ -279,6 +281,7 @@ export function ProblemDetailBody({
                 clearKbArticle={clearKbArticle}
                 linkKbArticle={linkKbArticle}
                 unlinkKbArticle={unlinkKbArticle}
+                createKbFromKnownError={createKbFromKnownError}
                 linkingKeId={linkingKeId}
                 setLinkingKeId={setLinkingKeId}
                 linkKbSearch={linkKbSearch}

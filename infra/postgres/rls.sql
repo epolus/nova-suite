@@ -116,8 +116,12 @@ ALTER TABLE checklist_instances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE checklist_instance_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_journal ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_audit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_bases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_articles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE kb_article_feedback ENABLE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_search_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_gaps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE incident_kb_resolutions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE service_runbook_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE kb_approval_workflows ENABLE ROW LEVEL SECURITY;
@@ -712,6 +716,10 @@ CREATE POLICY tenant_isolation_change_journal ON change_journal
 CREATE POLICY tenant_isolation_change_audit ON change_audit
   FOR ALL USING (tenant_id = current_tenant_id());
 
+-- ─── Knowledge Bases ───
+CREATE POLICY tenant_isolation_knowledge_bases ON knowledge_bases
+  FOR ALL USING (tenant_id = current_tenant_id());
+
 -- ─── Knowledge Categories ───
 CREATE POLICY tenant_isolation_knowledge_categories ON knowledge_categories
   FOR ALL USING (tenant_id = current_tenant_id());
@@ -744,6 +752,16 @@ CREATE POLICY tenant_isolation_kb_approval_workflows ON kb_approval_workflows
 
 -- ─── Knowledge Article Approvals ───
 CREATE POLICY tenant_isolation_kb_article_approvals ON kb_article_approvals
+  FOR ALL USING (tenant_id = current_tenant_id());
+
+-- ─── Knowledge Article Feedback ───
+CREATE POLICY tenant_isolation_kb_article_feedback ON kb_article_feedback
+  FOR ALL USING (tenant_id = current_tenant_id());
+
+-- ─── Knowledge search events and gaps ───
+CREATE POLICY tenant_isolation_knowledge_search_events ON knowledge_search_events
+  FOR ALL USING (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_knowledge_gaps ON knowledge_gaps
   FOR ALL USING (tenant_id = current_tenant_id());
 
 -- ─── Knowledge Article Ratings ───
@@ -974,8 +992,12 @@ ALTER TABLE checklist_instances FORCE ROW LEVEL SECURITY;
 ALTER TABLE checklist_instance_items FORCE ROW LEVEL SECURITY;
 ALTER TABLE change_journal FORCE ROW LEVEL SECURITY;
 ALTER TABLE change_audit FORCE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_bases FORCE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_categories FORCE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_articles FORCE ROW LEVEL SECURITY;
+ALTER TABLE kb_article_feedback FORCE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_search_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_gaps FORCE ROW LEVEL SECURITY;
 ALTER TABLE incident_kb_resolutions FORCE ROW LEVEL SECURITY;
 ALTER TABLE service_runbook_links FORCE ROW LEVEL SECURITY;
 ALTER TABLE kb_approval_workflows FORCE ROW LEVEL SECURITY;

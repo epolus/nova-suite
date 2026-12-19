@@ -265,7 +265,7 @@ export default function ESSApprovalsPage() {
                       ? `/changes/${item.entity_id}`
                       : item.type === 'request'
                         ? `/requests/${item.entity_id}`
-                        : '/knowledge';
+                        : `/knowledge?articleId=${item.entity_id}`;
                     navigate(path);
                   }}
                   className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors"

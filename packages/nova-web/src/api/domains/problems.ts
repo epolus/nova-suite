@@ -73,6 +73,8 @@ export const problems = {
     request<KnownError>(`/problems/${problemId}/known-errors`, { method: 'POST', body: JSON.stringify(data) }),
   updateKnownError: (problemId: string, knownErrorId: string, data: Partial<KnownError>) =>
     request<KnownError>(`/problems/${problemId}/known-errors/${knownErrorId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  createKnownErrorKnowledge: (problemId: string, knownErrorId: string) =>
+    request<{ id: string; number: string }>(`/problems/${problemId}/known-errors/${knownErrorId}/create-knowledge`, { method: 'POST', body: '{}' }),
   linkKnownErrorKbArticle: (problemId: string, knownErrorId: string, kbArticleId: string) =>
     request<KnownError>(`/problems/${problemId}/known-errors/${knownErrorId}/kb-article`, {
       method: 'POST',

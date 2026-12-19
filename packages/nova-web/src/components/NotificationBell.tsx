@@ -65,7 +65,7 @@ export default function NotificationBell() {
     if (n.entity_type === 'change') return `/changes/${n.entity_id}`;
     if (n.entity_type === 'problem') return `/problems/${n.entity_id}`;
     if (n.entity_type === 'request') return `/requests/${n.entity_id}`;
-    if (n.entity_type === 'knowledge') return '/knowledge';
+    if (n.entity_type === 'knowledge') return `/knowledge?articleId=${n.entity_id}`;
     return null;
   };
 
