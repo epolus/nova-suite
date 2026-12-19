@@ -127,10 +127,45 @@ export interface Change {
   custom_fields?: Record<string, unknown>;
 }
 
+export type ChangeTaskPhase = 'assessment' | 'planning' | 'implementation' | 'review';
+export type ChangeTaskStatus = 'pending' | 'open' | 'in_progress' | 'closed' | 'cancelled';
+
+export interface ChangeTask {
+  id: string;
+  change_id: string;
+  number: string;
+  phase: ChangeTaskPhase;
+  title: string;
+  description: string | null;
+  status: ChangeTaskStatus;
+  sort_order: number;
+  assignment_group_id: string | null;
+  assigned_to: string | null;
+  assigned_to_name?: string;
+  assignment_group_name?: string;
+  close_notes: string | null;
+  completed_at: string | null;
+  source: 'template' | 'manual';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StandardChangeTaskTemplate {
+  id: string;
+  standard_change_id: string;
+  phase: ChangeTaskPhase;
+  title: string;
+  description: string | null;
+  sort_order: number;
+  assignment_group_id: string | null;
+  assignment_group_name?: string;
+}
+
 export interface ChangeDetail extends Change {
   affected_cis: ChangeAffectedCI[];
   approvals: ChangeApproval[];
   conflicts: ChangeConflict[];
+  tasks?: ChangeTask[];
   allowed_actions?: Array<
     | 'submit_assessment'
     | 'request_approval'
@@ -162,6 +197,7 @@ export interface StandardChangeTemplate {
   usage_count: number;
   success_rate: number | null;
   is_active: boolean;
+  task_templates?: StandardChangeTaskTemplate[];
 }
 
 export interface CabMeeting {

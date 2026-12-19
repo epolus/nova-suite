@@ -1082,7 +1082,37 @@
         "startReview": "Start Review",
         "close": "Close",
         "cancel": "Cancel"
-      }
+      },
+      "processProgress": "Avanzamento del processo",
+      "processStep": "Passo {current} di {total}",
+      "processTasks": "{closed}/{total} attività chiuse",
+      "processCancelled": "Annullato",
+      "processRejected": "Rifiutato",
+      "stages": {
+        "request": "Richiesta",
+        "assessment": "Valutazione",
+        "approval": "Approvazione",
+        "planning": "Pianificazione",
+        "implementation": "Implementazione",
+        "review": "Revisione"
+      },
+      "changeTasks": "Attività di change",
+      "taskPhases": {
+        "assessment": "Valutazione",
+        "planning": "Pianificazione",
+        "implementation": "Implementazione",
+        "review": "Revisione"
+      },
+      "taskTitle": "Titolo attività",
+      "taskDescription": "Descrizione",
+      "addTask": "Aggiungi attività",
+      "unassignedTask": "Non assegnato",
+      "startTask": "Avvia",
+      "closeNotes": "Note di chiusura",
+      "closeTask": "Chiudi attività",
+      "taskPendingPhase": "Questa attività si apre quando il change raggiunge la sua fase.",
+      "noChangeTasks": "Nessuna attività di change.",
+      "taskSaveFailed": "Salvataggio dell'attività non riuscito"
     },
     "problems": {
       "title": "Problemi",
@@ -2967,7 +2997,24 @@
         "riskWeightLabel": "Peso {weight}",
         "sortOrderLabel": "Ordine {order}",
         "addRiskQuestion": "Aggiungi domanda",
-        "deactivate": "Disattiva"
+        "deactivate": "Disattiva",
+        "editTemplate": "Modifica",
+        "saveTemplate": "Salva modello",
+        "cancelEdit": "Annulla",
+        "taskTemplateCount": "{count, plural, one {# attività di fase} other {# attività di fase}}",
+        "taskPhases": {
+          "assessment": "Valutazione",
+          "planning": "Pianificazione",
+          "implementation": "Implementazione",
+          "review": "Revisione"
+        },
+        "taskTitlePlaceholder": "Titolo attività",
+        "addTaskTemplate": "Aggiungi attività di fase",
+        "moveTaskUp": "Sposta su",
+        "removeTask": "Rimuovi",
+        "moveTaskDown": "Sposta giù",
+        "anyAssignmentGroup": "Qualsiasi gruppo di assegnazione",
+        "taskDescriptionPlaceholder": "Descrizione attività"
       },
       "knowledgeWorkflows": {
         "title": "Knowledge Approval Workflows",

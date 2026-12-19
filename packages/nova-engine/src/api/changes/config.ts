@@ -101,7 +101,21 @@ export async function listStandardTemplates(client: PoolClient): Promise<Row[]> 
        WHERE sc.tenant_id = current_tenant_id()
        ORDER BY sc.name`,
   );
-  return rows.rows;
+  const tasks = await client.query(
+    `SELECT t.*, g.name AS assignment_group_name
+       FROM standard_change_task_templates t
+       LEFT JOIN assignment_groups g ON g.id = t.assignment_group_id
+      WHERE t.tenant_id = current_tenant_id()
+      ORDER BY t.sort_order, t.created_at`,
+  );
+  const byTemplate = new Map<string, Row[]>();
+  for (const task of tasks.rows) {
+    const key = String(task.standard_change_id);
+    const list = byTemplate.get(key) || [];
+    list.push(task);
+    byTemplate.set(key, list);
+  }
+  return rows.rows.map((row) => ({ ...row, task_templates: byTemplate.get(String(row.id)) || [] }));
 }
 
 export async function createStandardTemplate(client: PoolClient, body: Row): Promise<Row> {

@@ -1,6 +1,12 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, it } from 'vitest';
 import { computeAllowedChangeActions, normalizeStatusAndStage } from './workflow';
+import {
+  autoActionAfterPhase,
+  changeWorkPhase,
+  phaseRequiredBeforeAction,
+  stampedTaskStatus,
+} from './tasks';
 import { suggestRiskLevelFromScore } from './risk';
 import { validateScheduleRange } from './mutations';
 
@@ -46,6 +52,45 @@ describe('suggestRiskLevelFromScore', () => {
     expect(suggestRiskLevelFromScore(8)).toBe('medium');
     expect(suggestRiskLevelFromScore(16)).toBe('high');
     expect(suggestRiskLevelFromScore(24)).toBe('very_high');
+  });
+});
+
+describe('change phase tasks', () => {
+  it('maps work phases and leaves approval outside the task phases', () => {
+    expect(changeWorkPhase('assessment', 'assessment')).toBe('assessment');
+    expect(changeWorkPhase('pending_approval', 'approval')).toBeNull();
+    expect(changeWorkPhase('approved', 'planning')).toBe('planning');
+    expect(changeWorkPhase('scheduled', 'planning')).toBe('planning');
+    expect(changeWorkPhase('implementing', 'implementation')).toBe('implementation');
+    expect(changeWorkPhase('reviewing', 'review')).toBe('review');
+    expect(changeWorkPhase('closed', 'review')).toBeNull();
+  });
+
+  it('opens current-phase tasks and cancels phases the change has already passed', () => {
+    expect(stampedTaskStatus({ status: 'draft', stage: 'request' }, 'planning')).toBe('pending');
+    expect(stampedTaskStatus({ status: 'assessment', stage: 'assessment' }, 'assessment')).toBe('open');
+    expect(stampedTaskStatus({ status: 'approved', stage: 'request' }, 'planning')).toBe('open');
+    expect(stampedTaskStatus({ status: 'approved', stage: 'request' }, 'assessment')).toBe('cancelled');
+    expect(stampedTaskStatus({ status: 'approved', stage: 'request' }, 'implementation')).toBe('pending');
+  });
+
+  it('gates leaving a phase and closing while tasks remain open', () => {
+    expect(phaseRequiredBeforeAction('request_approval', 'assessment')).toBe('assessment');
+    expect(phaseRequiredBeforeAction('start_implementation', 'scheduled')).toBe('planning');
+    expect(phaseRequiredBeforeAction('mark_implemented', 'implementing')).toBe('implementation');
+    expect(phaseRequiredBeforeAction('start_review', 'implemented')).toBe('implementation');
+    expect(phaseRequiredBeforeAction('close', 'reviewing')).toBe('any');
+    expect(phaseRequiredBeforeAction('approve', 'pending_approval')).toBeNull();
+  });
+
+  it('auto-advances work phases and never approval or PIR close', () => {
+    expect(autoActionAfterPhase({ status: 'assessment' })).toBe('request_approval');
+    expect(autoActionAfterPhase({ status: 'planning' })).toBeNull();
+    expect(autoActionAfterPhase({ status: 'scheduled' })).toBe('start_implementation');
+    expect(autoActionAfterPhase({ status: 'implementing' })).toBe('mark_implemented');
+    expect(autoActionAfterPhase({ status: 'implemented' })).toBe('start_review');
+    expect(autoActionAfterPhase({ status: 'pending_approval' })).toBeNull();
+    expect(autoActionAfterPhase({ status: 'reviewing' })).toBeNull();
   });
 });
 

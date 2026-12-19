@@ -171,4 +171,32 @@ export function registerChangePaths(registry: OpenAPIRegistry): void {
     200: { description: 'Audit events' },
     404: { description: 'Not found' },
   }, { params: uuidParam });
+
+  registerOp(registry, 'get', '/changes/{id}/tasks', 'Changes', 'List change tasks', {
+    200: { description: 'Change tasks' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'post', '/changes/{id}/tasks', 'Changes', 'Create a change task', {
+    201: { description: 'Task created' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'patch', '/changes/{id}/tasks/{taskId}', 'Changes', 'Update a change task', {
+    200: { description: 'Task updated' },
+  }, { params: z.object({ id: uuidSchema, taskId: uuidSchema }) });
+
+  registerOp(registry, 'get', '/changes/standard-templates/{id}/task-templates', 'Changes', 'List standard change task templates', {
+    200: { description: 'Task templates' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'post', '/changes/standard-templates/{id}/task-templates', 'Changes', 'Create a standard change task template', {
+    201: { description: 'Task template created' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'patch', '/changes/standard-templates/{id}/task-templates/{taskId}', 'Changes', 'Update a standard change task template', {
+    200: { description: 'Task template updated' },
+  }, { params: z.object({ id: uuidSchema, taskId: uuidSchema }) });
+
+  registerOp(registry, 'delete', '/changes/standard-templates/{id}/task-templates/{taskId}', 'Changes', 'Delete a standard change task template', {
+    200: { description: 'Task template deleted' },
+  }, { params: z.object({ id: uuidSchema, taskId: uuidSchema }) });
 }

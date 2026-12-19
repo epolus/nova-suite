@@ -24,6 +24,9 @@ import {
   ChangeReviewPanel,
 } from './ChangeDetailPanels';
 import { hasInvalidScheduleRange } from './changeSchedule';
+import { ChangeProgress } from './ChangeProgress';
+import { ChangeTasksPanel } from './ChangeTasksPanel';
+import type { ChangeTask, ChangeTaskPhase } from '@/api/client';
 
 export default function ChangeDetailPage() {
   const { user } = useAuth();
@@ -73,6 +76,34 @@ export default function ChangeDetailPage() {
 
   const [activeTab, setActiveTab] = useState<'overview' | 'approvals' | 'planning' | 'implementation' | 'review'>('overview');
   const [overrideBlocking, setOverrideBlocking] = useState(false);
+  const tasks = change?.tasks || [];
+  const selectedType = types.find((item) => item.id === (change?.change_type_id || form.change_type_id));
+  const hideAssessmentAndApproval = Boolean(selectedType?.auto_approve && selectedType.name === 'standard');
+
+  const createTask = async (data: { phase: ChangeTaskPhase; title: string; description: string; assignment_group_id: string }) => {
+    if (!id || isNew) return;
+    try {
+      await changes.createTask(id, {
+        phase: data.phase,
+        title: data.title,
+        description: data.description || null,
+        assignment_group_id: data.assignment_group_id || null,
+      });
+      await reload();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : tChanges('taskSaveFailed'));
+    }
+  };
+
+  const updateTask = async (task: ChangeTask, data: Partial<ChangeTask>) => {
+    if (!id || isNew) return;
+    try {
+      await changes.updateTask(id, task.id, data);
+      await reload();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : tChanges('taskSaveFailed'));
+    }
+  };
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -273,6 +304,10 @@ export default function ChangeDetailPage() {
         }
       />
 
+      {!isNew && change && (
+        <ChangeProgress change={change} tasks={tasks} hideAssessmentAndApproval={hideAssessmentAndApproval} />
+      )}
+
       {error && (
         <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 font-medium">{error}</div>
       )}
@@ -359,6 +394,13 @@ export default function ChangeDetailPage() {
         <div className="mt-6 space-y-6">
           <RelatedRecordsCard entityType="change" entityId={id} />
           <WorkLogsCard entityType="change" entityId={id} />
+          <ChangeTasksPanel
+            tasks={tasks}
+            groups={groups}
+            readonly={change?.status === 'closed' || change?.status === 'cancelled'}
+            onCreate={createTask}
+            onUpdate={updateTask}
+          />
           <ChecklistsCard entityType="change" entityId={id} readonly={change?.status === 'implemented' || change?.status === 'closed'} />
           <ChangeActivityCard key={change?.updated_at || id} changeId={id} readonly={change?.status === 'closed' || change?.status === 'cancelled'} />
         </div>

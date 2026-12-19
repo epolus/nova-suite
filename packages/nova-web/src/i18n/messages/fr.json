@@ -1082,7 +1082,37 @@
         "startReview": "Start Review",
         "close": "Close",
         "cancel": "Cancel"
-      }
+      },
+      "processProgress": "Avancement du processus",
+      "processStep": "Étape {current} sur {total}",
+      "processTasks": "{closed}/{total} tâches clôturées",
+      "processCancelled": "Annulé",
+      "processRejected": "Rejeté",
+      "stages": {
+        "request": "Demande",
+        "assessment": "Évaluation",
+        "approval": "Approbation",
+        "planning": "Planification",
+        "implementation": "Mise en œuvre",
+        "review": "Revue"
+      },
+      "changeTasks": "Tâches de changement",
+      "taskPhases": {
+        "assessment": "Évaluation",
+        "planning": "Planification",
+        "implementation": "Mise en œuvre",
+        "review": "Revue"
+      },
+      "taskTitle": "Titre de la tâche",
+      "taskDescription": "Description",
+      "addTask": "Ajouter une tâche",
+      "unassignedTask": "Non assigné",
+      "startTask": "Démarrer",
+      "closeNotes": "Notes de clôture",
+      "closeTask": "Clôturer la tâche",
+      "taskPendingPhase": "Cette tâche s'ouvre lorsque le changement atteint sa phase.",
+      "noChangeTasks": "Aucune tâche de changement.",
+      "taskSaveFailed": "Échec de l'enregistrement de la tâche"
     },
     "problems": {
       "title": "Problèmes",
@@ -2967,7 +2997,24 @@
         "riskWeightLabel": "Poids {weight}",
         "sortOrderLabel": "Ordre {order}",
         "addRiskQuestion": "Ajouter une question",
-        "deactivate": "Désactiver"
+        "deactivate": "Désactiver",
+        "editTemplate": "Modifier",
+        "saveTemplate": "Enregistrer le modèle",
+        "cancelEdit": "Annuler",
+        "taskTemplateCount": "{count, plural, one {# tâche de phase} other {# tâches de phase}}",
+        "taskPhases": {
+          "assessment": "Évaluation",
+          "planning": "Planification",
+          "implementation": "Mise en œuvre",
+          "review": "Revue"
+        },
+        "taskTitlePlaceholder": "Titre de la tâche",
+        "addTaskTemplate": "Ajouter une tâche de phase",
+        "moveTaskUp": "Monter",
+        "removeTask": "Retirer",
+        "moveTaskDown": "Descendre",
+        "anyAssignmentGroup": "N'importe quel groupe d'affectation",
+        "taskDescriptionPlaceholder": "Description de la tâche"
       },
       "knowledgeWorkflows": {
         "title": "Knowledge Approval Workflows",

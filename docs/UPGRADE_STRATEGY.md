@@ -9,7 +9,7 @@
 
 ## Database Migration Strategy
 
-Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.57`). Those files **do not re-run** on an existing volume.
+Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.58`). Those files **do not re-run** on an existing volume.
 
 Later schema changes for **existing** volumes are numbered SQL files under `infra/postgres/migrations/` (`vNN.NN.NN__slug.sql`). Each file is incremental DDL for databases that already have an older ledger. A wiped volume does not re-apply those files; it already matches `init.sql`.
 
@@ -336,6 +336,14 @@ Apply `infra/postgres/migrations/v00.01.56__problem_status_cancelled.sql` and `i
 - Problems gain urgency, resolution code, duplicate-of, risk acceptance, confirmation, and a journal. Priority is recalculated from the impact and urgency matrix.
 - Problem tasks gain assignment group and RCA fields. Known errors gain `root_cause`.
 - Set `DB_SCHEMA_VERSION=v00.01.57`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
+
+## Change phase tasks (`v00.01.58`)
+
+Apply `infra/postgres/migrations/v00.01.58__change_phase_tasks.sql` before rolling out change tasks and template task definitions.
+
+- `standard_change_task_templates` stores ordered tasks for each change phase on a standard template.
+- `change_tasks` stores the tasks stamped onto a change, with `CTASK` numbers.
+- Set `DB_SCHEMA_VERSION=v00.01.58`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
 
 Spreadsheet import accepts `.xlsx` and `.csv`. Legacy `.xls` files must be saved as `.xlsx` before upload.
 
