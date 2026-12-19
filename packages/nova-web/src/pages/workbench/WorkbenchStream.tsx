@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'use-intl';
@@ -56,7 +56,12 @@ const QUICK_STATUSES = ['in_progress', 'pending', 'resolved'] as const;
 
 function IncidentSlaBadge({ dueAt, breached }: { dueAt: string | null; breached: boolean }) {
   const t = useTranslations('pages.workbench');
-  const countdown = slaCountdown(dueAt, breached, Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const countdown = slaCountdown(dueAt, breached, now);
   if (countdown.tone === 'none') return null;
   if (countdown.tone === 'breached') return <Badge variant="destructive">{t('slaBreached')}</Badge>;
   const label = countdown.minutes >= 90

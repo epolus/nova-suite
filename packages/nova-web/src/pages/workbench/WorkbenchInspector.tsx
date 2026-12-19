@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'use-intl';
@@ -46,6 +46,11 @@ export default function WorkbenchInspector({
   const showRequester = kind === 'incident';
   const [tab, setTab] = useState(showRequester ? 'requester' : 'links');
   const [tabKind, setTabKind] = useState(kind);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   if (kind !== tabKind) {
     setTabKind(kind);
     setTab(showRequester ? 'requester' : 'links');
@@ -59,7 +64,7 @@ export default function WorkbenchInspector({
     return <p className="p-4 text-sm text-muted-foreground">{t('noActive')}</p>;
   }
 
-  const sla = incident ? slaCountdown(incident.sla_due_at, incident.sla_breached, Date.now()) : null;
+  const sla = incident ? slaCountdown(incident.sla_due_at, incident.sla_breached, now) : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">

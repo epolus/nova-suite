@@ -78,7 +78,7 @@ export default function ServiceHealthPage() {
     setParams(merged, { replace: true });
   }
 
-  const scopedItems = listQuery.data?.items ?? [];
+  const scopedItems = useMemo(() => listQuery.data?.items ?? [], [listQuery.data?.items]);
   const serviceItems = selectedId
     ? scopedItems.filter((item) => item.id === selectedId)
     : scopedItems;
@@ -91,8 +91,11 @@ export default function ServiceHealthPage() {
 
   useEffect(() => {
     if (!selectedId || listQuery.isLoading) return;
-    if (!scopedItems.some((item) => item.id === selectedId)) update({ service: '' });
-  }, [selectedId, scopedItems, listQuery.isLoading]);
+    if (scopedItems.some((item) => item.id === selectedId)) return;
+    const merged = new URLSearchParams(params);
+    merged.delete('service');
+    setParams(merged, { replace: true });
+  }, [selectedId, scopedItems, listQuery.isLoading, params, setParams]);
   const detail = detailQuery.data?.service;
   const canOpenAlerts = canViewAlerts(user?.roles);
 
