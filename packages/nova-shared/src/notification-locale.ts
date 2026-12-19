@@ -73,5 +73,21 @@ export function escapeHtml(value: string): string {
 }
 
 export function toPlainTextFromHtml(html: string): string {
-  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  let plain = '';
+  let index = 0;
+  while (index < html.length) {
+    if (html[index] === '<') {
+      const close = html.indexOf('>', index + 1);
+      if (close === -1) {
+        plain += html.slice(index);
+        break;
+      }
+      plain += ' ';
+      index = close + 1;
+      continue;
+    }
+    plain += html[index];
+    index += 1;
+  }
+  return plain.replace(/\s+/g, ' ').trim();
 }

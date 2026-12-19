@@ -44,6 +44,9 @@ describe('notification locale helpers', () => {
 
   it('renders placeholders and converts html to text', () => {
     expect(toPlainTextFromHtml('<p>Hello <strong>world</strong></p>')).toBe('Hello world');
+    expect(toPlainTextFromHtml('<p>Hello')).toBe('Hello');
+    expect(toPlainTextFromHtml('<p Hello')).toBe('<p Hello');
+    expect(toPlainTextFromHtml(`${'<'.repeat(2000)}world`)).toBe(`${'<'.repeat(2000)}world`);
     expect(renderNotificationTemplate('Ticket {entity_number}', { entity_number: 'INC001' })).toBe('Ticket INC001');
     expect(renderNotificationTemplate(
       '<p>Incident {title} by {actor}</p>',

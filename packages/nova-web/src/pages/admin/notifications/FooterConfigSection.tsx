@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import type { NotificationEmailFooter } from '../../../api/client';
 import Card from '../../../components/Card';
@@ -8,6 +8,7 @@ import { TEMPLATE_LOCALES, isTemplateLocale, type TemplateLocale } from './const
 interface FooterConfigSectionProps {
   footers: NotificationEmailFooter[];
   recipientLanguage: TemplateLocale;
+  onRecipientLanguageChange: (locale: TemplateLocale) => void;
   saving: boolean;
   onCreate: (data: {
     name: string;
@@ -50,6 +51,7 @@ function footerTemplateForLanguage(
 export default function FooterConfigSection({
   footers,
   recipientLanguage,
+  onRecipientLanguageChange,
   saving,
   onCreate,
   onUpdate,
@@ -62,16 +64,12 @@ export default function FooterConfigSection({
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FooterForm>(emptyFooterForm);
-  const [activeLocale, setActiveLocale] = useState<TemplateLocale>(recipientLanguage);
+  const activeLocale = recipientLanguage;
 
   const activeTemplate = form.templates.find((template) => template.locale === activeLocale);
   const activeIndex = activeTemplate
     ? form.templates.findIndex((template) => template.locale === activeTemplate.locale)
     : -1;
-
-  useEffect(() => {
-    setActiveLocale(recipientLanguage);
-  }, [recipientLanguage]);
 
   const ensureLocale = (locale: TemplateLocale) => {
     if (form.templates.some((template) => template.locale === locale)) return;
@@ -84,7 +82,6 @@ export default function FooterConfigSection({
   const startCreate = () => {
     setEditingId(null);
     setForm(emptyFooterForm());
-    setActiveLocale(recipientLanguage);
     setOpen(true);
   };
 
@@ -101,7 +98,6 @@ export default function FooterConfigSection({
         }))
         : [{ locale: 'en', body_text: '', body_html: '' }],
     });
-    setActiveLocale(recipientLanguage);
     setOpen(true);
   };
 
@@ -179,7 +175,7 @@ export default function FooterConfigSection({
                     <button
                       key={locale}
                       type="button"
-                      onClick={() => setActiveLocale(locale)}
+                      onClick={() => onRecipientLanguageChange(locale)}
                       className={`px-2.5 py-1 rounded-full text-xs border transition-colors ${
                         activeLocale === locale
                           ? 'bg-primary text-primary-foreground border-primary'
@@ -241,7 +237,7 @@ export default function FooterConfigSection({
                               ...form,
                               templates: form.templates.filter((template) => template.locale !== activeTemplate.locale),
                             });
-                            setActiveLocale('en');
+                            onRecipientLanguageChange('en');
                           }}
                           className="text-xs text-red-600 hover:underline"
                         >

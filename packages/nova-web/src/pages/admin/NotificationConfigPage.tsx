@@ -289,6 +289,7 @@ export default function NotificationConfigPage() {
         <FooterConfigSection
           footers={footers}
           recipientLanguage={recipientLanguage}
+          onRecipientLanguageChange={selectRecipientLanguage}
           saving={saving}
           onCreate={async (data) => {
             setSaving(true);
