@@ -11,12 +11,12 @@ import { useFieldLabel } from '@/i18n/hooks';
 import {
   ProblemChangesPanel,
   ProblemIncidentsPanel,
-  ProblemKnownErrorsPanel,
   ProblemTasksPanel,
   type KbArticleSearchResult,
   type KnownErrorFormState,
   type TaskFormState,
 } from './ProblemDetailTabs';
+import { ProblemKnownErrorsPanel } from './ProblemKnownErrorsPanel';
 import type { ProblemFormState } from './useProblemDetail';
 import { ImprovementSourceLink } from '../../components/ImprovementSourceLink';
 import { ProblemActionsCard } from './ProblemActionsCard';
