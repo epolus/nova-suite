@@ -83,7 +83,9 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   { id: 'onCall', path: '/on-call', icon: 'users' },
   { id: 'majorIncidents', path: '/major-incidents', icon: 'major_incident' },
   { id: 'problems', path: '/problems', icon: 'problem' },
+  { id: 'knownErrors', path: '/known-errors', icon: 'knowledge' },
   { id: 'changes', path: '/changes', icon: 'change' },
+  { id: 'changeTasks', path: '/change-tasks', icon: 'request_tasks' },
   { id: 'improvements', path: '/improvements', icon: 'check' },
   { id: 'assets', path: '/assets', icon: 'assets' },
   { id: 'releases', path: '/releases', icon: 'releases' },
@@ -106,6 +108,7 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   // Admin · Process & Automation
   { id: 'adminProcesses', path: '/admin/processes', icon: 'processes', adminOnly: true },
   { id: 'adminIncidentClassification', path: '/admin/incident-classification', icon: 'incident', adminOnly: true },
+  { id: 'adminIncidentOperations', path: '/admin/incident-operations', icon: 'incident', adminOnly: true },
   { id: 'adminCustomFields', path: '/admin/custom-fields', icon: 'settings', adminOnly: true },
   { id: 'adminSlaConfig', path: '/admin/sla-config', icon: 'sla', adminOnly: true },
   { id: 'adminBusinessCalendars', path: '/admin/business-calendars', icon: 'sla', adminOnly: true },

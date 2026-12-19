@@ -165,6 +165,7 @@ export interface ServiceAdminItem {
   id: string;
   name: string;
   description: string | null;
+  assignment_group_id?: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;

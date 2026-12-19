@@ -308,6 +308,25 @@ export async function cancelDataSourceSchedule(dataSourceId: string): Promise<vo
   }
 }
 
+/** Restart SLA clocks after reclassification by replacing the running escalation workflow. */
+export async function restartIncidentEscalation(params: {
+  incidentId: string;
+  tenantId: string;
+  priority: number;
+  slaDueAt: string;
+  responseDueAt?: string | null;
+}): Promise<string> {
+  const workflowId = `incident-escalation-${params.incidentId}`;
+  try {
+    const cl = await getTemporalClient();
+    const handle = cl.workflow.getHandle(workflowId);
+    await handle.terminate('SLA reclassified');
+  } catch (err) {
+    logger.warn({ err, incidentId: params.incidentId }, 'Could not terminate escalation workflow before restart');
+  }
+  return startIncidentEscalation(params);
+}
+
 export async function signalIncidentResolved(incidentId: string): Promise<void> {
   try {
     const cl = await getTemporalClient();
@@ -394,14 +413,21 @@ export async function signalKnowledgeApprovalDecision(
   stepOrder: number,
   decision: 'approved' | 'rejected',
 ): Promise<void> {
-  try {
-    const cl = await getTemporalClient();
-    const handle = cl.workflow.getHandle(`kb-approval-${articleId}`);
-    await handle.signal('kbApprovalDecision', { stepOrder, decision });
-    logger.info({ articleId, stepOrder, decision }, 'Sent KB approval decision signal');
-  } catch (err) {
-    logger.warn({ err, articleId, stepOrder }, 'Could not signal KB approval workflow');
+  const workflowId = `kb-approval-${articleId}`;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      const cl = await getTemporalClient();
+      const handle = cl.workflow.getHandle(workflowId);
+      await handle.signal('kbApprovalDecision', { stepOrder, decision });
+      logger.info({ articleId, stepOrder, decision }, 'Sent KB approval decision signal');
+      return;
+    } catch (err) {
+      lastError = err;
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
   }
+  logger.warn({ err: lastError, articleId, stepOrder }, 'Could not signal KB approval workflow');
 }
 
 export async function startNotificationDispatch(params: {
@@ -501,6 +527,16 @@ export async function startDbSizeSnapshotSchedule(cronSchedule = '0 2 * * *'): P
     workflowType: 'systemMetricsDbSizeSnapshot',
     cronSchedule,
     label: 'DB size snapshot schedule',
+  });
+}
+
+/** Hourly inactivity, caller-strike, and OLA breach scan. */
+export async function startIncidentOpsScanSchedule(cronSchedule = '0 * * * *'): Promise<string> {
+  return upsertSystemSchedule({
+    scheduleId: 'incident-ops-scan-schedule',
+    workflowType: 'incidentOpsScan',
+    cronSchedule,
+    label: 'incident ops scan schedule',
   });
 }
 

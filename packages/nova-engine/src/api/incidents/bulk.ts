@@ -3,27 +3,53 @@
 // Plain-argument service (PoolClient + args). No Request/Response.
 import type { PoolClient } from 'pg';
 import { startOlaClock } from '../../domain/sla';
-import type { IncidentServiceResult } from './types';
-
-// ─── PATCH /api/incidents/bulk ───
+import { updateIncident } from './mutations';
+import type { IncidentActor, IncidentServiceResult } from './types';
 
 export async function bulkUpdate(
   client: PoolClient,
+  actor: IncidentActor,
   ids: string[],
   action: string,
   value?: string,
+  extras: {
+    resolution_notes?: string;
+    resolution_code_id?: string;
+    closure_category_id?: string;
+  } = {},
 ): Promise<IncidentServiceResult<{ success: true; updated: number }>> {
-  if (action === 'close') {
-    await client.query(
-      `UPDATE incidents SET
-             status = 'closed',
-             closed_at = NOW(),
-             closure_category_id = COALESCE(closure_category_id, category_id),
-             updated_at = NOW()
-           WHERE id = ANY($1::uuid[]) AND status NOT IN ('closed', 'cancelled')`,
-      [ids],
-    );
-  } else if (action === 'assign_group') {
+  if (action === 'close' || action === 'resolve') {
+    const notes = extras.resolution_notes?.trim();
+    if (!notes) {
+      return { ok: false, status: 400, error: 'Resolution notes are required for bulk close or resolve' };
+    }
+    let updated = 0;
+    for (const id of ids) {
+      const current = await client.query('SELECT status FROM incidents WHERE id = $1', [id]);
+      const status = String(current.rows[0]?.status ?? '');
+      if (!status || ['closed', 'cancelled'].includes(status)) continue;
+      if (action === 'resolve' || status !== 'resolved') {
+        const resolved = await updateIncident(client, actor, id, {
+          status: 'resolved',
+          resolution_notes: notes,
+          resolution_code_id: extras.resolution_code_id,
+        });
+        if (!resolved.ok) return resolved;
+      }
+      if (action === 'close') {
+        const closed = await updateIncident(client, actor, id, {
+          status: 'closed',
+          resolution_notes: notes,
+          resolution_code_id: extras.resolution_code_id,
+          closure_category_id: extras.closure_category_id,
+        });
+        if (!closed.ok) return closed;
+      }
+      updated += 1;
+    }
+    return { ok: true, data: { success: true, updated } };
+  }
+  if (action === 'assign_group') {
     const ola = await startOlaClock(client, value || null);
     await client.query(
       `UPDATE incidents i
@@ -54,8 +80,7 @@ export async function bulkUpdate(
            WHERE i.id = ANY($2::uuid[]) AND i.status NOT IN ('closed', 'cancelled')`,
       [value || null, ids, ola.ola_group_id, ola.ola_response_due_at, ola.ola_resolution_due_at],
     );
-  } else {
-    return { ok: false, status: 400, error: 'Unknown action' };
+    return { ok: true, data: { success: true, updated: ids.length } };
   }
-  return { ok: true, data: { success: true, updated: ids.length } };
+  return { ok: false, status: 400, error: 'Unknown action' };
 }

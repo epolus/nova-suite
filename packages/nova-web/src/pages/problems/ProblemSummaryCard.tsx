@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import type { Dispatch, SetStateAction } from 'react';
 import type { AssignmentGroupItem, CI, Problem } from '@/api/client';
+import { SearchableDropdown } from '@/components/SearchableDropdown';
 import { formatDateTime } from '../../utils/dateTime';
 import { useFieldLabel, useImpactUrgencyLabel, useStatusLabel } from '@/i18n/hooks';
 import { useTranslations } from 'use-intl';
@@ -27,11 +28,27 @@ export function ProblemSummaryCard({
 }) {
   const tProblems = useTranslations('pages.problems');
   const fieldLabel = useFieldLabel();
-  const { impact: impactLabel } = useImpactUrgencyLabel();
+  const { impact: impactLabel, urgency: urgencyLabel } = useImpactUrgencyLabel();
   const statusLabel = useStatusLabel();
+  const selectedGroup = groups.find((group) => group.id === form.assignment_group_id);
+  const members = [...(selectedGroup?.members || [])];
+  if (form.assigned_to && !members.some((member) => member.id === form.assigned_to)) {
+    members.push({
+      id: form.assigned_to,
+      display_name: problem?.assigned_to_name || form.assigned_to,
+    });
+  }
 
   const problemStatusLabel = (s: string) => {
-    const key = s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as 'new' | 'investigating' | 'rootCauseIdentified' | 'fixInProgress' | 'resolved' | 'closed' | 'knownError';
+    const key = s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as
+      | 'new'
+      | 'investigating'
+      | 'rootCauseIdentified'
+      | 'fixInProgress'
+      | 'resolved'
+      | 'closed'
+      | 'knownError'
+      | 'cancelled';
     return tProblems(`statuses.${key}` as 'statuses.new');
   };
 
@@ -39,22 +56,22 @@ export function ProblemSummaryCard({
     <div className="grid min-w-0 grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 [&>*]:min-w-0">
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">{fieldLabel('status')}</label>
-          <select value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value as Problem['status'] }))} className={selectCls}>
-            {['new', 'investigating', 'root_cause_identified', 'fix_in_progress', 'resolved', 'closed', 'known_error'].map((s) => (
-              <option key={s} value={s}>{problemStatusLabel(s)}</option>
-            ))}
-          </select>
+          <p className="text-sm text-gray-900 mt-0.5">{problemStatusLabel(form.status)}</p>
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">{fieldLabel('priority')}</label>
-          <select value={form.priority} onChange={(e) => setForm((p) => ({ ...p, priority: e.target.value as Problem['priority'] }))} className={selectCls}>
-            {['low', 'medium', 'high', 'critical'].map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-          </select>
+          <p className="text-sm text-gray-900 mt-0.5 capitalize">{statusLabel(problem?.priority || 'medium')}</p>
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">{fieldLabel('impact')}</label>
           <select value={form.impact} onChange={(e) => setForm((p) => ({ ...p, impact: e.target.value as Problem['impact'] }))} className={selectCls}>
             {['low', 'medium', 'high'].map((s) => <option key={s} value={s}>{impactLabel(s)}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-gray-500 mb-1">{fieldLabel('urgency')}</label>
+          <select value={form.urgency} onChange={(e) => setForm((p) => ({ ...p, urgency: e.target.value as Problem['urgency'] }))} className={selectCls}>
+            {['low', 'medium', 'high'].map((s) => <option key={s} value={s}>{urgencyLabel(s)}</option>)}
           </select>
         </div>
         <div>
@@ -65,17 +82,43 @@ export function ProblemSummaryCard({
           <label className="block text-xs font-medium text-gray-500 mb-1">
             {fieldLabel('assignmentGroup')} <span className="text-red-500">*</span>
           </label>
-          <select value={form.assignment_group_id} onChange={(e) => setForm((p) => ({ ...p, assignment_group_id: e.target.value }))} className={selectCls}>
+          <select
+            value={form.assignment_group_id}
+            onChange={(e) => {
+              const nextGroupId = e.target.value;
+              setForm((p) => ({
+                ...p,
+                assignment_group_id: nextGroupId,
+                assigned_to: nextGroupId === p.assignment_group_id ? p.assigned_to : '',
+              }));
+            }}
+            className={selectCls}
+          >
             <option value="">{tProblems('selectAssignmentGroup')}</option>
             {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">{tProblems('affectedCi')}</label>
-          <select value={form.affected_ci} onChange={(e) => setForm((p) => ({ ...p, affected_ci: e.target.value }))} className={selectCls}>
-            <option value="">{tProblems('noCi')}</option>
-            {ciItems.map((ci) => <option key={ci.id} value={ci.id}>{ci.display_name || ci.name}</option>)}
+          <label className="block text-xs font-medium text-gray-500 mb-1">{fieldLabel('assignedTo')}</label>
+          <select value={form.assigned_to} onChange={(e) => setForm((p) => ({ ...p, assigned_to: e.target.value }))} className={selectCls}>
+            <option value="">{tProblems('unassigned')}</option>
+            {members.map((member) => <option key={member.id} value={member.id}>{member.display_name}</option>)}
           </select>
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-gray-500 mb-1">{tProblems('affectedCi')}</label>
+          <SearchableDropdown<CI>
+            items={ciItems}
+            selectedId={form.affected_ci}
+            onSelect={(ciId) => setForm((p) => ({ ...p, affected_ci: ciId }))}
+            onClear={() => setForm((p) => ({ ...p, affected_ci: '' }))}
+            getItemId={(ci) => ci.id}
+            getDisplayText={(ci) => ci.display_name || ci.name}
+            fallbackDisplayText={problem?.affected_ci_name || ''}
+            placeholder={tProblems('searchCi')}
+            ariaLabel={tProblems('affectedCi')}
+            renderItem={(ci) => ci.display_name || ci.name}
+          />
         </div>
         {problem && (
           <>
@@ -87,6 +130,18 @@ export function ProblemSummaryCard({
               <label className="block text-xs font-medium text-gray-500 mb-1">{tProblems('lastUpdated')}</label>
               <p className="text-sm text-gray-900 mt-0.5">{formatDateTime(problem.updated_at)}</p>
             </div>
+            {problem.resolution_code && (
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">{tProblems('resolutionCode')}</label>
+                <p className="text-sm text-gray-900 mt-0.5">{tProblems(`resolutionCodes.${problem.resolution_code}` as 'resolutionCodes.fix_applied')}</p>
+              </div>
+            )}
+            {problem.duplicate_of_number && (
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">{tProblems('duplicateOf')}</label>
+                <p className="text-sm text-gray-900 mt-0.5">{problem.duplicate_of_number}</p>
+              </div>
+            )}
           </>
         )}
     </div>

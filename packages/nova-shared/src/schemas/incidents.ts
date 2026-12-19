@@ -2,6 +2,18 @@
 import { z } from 'zod';
 import { uuidSchema } from './common';
 
+export const incidentOpenedViaSchema = z.enum([
+  'ess',
+  'walk_in',
+  'phone',
+  'email',
+  'chat',
+  'monitoring',
+  'catalog',
+  'api',
+  'import',
+]);
+
 export const createIncidentSchema = z.object({
   title: z.string().min(1).max(500),
   description: z.string().max(10000).optional(),
@@ -17,6 +29,12 @@ export const createIncidentSchema = z.object({
   subcategory: z.string().max(255).optional(),
   category_id: uuidSchema.optional(),
   request_id: uuidSchema.optional(),
+  company_id: uuidSchema.optional(),
+  location_id: uuidSchema.optional(),
+  opened_via: incidentOpenedViaSchema.optional(),
+  parent_incident_id: uuidSchema.optional(),
+  template_id: uuidSchema.optional(),
+  restricted: z.boolean().optional(),
   custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 
@@ -42,6 +60,15 @@ export const updateIncidentSchema = z.object({
   resolution_code_id: uuidSchema.nullable().optional(),
   pending_reason: z.string().max(255).nullable().optional(),
   resolution_notes: z.string().max(10000).nullable().optional(),
+  company_id: uuidSchema.nullable().optional(),
+  location_id: uuidSchema.nullable().optional(),
+  parent_incident_id: uuidSchema.nullable().optional(),
+  duplicate_of_id: uuidSchema.nullable().optional(),
+  restricted: z.boolean().optional(),
+  caused_by_change_id: uuidSchema.nullable().optional(),
+  related_change_id: uuidSchema.nullable().optional(),
+  knowledge_article_id: uuidSchema.nullable().optional(),
+  priority_change_note: z.string().max(10000).optional(),
   custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 
@@ -53,6 +80,15 @@ export const addJournalEntrySchema = z.object({
   entry_type: z.enum(['comment', 'work_note', 'state_change', 'assignment']).default('comment'),
   content: z.string().min(1).max(10000),
   is_customer_visible: z.boolean().default(true),
+});
+
+export const bulkIncidentSchema = z.object({
+  ids: z.array(uuidSchema).min(1).max(200),
+  action: z.enum(['assign_group', 'close', 'resolve']),
+  value: z.string().optional(),
+  resolution_notes: z.string().max(10000).optional(),
+  resolution_code_id: uuidSchema.optional(),
+  closure_category_id: uuidSchema.optional(),
 });
 
 /** Request body before parse (`z.input`) — defaults remain optional for clients. */

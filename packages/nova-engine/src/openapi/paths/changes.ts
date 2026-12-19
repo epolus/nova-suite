@@ -118,7 +118,16 @@ export function registerChangePaths(registry: OpenAPIRegistry): void {
 
   registerOp(registry, 'get', '/changes', 'Changes', 'List changes', {
     200: { description: 'Paginated changes' },
-  }, { query: paginationSchema });
+  }, { query: paginationSchema.merge(z.object({
+    assigned_to_me: z.enum(['true', 'false']).optional(),
+    my_groups: z.enum(['true', 'false']).optional(),
+    open: z.enum(['true', 'false']).optional(),
+    status: z.string().optional(),
+    status_not_in: z.string().optional(),
+    search: z.string().optional(),
+    sort_by: z.string().optional(),
+    sort_dir: z.enum(['asc', 'desc']).optional(),
+  }).partial()).loose() });
 
   registerOp(registry, 'get', '/changes/stats', 'Changes', 'Change dashboard stats', {
     200: { description: 'Stats' },
@@ -171,4 +180,48 @@ export function registerChangePaths(registry: OpenAPIRegistry): void {
     200: { description: 'Audit events' },
     404: { description: 'Not found' },
   }, { params: uuidParam });
+
+  registerOp(registry, 'get', '/changes/tasks', 'Changes', 'List change tasks across changes', {
+    200: { description: 'Change task queue' },
+  }, { query: paginationSchema.merge(z.object({
+    assigned_to_me: z.enum(['true', 'false']).optional(),
+    my_groups: z.enum(['true', 'false']).optional(),
+    status: z.string().optional(),
+    search: z.string().optional(),
+    sort_by: z.string().optional(),
+    sort_dir: z.enum(['asc', 'desc']).optional(),
+  }).partial()).loose() });
+
+  registerOp(registry, 'get', '/changes/tasks/{taskId}', 'Changes', 'Get a change task', {
+    200: { description: 'Change task' },
+    404: { description: 'Not found' },
+  }, { params: z.object({ taskId: uuidSchema }) });
+
+  registerOp(registry, 'get', '/changes/{id}/tasks', 'Changes', 'List change tasks', {
+    200: { description: 'Change tasks' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'post', '/changes/{id}/tasks', 'Changes', 'Create a change task', {
+    201: { description: 'Task created' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'patch', '/changes/{id}/tasks/{taskId}', 'Changes', 'Update a change task', {
+    200: { description: 'Task updated' },
+  }, { params: z.object({ id: uuidSchema, taskId: uuidSchema }) });
+
+  registerOp(registry, 'get', '/changes/standard-templates/{id}/task-templates', 'Changes', 'List standard change task templates', {
+    200: { description: 'Task templates' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'post', '/changes/standard-templates/{id}/task-templates', 'Changes', 'Create a standard change task template', {
+    201: { description: 'Task template created' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'patch', '/changes/standard-templates/{id}/task-templates/{taskId}', 'Changes', 'Update a standard change task template', {
+    200: { description: 'Task template updated' },
+  }, { params: z.object({ id: uuidSchema, taskId: uuidSchema }) });
+
+  registerOp(registry, 'delete', '/changes/standard-templates/{id}/task-templates/{taskId}', 'Changes', 'Delete a standard change task template', {
+    200: { description: 'Task template deleted' },
+  }, { params: z.object({ id: uuidSchema, taskId: uuidSchema }) });
 }

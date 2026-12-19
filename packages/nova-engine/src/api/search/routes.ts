@@ -162,10 +162,13 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
               OR ka.number ILIKE $5 || '%' ESCAPE '\\'
               OR ka.number ILIKE '%' || $5 || '%' ESCAPE '\\'
               OR ka.title  ILIKE '%' || $5 || '%' ESCAPE '\\'
+              OR ka.content ILIKE '%' || $5 || '%' ESCAPE '\\'
               OR ka.title  % $1
               OR ka.number % $1
             )
             AND ka.status = 'published'
+            AND (ka.valid_to IS NULL OR ka.valid_to >= CURRENT_DATE)
+            AND knowledge_article_readable(ka.id, ka.status, ka.valid_to, ka.knowledge_base_id)
 
             UNION ALL
 

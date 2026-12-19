@@ -20,9 +20,9 @@ export function registerSearchAndApprovalPaths(registry: OpenAPIRegistry): void 
 
   registerOp(registry, 'get', '/approvals', 'Approvals', 'List approvals for the current user', {
     200: { description: 'Approval list' },
-  });
+  }, { query: z.object({ scope: z.enum(['me', 'group']).optional() }) });
 
   registerOp(registry, 'get', '/approvals/pending-count', 'Approvals', 'Pending approval count for the current user', {
     200: { description: '{ count }' },
-  });
+  }, { query: z.object({ scope: z.enum(['me', 'group']).optional() }) });
 }

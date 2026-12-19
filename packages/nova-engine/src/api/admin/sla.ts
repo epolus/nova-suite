@@ -33,7 +33,7 @@ router.post('/sla-definitions', async (req: Request, res: Response, next: NextFu
     const {
       name, description, process_type,
       condition_priority, condition_impact, condition_urgency,
-      condition_category, condition_service_id,
+      condition_category, condition_category_id, condition_service_id,
       resolution_hours, response_hours, auto_close_days, warning_pct,
       on_warning, on_breach, sort_order,
     } = req.body;
@@ -45,16 +45,16 @@ router.post('/sla-definitions', async (req: Request, res: Response, next: NextFu
       `INSERT INTO sla_definitions (
         tenant_id, name, description, process_type,
         condition_priority, condition_impact, condition_urgency,
-        condition_category, condition_service_id,
+        condition_category, condition_category_id, condition_service_id,
         resolution_hours, response_hours, auto_close_days, warning_pct,
         on_warning, on_breach, sort_order
       ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
       ) RETURNING id`,
       [
         tenantId, name, description || null, process_type || 'incident',
         condition_priority ?? null, condition_impact || null, condition_urgency || null,
-        condition_category || null, condition_service_id || null,
+        condition_category || null, condition_category_id || null, condition_service_id || null,
         resolution_hours, response_hours ?? null, auto_close_days ?? 7, warning_pct ?? 80,
         JSON.stringify(on_warning || []), JSON.stringify(on_breach || []),
         sort_order ?? 100,
@@ -70,7 +70,7 @@ router.patch('/sla-definitions/:id', async (req: Request, res: Response, next: N
     const {
       name, description, process_type,
       condition_priority, condition_impact, condition_urgency,
-      condition_category, condition_service_id,
+      condition_category, condition_category_id, condition_service_id,
       resolution_hours, response_hours, auto_close_days, warning_pct,
       on_warning, on_breach, is_active, sort_order,
     } = req.body;
@@ -86,6 +86,7 @@ router.patch('/sla-definitions/:id', async (req: Request, res: Response, next: N
     if (condition_impact !== undefined) { sets.push(`condition_impact = $${i++}`); vals.push(condition_impact || null); }
     if (condition_urgency !== undefined) { sets.push(`condition_urgency = $${i++}`); vals.push(condition_urgency || null); }
     if (condition_category !== undefined) { sets.push(`condition_category = $${i++}`); vals.push(condition_category || null); }
+    if (condition_category_id !== undefined) { sets.push(`condition_category_id = $${i++}`); vals.push(condition_category_id || null); }
     if (condition_service_id !== undefined) { sets.push(`condition_service_id = $${i++}`); vals.push(condition_service_id || null); }
     if (resolution_hours !== undefined) { sets.push(`resolution_hours = $${i++}`); vals.push(resolution_hours); }
     if (response_hours !== undefined) { sets.push(`response_hours = $${i++}`); vals.push(response_hours); }

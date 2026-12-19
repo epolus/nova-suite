@@ -18,6 +18,7 @@ import { IncidentCallerCard, IncidentServiceContextCard } from './incidentFormCa
 import { IncidentDetailsCard, IncidentJournalCard } from './incidentActivity';
 import { KbResolveModal } from './KbResolveModal';
 import { IncidentIntelligenceSidebar } from './IncidentIntelligenceSidebar';
+import { IncidentCollaborationCard } from './IncidentCollaborationCard';
 import { AiTriageSuggestions } from './AiTriageSuggestions';
 import UnsavedChangesDialog from '../../components/ui/UnsavedChangesDialog';
 import { DetailShell } from '../../components/DetailShell';
@@ -153,11 +154,14 @@ export default function IncidentDetail() {
         )}
 
         {activeTab === 'links' && id && (
-          <RelatedRecordsCard
-            entityType="incident"
-            entityId={id}
-            readonly={readonly}
-          />
+          <div className="space-y-6">
+            <IncidentCollaborationCard key={inc.id} incident={inc} readonly={readonly} linkedProblemIds={d.linkedProblemIds} />
+            <RelatedRecordsCard
+              entityType="incident"
+              entityId={id}
+              readonly={readonly}
+            />
+          </div>
         )}
       </DetailShell>
 

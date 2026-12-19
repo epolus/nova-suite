@@ -51,6 +51,7 @@ export {
 } from './servicenow-migration-activities';
 
 export {
+  getKnowledgeApprovalDecisions,
   setKnowledgeArticleStatus,
 } from './knowledge-activities';
 
@@ -69,6 +70,10 @@ export {
 export {
   scanProblemRecurrenceForAllTenants,
 } from './problem-recurrence-activities';
+
+export {
+  scanIncidentOpsForAllTenants,
+} from './incident-ops-activities';
 
 export {
   runDataManagementJob,

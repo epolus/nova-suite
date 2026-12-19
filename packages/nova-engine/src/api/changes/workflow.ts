@@ -14,7 +14,18 @@ import {
 import { isUserMemberOfAssignmentGroup } from '../../domain/assignment-groups';
 import { canWorkOnChange } from './permissions';
 import { refreshChangeConflicts } from './conflicts';
+import { enqueueNotificationDispatchStartJob } from '../../temporal/workflow-start-queue';
+import { resolveWaitingIncidents, writeProblemJournal } from '../problems/workflow';
 import type { ChangeActor, ChangeTransitionAction } from './types';
+import {
+  assertTasksAllowAction,
+  autoActionAfterPhase,
+  cancelOpenChangeTasks,
+  changeWorkPhase,
+  countOpenTasks,
+  countPhaseTasks,
+  openTasksForCurrentPhase,
+} from './tasks';
 
 export async function refreshStandardChangeOutcome(
   client: PoolClient,
@@ -122,7 +133,11 @@ export function computeAllowedChangeActions(
 }
 
 /** When a change closes, propagate the outcome to the linked incident / problem. */
-export async function syncRelatedRecords(client: PoolClient, change: ChangeSyncRow): Promise<void> {
+export async function syncRelatedRecords(
+  client: PoolClient,
+  change: ChangeSyncRow,
+  actor?: { id: string; tenantId: string },
+): Promise<void> {
   if (change.status !== 'closed') return;
   if (change.related_incident_id) {
     await client.query(
@@ -135,18 +150,58 @@ export async function syncRelatedRecords(client: PoolClient, change: ChangeSyncR
       [change.number, change.success, change.related_incident_id],
     );
   }
-  if (change.related_problem_id && change.success === true) {
-    await client.query(
-      `UPDATE problems
-       SET status = 'resolved'::problem_status_enum,
-           resolution_notes = COALESCE(resolution_notes, '') || E'\nResolved via change ' || $1,
-           resolved_at = COALESCE(resolved_at, now()),
-           updated_at = now()
-       WHERE tenant_id = current_tenant_id()
-         AND id = $2
-         AND status <> 'closed'::problem_status_enum`,
-      [change.number, change.related_problem_id],
+  if (change.related_problem_id) {
+    const problem = await client.query(
+      `SELECT id, number, assigned_to, status, permanent_fix, resolution_notes
+       FROM problems
+       WHERE tenant_id = current_tenant_id() AND id = $1`,
+      [change.related_problem_id],
     );
+    const row = problem.rows[0];
+    if (row && actor) {
+      await writeProblemJournal(
+        client,
+        String(row.id),
+        actor.id,
+        'work_note',
+        `Linked change ${change.number} closed${change.success === true ? ' successfully' : ''}.`,
+      );
+    }
+    if (change.success === true && row && !['closed', 'cancelled'].includes(String(row.status))) {
+      await client.query(
+        `UPDATE problems
+         SET status = 'resolved'::problem_status_enum,
+             resolution_code = COALESCE(resolution_code, 'fix_applied'),
+             resolution_notes = COALESCE(resolution_notes, '') || E'\nResolved via change ' || $1,
+             resolved_at = COALESCE(resolved_at, now()),
+             resolved_by = COALESCE(resolved_by, $3),
+             sla_due_at = NULL,
+             updated_at = now()
+         WHERE tenant_id = current_tenant_id()
+           AND id = $2
+           AND status NOT IN ('closed'::problem_status_enum, 'cancelled'::problem_status_enum)`,
+        [change.number, change.related_problem_id, actor?.id ?? null],
+      );
+      if (actor) {
+        const notes = `Resolved by problem ${row.number}. Linked change ${change.number} closed.`;
+        await resolveWaitingIncidents(client, actor, row, notes);
+        enqueueNotificationDispatchStartJob({
+          tenantId: actor.tenantId,
+          entityType: 'problem',
+          triggerKey: 'problem.resolved',
+          entityId: String(row.id),
+          actorUserId: actor.id,
+        }).catch(() => {});
+      }
+    } else if (actor && row?.assigned_to) {
+      enqueueNotificationDispatchStartJob({
+        tenantId: actor.tenantId,
+        entityType: 'problem',
+        triggerKey: 'problem.assigned',
+        entityId: String(row.id),
+        actorUserId: actor.id,
+      }).catch(() => {});
+    }
   }
 }
 
@@ -221,6 +276,7 @@ export async function transitionChange(
   if (action === 'mark_implemented') {
     await assertRequiredChecklistsComplete(client, 'change', String(change.id));
   }
+  await assertTasksAllowAction(client, String(change.id), action, String(change.status || ''));
   if (action === 'approve') {
     if (!change.scheduled_start || !change.scheduled_end) {
       throw new AppError(400, 'scheduled_start and scheduled_end are required before approval');
@@ -363,6 +419,11 @@ export async function transitionChange(
          AND id = $1`,
     [changeId],
   );
+  if (action === 'cancel') {
+    await cancelOpenChangeTasks(client, changeId);
+  } else {
+    await openTasksForCurrentPhase(client, updated.rows[0] || {});
+  }
   await writeChangeAuditDiff(
     client,
     changeId,
@@ -377,11 +438,42 @@ export async function transitionChange(
     after: updated.rows[0] || {},
     notes: notes || null,
   });
-  await syncRelatedRecords(client, updated.rows[0]);
+  await syncRelatedRecords(client, updated.rows[0], { id: actor.id, tenantId: actor.tenant_id });
   if (action === 'close' && updated.rows[0]?.standard_change_id) {
     await refreshStandardChangeOutcome(client, String(updated.rows[0].standard_change_id));
   }
   return updated.rows[0];
+}
+
+/** After the last task of the current phase closes, advance when existing guards pass. */
+export async function advanceChangeIfPhaseComplete(
+  client: PoolClient,
+  actor: ChangeActor,
+  changeId: string,
+): Promise<Record<string, unknown> | null> {
+  const changeRes = await client.query(
+    `SELECT * FROM changes WHERE tenant_id = current_tenant_id() AND id = $1`,
+    [changeId],
+  );
+  let change = changeRes.rows[0] as Record<string, unknown> | undefined;
+  if (!change) return null;
+  for (let step = 0; step < 4; step += 1) {
+    const phase = changeWorkPhase(String(change.status || ''), String(change.stage || ''));
+    if (!phase) return change;
+    if (await countPhaseTasks(client, changeId, phase) === 0) return change;
+    if (await countOpenTasks(client, changeId, phase) > 0) return change;
+    const action = autoActionAfterPhase(change);
+    if (!action) return change;
+    const previousStatus = String(change.status || '');
+    try {
+      const advanced = await transitionChange(client, actor, changeId, { action });
+      if (!advanced || String(advanced.status || '') === previousStatus) return change;
+      change = advanced as Record<string, unknown>;
+    } catch {
+      return change;
+    }
+  }
+  return change;
 }
 
 // ─── POST /api/changes/:id/approvals/:approvalId/decision ───
@@ -480,6 +572,11 @@ export async function decideApproval(
              AND id = $1`,
         [changeId],
       );
+      const approved = await client.query(
+        `SELECT * FROM changes WHERE tenant_id = current_tenant_id() AND id = $1`,
+        [changeId],
+      );
+      if (approved.rows[0]) await openTasksForCurrentPhase(client, approved.rows[0]);
     }
   }
   const afterChange = await client.query(

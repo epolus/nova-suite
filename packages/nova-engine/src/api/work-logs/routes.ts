@@ -58,12 +58,11 @@ function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-const WORK_LOG_PARENT_TABLES: Record<string, string> = {
+const WORK_LOG_PARENT_TABLES: Record<(typeof WORK_LOG_ENTITY_TYPES)[number], string> = {
   incident: 'incidents',
-  request: 'requests',
-  problem: 'problems',
+  request_task: 'request_tasks',
+  problem_task: 'problem_tasks',
   change: 'changes',
-  major_incident: 'major_incidents',
 };
 
 router.get(

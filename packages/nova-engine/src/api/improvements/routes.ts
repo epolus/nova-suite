@@ -122,10 +122,49 @@ async function insertImprovement(
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
+    const conditions = ['i.tenant_id = current_tenant_id()'];
+    const params: unknown[] = [];
+    let idx = 1;
+    if (req.query.owner_me === 'true') {
+      conditions.push(`i.owner_user_id = $${idx++}`);
+      params.push(req.user!.id);
+    }
+    if (typeof req.query.status === 'string' && req.query.status) {
+      conditions.push(`i.status = $${idx++}`);
+      params.push(req.query.status);
+    } else if (req.query.open === 'true' || req.query.owner_me === 'true') {
+      conditions.push(`i.status IN ('registered', 'in_progress')`);
+    }
+    if (typeof req.query.search === 'string' && req.query.search.trim()) {
+      conditions.push(`(i.number ILIKE $${idx} OR i.title ILIKE $${idx})`);
+      params.push(`%${req.query.search.trim()}%`);
+      idx++;
+    }
+    const where = `WHERE ${conditions.join(' AND ')}`;
+    const page = Number(req.query.page) || 0;
+    const limit = Number(req.query.limit) || 0;
+    if (page > 0 && limit > 0) {
+      const count = await client.query(`SELECT count(*)::int AS total FROM improvements i ${where}`, params);
+      const total = Number(count.rows[0]?.total || 0);
+      const offset = (page - 1) * limit;
+      const rows = await client.query(
+        `${IMPROVEMENT_SELECT}
+         ${where}
+         ORDER BY i.updated_at DESC
+         LIMIT $${idx} OFFSET $${idx + 1}`,
+        [...params, limit, offset],
+      );
+      res.json({
+        improvements: rows.rows,
+        pagination: { page, limit, total, pages: Math.ceil(total / limit) || 1 },
+      });
+      return;
+    }
     const rows = await client.query(
       `${IMPROVEMENT_SELECT}
-       WHERE i.tenant_id = current_tenant_id()
+       ${where}
        ORDER BY i.updated_at DESC`,
+      params,
     );
     res.json({ improvements: rows.rows });
   } catch (err) {

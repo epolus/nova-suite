@@ -126,7 +126,7 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const client = getRequestClient(req);
-      const { page, limit, status, status_not_in, search, sort_by, sort_dir, priority_lte } = req.query as unknown as {
+      const { page, limit, status, status_not_in, search, sort_by, sort_dir, priority_lte, participant_me, my_groups } = req.query as unknown as {
         page: number;
         limit: number;
         status?: string;
@@ -135,6 +135,8 @@ router.get(
         sort_by?: string;
         sort_dir?: string;
         priority_lte?: number;
+        participant_me?: string;
+        my_groups?: string;
       };
       const offset = (page - 1) * limit;
       const params: unknown[] = [req.user!.tenant_id];
@@ -166,6 +168,25 @@ router.get(
         p += 1;
         conds.push(`(mi.title ILIKE '%' || $${p} || '%' OR mi.number ILIKE '%' || $${p} || '%')`);
         params.push(search.trim());
+      }
+      if (participant_me === 'true') {
+        p += 1;
+        conds.push(`EXISTS (
+          SELECT 1 FROM major_incident_participants mp
+          WHERE mp.major_incident_id = mi.id
+            AND mp.user_id = $${p}
+        )`);
+        params.push(req.user!.id);
+      }
+      if (my_groups === 'true') {
+        p += 1;
+        conds.push(`mi.assigned_team_id IN (
+          SELECT group_id FROM assignment_group_members WHERE user_id = $${p}
+        )`);
+        params.push(req.user!.id);
+      }
+      if ((participant_me === 'true' || my_groups === 'true') && !status && !status_not_in) {
+        conds.push(`mi.status::text NOT IN ('resolved', 'cancelled')`);
       }
       const columnFilters: Record<string, string> = {
         number: 'mi.number',
@@ -1038,15 +1059,16 @@ router.post(
         const sla = await resolveSlaDueAt(client, 'problem', {
           priority: 'medium',
           impact: 'medium',
+          urgency: 'medium',
           category: null,
           serviceId: null,
         });
         const created = await client.query(
           `INSERT INTO problems (
-             tenant_id, number, title, description, priority, impact, status,
+             tenant_id, number, title, description, priority, impact, urgency, status,
              reported_by, assignment_group_id, sla_due_at, sla_breached
            ) VALUES (
-             current_tenant_id(), $1, $2, $3, 'medium', 'medium', 'new'::problem_status_enum,
+             current_tenant_id(), $1, $2, $3, 'medium', 'medium', 'medium', 'new'::problem_status_enum,
              $4, $5, $6, false
            ) RETURNING id, number`,
           [recordNumber, item.title, description, req.user!.id, body.assignment_group_id, sla.resolutionDueAt],
@@ -1154,5 +1176,66 @@ router.post(
     }
   },
 );
+
+router.post('/:id/demote', requireMajorIncidentManage, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const id = routeId(req);
+    const tenantId = req.user!.tenant_id;
+    const cur = await client.query(
+      `SELECT id, status::text AS status FROM major_incidents WHERE id = $1 AND tenant_id = $2`,
+      [id, tenantId],
+    );
+    if (cur.rows.length === 0) throw NotFound('Major incident not found');
+    const status = (cur.rows[0] as { status: string }).status;
+    if (['resolved', 'cancelled', 'closed'].includes(status)) {
+      return res.status(400).json({ error: 'Resolved or cancelled major incidents cannot be demoted' });
+    }
+    const upd = await client.query(
+      `UPDATE major_incidents
+          SET status = 'cancelled'::major_incident_status_enum,
+              updated_at = now()
+        WHERE id = $1 AND tenant_id = $2
+        RETURNING *`,
+      [id, tenantId],
+    );
+    await insertMiEvent(client, tenantId, id, 'demoted', {}, req.user!.id);
+    res.json({ major_incident: upd.rows[0] });
+    return;
+  } catch (err) {
+    next(err);
+    return;
+  }
+});
+
+router.post('/:id/comm-plans', requireMajorIncidentManage, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const id = routeId(req);
+    const name = String(req.body?.name || 'Stakeholder updates');
+    const plan = await client.query(
+      `INSERT INTO major_incident_comm_plans (tenant_id, major_incident_id, name, audience, cadence_minutes)
+       VALUES (current_tenant_id(), $1, $2, $3, $4) RETURNING *`,
+      [id, name, req.body?.audience || null, req.body?.cadence_minutes ?? 30],
+    );
+    await client.query(
+      `INSERT INTO major_incident_comm_tasks (tenant_id, plan_id, title, due_at)
+       VALUES (current_tenant_id(), $1, $2, now() + ($3 || ' minutes')::interval)`,
+      [plan.rows[0].id, `Send ${name}`, String(req.body?.cadence_minutes ?? 30)],
+    );
+    res.status(201).json({ plan: plan.rows[0] });
+  } catch (err) { next(err); }
+});
+
+router.get('/:id/comm-plans', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const plans = await client.query(
+      `SELECT * FROM major_incident_comm_plans WHERE major_incident_id = $1 ORDER BY created_at`,
+      [routeId(req)],
+    );
+    res.json({ plans: plans.rows });
+  } catch (err) { next(err); }
+});
 
 export default router;

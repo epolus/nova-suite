@@ -5,7 +5,8 @@ export type RecordLinkEntityType =
   | 'problem'
   | 'change'
   | 'configuration_item'
-  | 'asset';
+  | 'asset'
+  | 'knowledge';
 
 export type RecordLinkType = 'related' | 'parent' | 'duplicate';
 

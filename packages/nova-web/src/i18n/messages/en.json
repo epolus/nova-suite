@@ -12,6 +12,7 @@
       "save": "Save",
       "saving": "Saving...",
       "cancel": "Cancel",
+      "confirm": "Confirm",
       "close": "Close",
       "search": "Search",
       "clear": "Clear",
@@ -51,7 +52,8 @@
       "required": "Required",
       "loading": "Loading...",
       "noData": "No data found.",
-      "noResults": "No results found."
+      "noResults": "No results found.",
+      "outdated": "Outdated"
     },
     "roles": {
       "admin": "Admin",
@@ -348,13 +350,15 @@
       "onCall": "On-call",
       "majorIncidents": "Major incidents",
       "problems": "Problems",
+      "knownErrors": "Known Errors",
       "changes": "Changes",
       "improvements": "Improvements",
       "assets": "Assets",
       "releases": "Releases",
       "reports": "Reports",
       "cmdb": "CMDB",
-      "catalogDesigner": "Catalog Designer"
+      "catalogDesigner": "Catalog Designer",
+      "changeTasks": "Change Tasks"
     },
     "ess": {
       "home": "Home",
@@ -414,7 +418,8 @@
       "dataManagement": "Data Management",
       "theming": "Theming",
       "aiSettings": "AI Settings",
-      "status": "Status"
+      "status": "Status",
+      "incidentOperations": "Incident Operations"
     }
   },
   "auth": {
@@ -456,7 +461,10 @@
         "openChanges": "Open Changes",
         "openRequests": "Open Requests",
         "assignedToMe": "Assigned to Me",
-        "assignedHint": "Excludes resolved, closed, cancelled"
+        "assignedHint": "Excludes resolved, closed, cancelled",
+        "unassigned": "Unassigned",
+        "stale_incidents": "Not updated 7 days",
+        "aging_incidents": "Open older than 30 days"
       },
       "majorIncidents": {
         "activeTitle": "Active major incidents",
@@ -560,7 +568,10 @@
             "sla_breached": "SLA breached",
             "open_changes": "Open changes",
             "open_requests": "Open requests",
-            "assigned_to_me": "Assigned to me"
+            "assigned_to_me": "Assigned to me",
+            "unassigned": "Unassigned incidents",
+            "stale_incidents": "Not updated 7 days",
+            "aging_incidents": "Open older than 30 days"
           },
           "alert": {
             "major_incidents": "Active major incidents"
@@ -694,7 +705,8 @@
         "waitingForVendor": "Waiting for vendor",
         "waitingForChangeWindow": "Waiting for change window",
         "waitingForApproval": "Waiting for approval",
-        "waitingForDependency": "Waiting for dependency"
+        "waitingForDependency": "Waiting for dependency",
+        "waitingForProblem": "Waiting for problem"
       },
       "journalForm": {
         "addCommentWorkNote": "Add a comment or work note...",
@@ -722,13 +734,18 @@
       "bulk": {
         "assignGroup": "Assign Group",
         "closeIncidents": "Close Incidents",
-        "confirmClose": "Close {count} incidents?"
+        "confirmClose": "Close {count} incidents?",
+        "resolutionNotes": "Resolution notes",
+        "resolveIncidents": "Resolve incidents"
       },
       "filters": {
         "active": "Active",
         "all": "All",
         "assignedToMeActive": "Assigned to me active ×",
-        "slaBreachedActive": "SLA breached ×"
+        "slaBreachedActive": "SLA breached ×",
+        "unassignedActive": "Unassigned ×",
+        "staleActive": "Not updated 7 days ×",
+        "agingActive": "Open older than 30 days ×"
       },
       "tabs": {
         "conversation": "Conversation",
@@ -737,7 +754,45 @@
       },
       "searchPlaceholder": "Search by number, title, description, category...",
       "empty": "No incidents found.",
-      "emptySearch": "No incidents matching \"{query}\""
+      "emptySearch": "No incidents matching \"{query}\"",
+      "openedVia": "Opened via",
+      "company": "Company",
+      "allCompanies": "All companies",
+      "parentIncident": "Parent incident",
+      "restricted": "Restricted",
+      "reopenCount": "Reopen count",
+      "collaboration": "Collaboration",
+      "copyIncident": "Copy incident",
+      "copyIncidentConfirm": "This creates a new incident from {number}. Continue?",
+      "createChild": "Create child",
+      "createChildConfirm": "This creates a child incident of {number}. Continue?",
+      "createProblem": "Create problem",
+      "createChange": "Create change",
+      "createKnowledge": "Create knowledge",
+      "watchList": "Watch list",
+      "childIncidents": "Child incidents",
+      "sameCaller": "Same caller",
+      "emails": "Emails",
+      "channels": {
+        "phone": "Phone",
+        "walkIn": "Walk-in",
+        "email": "Email",
+        "ess": "ESS portal",
+        "chat": "Chat",
+        "monitoring": "Monitoring",
+        "catalog": "Catalog",
+        "api": "API",
+        "import": "Import"
+      },
+      "template": "Template",
+      "closeIncident": "Close incident",
+      "workNotesList": "Work notes list",
+      "duplicateOf": "Duplicate of",
+      "addWatcher": "Add watcher",
+      "communicateProblem": "Communicate problem fix",
+      "noArticleHelped": "No article helped",
+      "linkedKnowledge": "Linked knowledge",
+      "createdKnowledge": "Created knowledge article"
     },
     "requests": {
       "title": "Service Requests",
@@ -1028,7 +1083,37 @@
         "startReview": "Start Review",
         "close": "Close",
         "cancel": "Cancel"
-      }
+      },
+      "processProgress": "Process progress",
+      "processStep": "Step {current} of {total}",
+      "processTasks": "{closed}/{total} tasks closed",
+      "processCancelled": "Cancelled",
+      "processRejected": "Rejected",
+      "stages": {
+        "request": "Request",
+        "assessment": "Assessment",
+        "approval": "Approval",
+        "planning": "Planning",
+        "implementation": "Implementation",
+        "review": "Review"
+      },
+      "changeTasks": "Change tasks",
+      "taskPhases": {
+        "assessment": "Assessment",
+        "planning": "Planning",
+        "implementation": "Implementation",
+        "review": "Review"
+      },
+      "taskTitle": "Task title",
+      "taskDescription": "Description",
+      "addTask": "Add task",
+      "unassignedTask": "Unassigned",
+      "startTask": "Start",
+      "closeNotes": "Close notes",
+      "closeTask": "Close task",
+      "taskPendingPhase": "This task opens when the change reaches its phase.",
+      "noChangeTasks": "No change tasks yet.",
+      "taskSaveFailed": "Failed to save the change task"
     },
     "problems": {
       "title": "Problems",
@@ -1065,13 +1150,15 @@
       "howProblemResolved": "How was the problem resolved?",
       "selectAssignmentGroup": "Select assignment group...",
       "affectedCi": "Affected CI",
+      "searchCi": "Search CI...",
       "noCi": "— No CI —",
       "reportedBy": "Reported By",
       "lastUpdated": "Last Updated",
       "tabs": {
         "incidents": "Incidents ({count})",
         "tasks": "Tasks ({count})",
-        "knownErrors": "Known Errors ({count})"
+        "knownErrors": "Known Errors ({count})",
+        "changes": "Changes ({count})"
       },
       "searchIncidentsPlaceholder": "Search incidents by number/title...",
       "noLinkedIncidents": "No linked incidents.",
@@ -1091,8 +1178,57 @@
       "noKnownErrors": "No known errors yet.",
       "searchKbArticlePlaceholder": "Search KB article to link...",
       "linkedKbArticle": "KB article",
+      "createKnowledge": "Create knowledge",
       "linkKbArticle": "Link KB article",
       "unlinkKbArticle": "Unlink",
+      "lifecycle": "Lifecycle",
+      "lifecycleFailed": "Failed to update problem lifecycle.",
+      "communicateWorkaround": "Communicate workaround",
+      "communicateFix": "Communicate fix",
+      "relatedChanges": "Related changes",
+      "createChange": "Create change",
+      "createEmergencyChange": "Create emergency change",
+      "noRelatedChanges": "No related changes.",
+      "activityJournal": "Activity",
+      "journalPlaceholder": "Add a work note...",
+      "journalWorkNote": "Work note",
+      "journalComment": "Comment",
+      "journalPost": "Post",
+      "journalFailed": "Failed to update the journal.",
+      "noActivity": "No activity yet.",
+      "resolutionCode": "Resolution code",
+      "duplicateOf": "Duplicate of",
+      "riskReasonPlaceholder": "Why is the risk accepted?",
+      "cancelReasonPlaceholder": "Why is this problem cancelled?",
+      "searchDuplicatePlaceholder": "Search for the surviving problem...",
+      "causeNotes": "Cause notes",
+      "proposedFix": "Proposed fix",
+      "copyAnalysis": "Copy analysis to problem",
+      "knownErrorDatabase": "Known Errors",
+      "knownErrorDatabaseDescription": "Search known errors by symptom, CI, cause, or workaround.",
+      "knownErrorSearchPlaceholder": "Search symptoms, workaround, CI, or problem...",
+      "activeKnownErrorsOnly": "Active only",
+      "knownErrorLoadFailed": "Failed to load known errors.",
+      "noKnownErrorMatches": "No known errors match this search.",
+      "actions": {
+        "confirm": "Confirm",
+        "identify_root_cause": "Identify root cause",
+        "mark_known_error": "Mark known error",
+        "start_fix": "Start fix",
+        "resolve": "Resolve",
+        "complete": "Close",
+        "cancel": "Cancel",
+        "accept_risk": "Accept risk",
+        "duplicate": "Mark duplicate",
+        "reanalyze": "Re-analyze",
+        "resolve_related_incidents": "Resolve related incidents"
+      },
+      "resolutionCodes": {
+        "fix_applied": "Fix Applied",
+        "risk_accepted": "Risk Accepted",
+        "duplicate": "Duplicate",
+        "canceled": "Canceled"
+      },
       "createFromRecurring": "Create from recurring",
       "recurrenceDescription": "Open incidents that share a CI or service and have similar titles. Select a cluster to create a problem with those incidents linked.",
       "recurrenceLastScan": "Last scan {when}",
@@ -1109,13 +1245,16 @@
         "fixInProgress": "Fix In Progress",
         "resolved": "Resolved",
         "closed": "Closed",
-        "knownError": "Known Error"
+        "knownError": "Known Error",
+        "cancelled": "Cancelled"
       },
       "taskTypes": {
         "investigate": "Investigate",
         "analyze": "Analyze",
         "test": "Test",
-        "document": "Document"
+        "document": "Document",
+        "rca": "Root Cause Analysis",
+        "general": "General"
       },
       "taskStatuses": {
         "pending": "Pending",
@@ -1184,7 +1323,43 @@
         "image": "Upload image",
         "attach": "Upload attachment",
         "horizontalRule": "Horizontal rule"
-      }
+      },
+      "knowledgeBases": "Knowledge bases",
+      "allKnowledgeBases": "All knowledge bases",
+      "knowledgeBase": "Knowledge base",
+      "template": "Template",
+      "templateStandard": "Standard",
+      "templateHowTo": "How To",
+      "templateFaq": "FAQ",
+      "templateKcs": "KCS",
+      "ownerGroup": "Owner group",
+      "validTo": "Valid to",
+      "featured": "Featured",
+      "feedback": "Feedback",
+      "resolveFeedback": "Resolve",
+      "feedbackPlaceholder": "Optional comment",
+      "addComment": "Add comment",
+      "flagArticle": "Flag incorrect content",
+      "author": "Author",
+      "recall": "Recall",
+      "republish": "Republish",
+      "usageViews": "Views",
+      "usageHelpful": "Helpful",
+      "usageGaps": "Open gaps",
+      "usageEmptySearches": "Empty searches (30d)",
+      "usagePublished": "Published",
+      "usageDraft": "Drafts",
+      "usageUnviewed": "Published with no views",
+      "knowledgeGaps": "Knowledge gaps",
+      "createFromGap": "Create article",
+      "closeGap": "Close gap",
+      "openArticle": "Open article",
+      "feedbackQueue": "Open feedback",
+      "sortUpdated": "Recently updated",
+      "sortViews": "Most viewed",
+      "sortRelevance": "Relevance",
+      "previousPage": "Previous",
+      "nextPage": "Next"
     },
     "assets": {
       "title": "Assets",
@@ -1610,7 +1785,122 @@
       "title": "Administration",
       "users": "Manage users, roles, and organizational structure.",
       "assignmentGroups": "Manage assignment groups and memberships.",
-      "theming": "Customize branding, light theme, and dark theme colors.",
+      "theming": {
+        "title": "Theming & Branding",
+        "description": "Customize the look and feel of your Nova Suite instance.",
+        "applicationIdentity": "Application Identity",
+        "appName": "Application Name",
+        "appNameHint": "Shown in the sidebar header and login page",
+        "appNamePlaceholder": "Nova Suite",
+        "subtitle": "Subtitle",
+        "subtitleHint": "Displayed below the app name",
+        "subtitlePlaceholder": "Service Management",
+        "catalogCurrency": "Catalog Currency",
+        "catalogCurrencyHint": "Currency code used to display service item prices (for example: USD, EUR, CHF)",
+        "catalogCurrencyPlaceholder": "USD",
+        "logo": "Logo",
+        "logoAlt": "Logo",
+        "logoHint": "Upload a logo (PNG, JPG, SVG). Recommended size: 200x200px or larger.",
+        "uploadLogo": "Upload Logo",
+        "removeLogo": "Remove",
+        "uploading": "Uploading...",
+        "presetsTitle": "Color presets",
+        "presetsHint": "Apply a starting palette to the color fields below. App name, logo, and currency are unchanged. Click Save to keep the changes.",
+        "presets": {
+          "nova": {
+            "name": "Nova",
+            "description": "Indigo accents on a cool slate canvas"
+          },
+          "ocean": {
+            "name": "Ocean",
+            "description": "Teal accents with a soft sky canvas"
+          },
+          "mist": {
+            "name": "Mist",
+            "description": "Soft periwinkle accents on a calm cool canvas"
+          },
+          "sunset": {
+            "name": "Sunset",
+            "description": "Warm orange accents on stone gray"
+          },
+          "slate": {
+            "name": "Slate",
+            "description": "Neutral blue-gray with stronger borders"
+          }
+        },
+        "colorsTitle": "Colors",
+        "darkModeColors": "Dark Mode Colors",
+        "darkModeHint": "These colors are used when users enable dark mode with the toggle switch.",
+        "resetDarkDefaults": "Reset dark defaults",
+        "defaultAppName": "Nova Suite",
+        "defaultSubtitle": "Service Management",
+        "preview": "Preview",
+        "loginPageBackground": "Login page background",
+        "buttonPreview": "Button preview",
+        "primaryButton": "Primary Button",
+        "darkModePreview": "Dark mode preview",
+        "incidentInsights": "Incident Insights",
+        "similarIncidents": "Similar incidents and knowledge suggestions in dark mode.",
+        "exampleInputSurface": "Example input surface",
+        "previewNav": {
+          "dashboard": "Dashboard",
+          "myTodo": "My Todo",
+          "incidents": "Incidents"
+        },
+        "colors": {
+          "primaryColor": {
+            "label": "Primary Color",
+            "description": "Buttons, active nav items, links, and accents"
+          },
+          "sidebarBg": {
+            "label": "Sidebar Background",
+            "description": "Main sidebar background color"
+          },
+          "sidebarActiveBg": {
+            "label": "Sidebar Active Item",
+            "description": "Background for the active navigation item"
+          },
+          "contentBg": {
+            "label": "Page Background",
+            "description": "Main content area background color"
+          },
+          "loginBgFrom": {
+            "label": "Login Background (Start)",
+            "description": "Gradient start color for the login page"
+          },
+          "loginBgTo": {
+            "label": "Login Background (End)",
+            "description": "Gradient end color for the login page"
+          },
+          "darkContentBg": {
+            "label": "Dark Content Background",
+            "description": "Main application background in dark mode"
+          },
+          "darkSurfaceBg": {
+            "label": "Dark Surface",
+            "description": "Cards, modals, and white panels in dark mode"
+          },
+          "darkMutedBg": {
+            "label": "Dark Muted Background",
+            "description": "Inputs and neutral subtle backgrounds"
+          },
+          "darkBorderColor": {
+            "label": "Dark Border Color",
+            "description": "Borders and dividers in dark mode"
+          },
+          "darkTextPrimary": {
+            "label": "Dark Primary Text",
+            "description": "Main text color in dark mode"
+          },
+          "darkTextMuted": {
+            "label": "Dark Muted Text",
+            "description": "Secondary labels and helper text"
+          }
+        },
+        "saved": "Changes saved and applied!",
+        "saveFailed": "Failed to save theme settings",
+        "resetDefaults": "Reset to defaults"
+      },
       "imports": "Import and synchronize external data.",
       "companies": {
         "title": "Companies",
@@ -1896,7 +2186,10 @@
           "modelSummaryTask": "{name} for {group}",
           "modelSummaryCi": "Then create a CI and assign it to the requester",
           "modelSummaryAsset": "Then create an asset and assign it to the requester",
-          "openFulfillmentModels": "Edit fulfillment models"
+          "openFulfillmentModels": "Edit fulfillment models",
+          "createsIncident": "Create incident from this catalog item",
+          "incidentTemplate": "Incident template",
+          "incidentTemplatePlaceholder": "No template"
         }
       },
       "emailTemplates": {
@@ -1920,7 +2213,7 @@
       },
       "checklists": {
         "title": "Checklists",
-        "description": "Templates applied to incidents and changes. Required items must be completed before resolve or mark implemented.",
+        "description": "Description",
         "add": "New template",
         "createTitle": "New checklist template",
         "editTitle": "Edit checklist template",
@@ -1928,7 +2221,6 @@
         "entityType": "Applies to",
         "entityIncident": "Incident",
         "entityChange": "Change",
-        "description": "Description",
         "active": "Active",
         "inactive": "Inactive",
         "items": "Items",
@@ -2558,16 +2850,40 @@
           "p5": "P5 – Planning"
         },
         "warningActions": {
-          "notifyAssignee": { "label": "Notify Assignee", "description": "Send notification to the assigned person" },
-          "notifyGroupManager": { "label": "Notify Group Manager", "description": "Alert the assignment group manager" },
-          "autoAssign": { "label": "Auto-Assign", "description": "Automatically assign to an available agent if unassigned" }
+          "notifyAssignee": {
+            "label": "Notify Assignee",
+            "description": "Send notification to the assigned person"
+          },
+          "notifyGroupManager": {
+            "label": "Notify Group Manager",
+            "description": "Alert the assignment group manager"
+          },
+          "autoAssign": {
+            "label": "Auto-Assign",
+            "description": "Automatically assign to an available agent if unassigned"
+          }
         },
         "breachActions": {
-          "escalatePriority": { "label": "Escalate Priority", "description": "Increase priority by one level (e.g. P3 → P2)" },
-          "notifyAssignee": { "label": "Notify Assignee", "description": "Send breach notification to the assigned person" },
-          "notifyGroupManager": { "label": "Notify Group Manager", "description": "Alert the assignment group manager about the breach" },
-          "reassign": { "label": "Reassign", "description": "Reassign to a different agent or group" },
-          "notifyRequester": { "label": "Notify Requester", "description": "Inform the requester about the SLA breach" }
+          "escalatePriority": {
+            "label": "Escalate Priority",
+            "description": "Increase priority by one level (e.g. P3 → P2)"
+          },
+          "notifyAssignee": {
+            "label": "Notify Assignee",
+            "description": "Send breach notification to the assigned person"
+          },
+          "notifyGroupManager": {
+            "label": "Notify Group Manager",
+            "description": "Alert the assignment group manager about the breach"
+          },
+          "reassign": {
+            "label": "Reassign",
+            "description": "Reassign to a different agent or group"
+          },
+          "notifyRequester": {
+            "label": "Notify Requester",
+            "description": "Inform the requester about the SLA breach"
+          }
         },
         "form": {
           "newTitle": "New SLA Definition",
@@ -2682,7 +2998,24 @@
         "riskWeightLabel": "Weight {weight}",
         "sortOrderLabel": "Order {order}",
         "addRiskQuestion": "Add Question",
-        "deactivate": "Deactivate"
+        "deactivate": "Deactivate",
+        "editTemplate": "Edit",
+        "saveTemplate": "Save template",
+        "cancelEdit": "Cancel",
+        "taskTemplateCount": "{count, plural, one {# phase task} other {# phase tasks}}",
+        "taskPhases": {
+          "assessment": "Assessment",
+          "planning": "Planning",
+          "implementation": "Implementation",
+          "review": "Review"
+        },
+        "taskTitlePlaceholder": "Task title",
+        "addTaskTemplate": "Add phase task",
+        "moveTaskUp": "Move up",
+        "removeTask": "Remove",
+        "moveTaskDown": "Move down",
+        "anyAssignmentGroup": "Any assignment group",
+        "taskDescriptionPlaceholder": "Task description"
       },
       "knowledgeWorkflows": {
         "title": "Knowledge Approval Workflows",
@@ -2710,7 +3043,25 @@
         "saveChanges": "Save Changes",
         "selectWorkflowHint": "Select a workflow or create a new one.",
         "confirmDeleteWorkflow": "Delete this workflow?",
-        "confirmDeleteCategory": "Delete this category?"
+        "confirmDeleteCategory": "Delete this category?",
+        "basesSection": "Knowledge bases",
+        "newBase": "+ New",
+        "noBases": "No knowledge bases yet.",
+        "audienceCompany": "Audience company",
+        "allCompanies": "All companies",
+        "readGroup": "Read group",
+        "contributeGroup": "Contribute group",
+        "none": "None",
+        "createBase": "Create knowledge base",
+        "saveBase": "Save knowledge base",
+        "selectBaseHint": "Select a knowledge base or create a new one.",
+        "knowledgeBase": "Knowledge base",
+        "allKnowledgeBases": "All knowledge bases",
+        "runbooksSection": "Service runbooks",
+        "service": "Service",
+        "article": "Article",
+        "addRunbook": "Add runbook",
+        "noRunbooks": "No runbooks linked."
       },
       "notificationConfig": {
         "title": "Notification Workflow Configuration",
@@ -3336,71 +3687,6 @@
         "deflectThresholdHelp": "Value from 0 to 1. Auto-deflect runs only when KB match confidence meets this threshold.",
         "saved": "Settings saved"
       },
-      "theming": {
-        "title": "Theming & Branding",
-        "description": "Customize the look and feel of your Nova Suite instance.",
-        "applicationIdentity": "Application Identity",
-        "appName": "Application Name",
-        "appNameHint": "Shown in the sidebar header and login page",
-        "appNamePlaceholder": "Nova Suite",
-        "subtitle": "Subtitle",
-        "subtitleHint": "Displayed below the app name",
-        "subtitlePlaceholder": "Service Management",
-        "catalogCurrency": "Catalog Currency",
-        "catalogCurrencyHint": "Currency code used to display service item prices (for example: USD, EUR, CHF)",
-        "catalogCurrencyPlaceholder": "USD",
-        "logo": "Logo",
-        "logoAlt": "Logo",
-        "logoHint": "Upload a logo (PNG, JPG, SVG). Recommended size: 200x200px or larger.",
-        "uploadLogo": "Upload Logo",
-        "removeLogo": "Remove",
-        "uploading": "Uploading...",
-        "presetsTitle": "Color presets",
-        "presetsHint": "Apply a starting palette to the color fields below. App name, logo, and currency are unchanged. Click Save to keep the changes.",
-        "presets": {
-          "nova": { "name": "Nova", "description": "Indigo accents on a cool slate canvas" },
-          "ocean": { "name": "Ocean", "description": "Teal accents with a soft sky canvas" },
-          "mist": { "name": "Mist", "description": "Soft periwinkle accents on a calm cool canvas" },
-          "sunset": { "name": "Sunset", "description": "Warm orange accents on stone gray" },
-          "slate": { "name": "Slate", "description": "Neutral blue-gray with stronger borders" }
-        },
-        "colorsTitle": "Colors",
-        "darkModeColors": "Dark Mode Colors",
-        "darkModeHint": "These colors are used when users enable dark mode with the toggle switch.",
-        "resetDarkDefaults": "Reset dark defaults",
-        "defaultAppName": "Nova Suite",
-        "defaultSubtitle": "Service Management",
-        "preview": "Preview",
-        "loginPageBackground": "Login page background",
-        "buttonPreview": "Button preview",
-        "primaryButton": "Primary Button",
-        "darkModePreview": "Dark mode preview",
-        "incidentInsights": "Incident Insights",
-        "similarIncidents": "Similar incidents and knowledge suggestions in dark mode.",
-        "exampleInputSurface": "Example input surface",
-        "previewNav": {
-          "dashboard": "Dashboard",
-          "myTodo": "My Todo",
-          "incidents": "Incidents"
-        },
-        "colors": {
-          "primaryColor": { "label": "Primary Color", "description": "Buttons, active nav items, links, and accents" },
-          "sidebarBg": { "label": "Sidebar Background", "description": "Main sidebar background color" },
-          "sidebarActiveBg": { "label": "Sidebar Active Item", "description": "Background for the active navigation item" },
-          "contentBg": { "label": "Page Background", "description": "Main content area background color" },
-          "loginBgFrom": { "label": "Login Background (Start)", "description": "Gradient start color for the login page" },
-          "loginBgTo": { "label": "Login Background (End)", "description": "Gradient end color for the login page" },
-          "darkContentBg": { "label": "Dark Content Background", "description": "Main application background in dark mode" },
-          "darkSurfaceBg": { "label": "Dark Surface", "description": "Cards, modals, and white panels in dark mode" },
-          "darkMutedBg": { "label": "Dark Muted Background", "description": "Inputs and neutral subtle backgrounds" },
-          "darkBorderColor": { "label": "Dark Border Color", "description": "Borders and dividers in dark mode" },
-          "darkTextPrimary": { "label": "Dark Primary Text", "description": "Main text color in dark mode" },
-          "darkTextMuted": { "label": "Dark Muted Text", "description": "Secondary labels and helper text" }
-        },
-        "saved": "Changes saved and applied!",
-        "saveFailed": "Failed to save theme settings",
-        "resetDefaults": "Reset to defaults"
-      },
       "userDetail": {
         "createTitle": "Create User",
         "editTitle": "Edit User",
@@ -3583,6 +3869,34 @@
         "createGroup": "Create Group",
         "saveChanges": "Save Changes",
         "errorOccurred": "An error occurred"
+      },
+      "incidentOperations": {
+        "title": "Incident Operations",
+        "description": "Priority matrix, assignment rules, templates, and inactivity settings.",
+        "priorityMatrix": "Priority matrix",
+        "saveMatrix": "Save matrix",
+        "assignmentRules": "Assignment rules",
+        "ruleName": "Rule name",
+        "assignmentGroup": "Assignment group",
+        "addRule": "Add rule",
+        "templates": "Incident templates",
+        "templateName": "Template name",
+        "addTemplate": "Add template",
+        "settings": "Inactivity and strikes",
+        "saveSettings": "Save settings",
+        "anyPriority": "Any priority",
+        "templateTitle": "Template title",
+        "triggerRules": "Major incident trigger rules",
+        "propose": "Propose",
+        "promote": "Promote",
+        "strikeCount": "Strike count",
+        "strikeWaitDays": "Strike wait days",
+        "inactivityHours": "Inactivity hours",
+        "anyCategory": "Any category",
+        "anyService": "Any service",
+        "anyCompany": "Any company",
+        "anyCi": "Any CI",
+        "anyChannel": "Any channel"
       }
     },
     "majorIncidents": {
@@ -3660,7 +3974,14 @@
         "resolutionSummaryLabel": "Resolution summary",
         "resolutionSummaryPlaceholder": "Root cause, fix, verification…",
         "submitting": "Submitting…",
-        "linking": "Linking…"
+        "linking": "Linking…",
+        "demote": "Demote",
+        "onCall": "On-call",
+        "noOnCall": "Nobody is on call for the assigned team.",
+        "commPlans": "Communication plans",
+        "noCommPlans": "No communication plans yet.",
+        "addCommPlan": "Add communication plan",
+        "defaultCommPlan": "Stakeholder updates"
       },
       "postmortem": {
         "title": "Postmortem",
@@ -3785,12 +4106,45 @@
       "groupsDescription": "Work items assigned to your assignment groups.",
       "searchPlaceholder": "Search by number, title, description...",
       "emptySearch": "No incidents matching \"{query}\"",
+      "emptySearchGeneric": "No items matching \"{query}\"",
       "emptyMe": "No open incidents assigned to you.",
       "emptyGroup": "No open incidents in your groups.",
+      "emptyChangesMe": "No open changes assigned to you.",
+      "emptyChangesGroup": "No open changes in your groups.",
+      "emptyApprovalsMe": "No approvals waiting for you.",
+      "emptyApprovalsGroup": "No group approvals waiting.",
+      "emptyProblemsMe": "No open problems assigned to you.",
+      "emptyProblemsGroup": "No open problems in your groups.",
+      "emptyProblemTasksMe": "No open problem tasks assigned to you.",
+      "emptyProblemTasksGroup": "No open problem tasks in your groups.",
+      "emptyMajorMe": "No open major incidents where you are a participant.",
+      "emptyMajorGroup": "No open major incidents assigned to your groups.",
+      "emptyImprovements": "No open improvements you own.",
+      "emptyReleases": "No open releases you own.",
+      "allCaughtUp": "All caught up",
+      "allCaughtUpHint": "Nothing in your queue needs attention right now.",
+      "loadFailed": "Could not load this queue.",
+      "retry": "Retry",
+      "waitingSince": "Waiting since {date}",
       "unassigned": "Unassigned",
       "tabs": {
         "incidents": "Incidents",
-        "requestTasks": "Request Tasks"
+        "requestTasks": "Request Tasks",
+        "changes": "Changes",
+        "changeTasks": "Change Tasks",
+        "approvals": "Approvals",
+        "problems": "Problems",
+        "problemTasks": "Problem Tasks",
+        "majorIncidents": "Major Incidents",
+        "improvements": "Improvements",
+        "releases": "Releases"
+      },
+      "columns": {
+        "sla": "SLA",
+        "due": "Due",
+        "scheduled": "Scheduled",
+        "problem": "Problem",
+        "declared": "Declared"
       },
       "filters": {
         "allOpen": "All Open"
@@ -4091,7 +4445,60 @@
       "titleRequired": "Title is required",
       "assignmentGroupRequired": "Assignment group is required",
       "selectAssignmentGroup": "Select an assignment group",
-      "createFailed": "Could not create the incident"
+      "createFailed": "Could not create the incident",
+      "openedVia": "Opened via",
+      "company": "Company",
+      "channels": {
+        "phone": "Phone",
+        "walkIn": "Walk-in",
+        "email": "Email",
+        "ess": "ESS portal",
+        "chat": "Chat",
+        "monitoring": "Monitoring",
+        "catalog": "Catalog",
+        "api": "API",
+        "import": "Import"
+      }
+    },
+    "changeTasks": {
+      "title": "Change Tasks",
+      "description": "Open change tasks assigned to you or your groups.",
+      "searchPlaceholder": "Search by task, change number, or title...",
+      "empty": "No change tasks match this view.",
+      "emptySearch": "No change tasks matching \"{query}\"",
+      "loadFailed": "Failed to load change tasks",
+      "unassigned": "Unassigned",
+      "assignToMe": "Assign to me",
+      "scopes": {
+        "assigned_to_me": "Mine",
+        "my_groups": "My groups",
+        "all": "All"
+      },
+      "filters": {
+        "active": "Active",
+        "all": "All"
+      },
+      "columns": {
+        "number": "Number",
+        "task": "Task",
+        "phase": "Phase",
+        "status": "Status",
+        "change": "Change",
+        "changeTitle": "Change title",
+        "group": "Group",
+        "assignedTo": "Assigned to",
+        "updated": "Updated"
+      },
+      "detailTitle": "Change Task",
+      "detailDescription": "Task detail",
+      "taskNotFound": "Change task not found",
+      "taskNumber": "Task {number}",
+      "backToChangeTasks": "Back to Change Tasks",
+      "openChange": "Open Change",
+      "changeContext": "Change",
+      "changeStatus": "Change status",
+      "taskDetails": "Task details",
+      "completed": "Completed"
     }
   },
   "components": {
@@ -4197,7 +4604,8 @@
         "problem": "Problem",
         "change": "Change",
         "configuration_item": "Configuration item",
-        "asset": "Asset"
+        "asset": "Asset",
+        "knowledge": "Knowledge"
       },
       "linkTypes": {
         "related": "Related",
@@ -4457,71 +4865,272 @@
         "record": "Record"
       },
       "commandDefs": {
-        "inc": { "label": "Incidents", "description": "Search only incidents" },
-        "chg": { "label": "Changes", "description": "Search only changes" },
-        "prb": { "label": "Problems", "description": "Search only problems" },
-        "kb": { "label": "Knowledge", "description": "Search only knowledge articles" },
-        "ci": { "label": "CMDB", "description": "Search only configuration items" },
-        "cat": { "label": "Services", "description": "Search only catalog services" },
-        "help": { "label": "Help", "description": "Show all available commands" }
+        "inc": {
+          "label": "Incidents",
+          "description": "Search only incidents"
+        },
+        "chg": {
+          "label": "Changes",
+          "description": "Search only changes"
+        },
+        "prb": {
+          "label": "Problems",
+          "description": "Search only problems"
+        },
+        "kb": {
+          "label": "Knowledge",
+          "description": "Search only knowledge articles"
+        },
+        "ci": {
+          "label": "CMDB",
+          "description": "Search only configuration items"
+        },
+        "cat": {
+          "label": "Services",
+          "description": "Search only catalog services"
+        },
+        "help": {
+          "label": "Help",
+          "description": "Show all available commands"
+        }
       },
       "nav": {
-        "dashboard": { "title": "Dashboard", "subtitle": "Home overview" },
-        "myTodo": { "title": "My Todo", "subtitle": "Tasks assigned to me" },
-        "workbench": { "title": "Workbench", "subtitle": "Agent console" },
-        "myGroups": { "title": "My Groups", "subtitle": "Incidents from my groups" },
-        "catalog": { "title": "Service Catalog", "subtitle": "Browse available services" },
-        "knowledge": { "title": "Knowledge Base", "subtitle": "Browse and author articles" },
-        "requests": { "title": "Requests", "subtitle": "Service requests" },
-        "requestTasks": { "title": "Request Tasks", "subtitle": "Fulfillment tasks" },
-        "incidents": { "title": "Incidents", "subtitle": "All incidents" },
-        "alerts": { "title": "Alerts", "subtitle": "Event management" },
-        "onCall": { "title": "On-call", "subtitle": "Rota and coverage" },
-        "majorIncidents": { "title": "Major Incidents", "subtitle": "Major incident management" },
-        "problems": { "title": "Problems", "subtitle": "Problem management" },
-        "changes": { "title": "Changes", "subtitle": "Change management" },
-        "improvements": { "title": "Improvements", "subtitle": "Continual improvement" },
-        "assets": { "title": "Assets", "subtitle": "Asset management" },
-        "releases": { "title": "Releases", "subtitle": "Release management" },
-        "reports": { "title": "Reports", "subtitle": "Reporting and analytics" },
-        "cmdb": { "title": "CMDB", "subtitle": "Configuration items" },
-        "adminUsers": { "title": "Manage Users", "subtitle": "Admin · Organization" },
-        "adminDepartments": { "title": "Manage Departments", "subtitle": "Admin · Organization" },
-        "adminCostCenters": { "title": "Cost Centers", "subtitle": "Admin · Organization" },
-        "adminCompanies": { "title": "Manage Companies", "subtitle": "Admin · Organization" },
-        "adminLocations": { "title": "Manage Locations", "subtitle": "Admin · Organization" },
-        "adminRoles": { "title": "Roles", "subtitle": "Admin · Organization" },
-        "adminAssignmentGroups": { "title": "Manage Assignment Groups", "subtitle": "Admin · Organization" },
-        "adminServices": { "title": "Services", "subtitle": "Admin · Service Catalog" },
-        "adminCategories": { "title": "Categories", "subtitle": "Admin · Service Catalog" },
-        "adminServiceItems": { "title": "Service Items", "subtitle": "Admin · Service Catalog" },
-        "adminFulfillmentModels": { "title": "Fulfillment Models", "subtitle": "Admin · Service Catalog" },
-        "adminCatalogTasks": { "title": "Catalog Tasks", "subtitle": "Admin · Service Catalog" },
-        "adminProcesses": { "title": "Processes", "subtitle": "Admin · Process & Automation" },
-        "adminIncidentClassification": { "title": "Incident Classification", "subtitle": "Admin · Process & Automation" },
-        "adminCustomFields": { "title": "Custom Fields", "subtitle": "Admin · Process & Automation" },
-        "adminSlaConfig": { "title": "SLA Configuration", "subtitle": "Admin · Process & Automation" },
-        "adminBusinessCalendars": { "title": "Business Calendars", "subtitle": "Admin · Process & Automation" },
-        "adminNotificationConfig": { "title": "Notification Workflows", "subtitle": "Admin · Process & Automation" },
-        "adminAlertDefinitions": { "title": "Alert Definitions", "subtitle": "Admin · Process & Automation" },
-        "adminInboundEmail": { "title": "Inbound Email", "subtitle": "Admin · Process & Automation" },
-        "adminEmailTemplates": { "title": "Email Templates", "subtitle": "Admin · Process & Automation" },
-        "adminChecklists": { "title": "Checklists", "subtitle": "Admin · Process & Automation" },
-        "adminNotificationDeliveries": { "title": "Notification Deliveries", "subtitle": "Admin · Process & Automation" },
-        "adminChangeManagement": { "title": "Change Management Config", "subtitle": "Admin · Process & Automation" },
-        "adminKnowledgeWorkflows": { "title": "Knowledge Workflows", "subtitle": "Admin · Process & Automation" },
-        "adminWorkflows": { "title": "Workflows", "subtitle": "Admin · Process & Automation" },
-        "adminWorkflowEditor": { "title": "Workflow Editor", "subtitle": "Admin · Process & Automation" },
-        "adminCiClasses": { "title": "Open CMDB Class Manager", "subtitle": "Admin · CMDB" },
-        "adminDataSources": { "title": "Data Sources", "subtitle": "Admin · Data & Integration" },
-        "adminCredentials": { "title": "Credentials", "subtitle": "Admin · Data & Integration" },
-        "adminConfigPackages": { "title": "Config Packages", "subtitle": "Admin · Data & Integration" },
-        "adminServiceNowMigration": { "title": "ServiceNow Migration", "subtitle": "Admin · Data & Integration" },
-        "adminImport": { "title": "Import Data", "subtitle": "Admin · Data & Integration" },
-        "adminDataManagement": { "title": "Data Management", "subtitle": "Admin · Data & Integration" },
-        "adminSystemStatus": { "title": "System Status", "subtitle": "Admin · System" },
-        "adminTheming": { "title": "Theming & Branding", "subtitle": "Admin · System" },
-        "adminAiSettings": { "title": "AI Settings", "subtitle": "Admin · System" }
+        "dashboard": {
+          "title": "Dashboard",
+          "subtitle": "Home overview"
+        },
+        "myTodo": {
+          "title": "My Todo",
+          "subtitle": "Tasks assigned to me"
+        },
+        "workbench": {
+          "title": "Workbench",
+          "subtitle": "Agent console"
+        },
+        "myGroups": {
+          "title": "My Groups",
+          "subtitle": "Work sitting in my groups"
+        },
+        "catalog": {
+          "title": "Service Catalog",
+          "subtitle": "Browse available services"
+        },
+        "knowledge": {
+          "title": "Knowledge Base",
+          "subtitle": "Browse and author articles"
+        },
+        "requests": {
+          "title": "Requests",
+          "subtitle": "Service requests"
+        },
+        "requestTasks": {
+          "title": "Request Tasks",
+          "subtitle": "Fulfillment tasks"
+        },
+        "incidents": {
+          "title": "Incidents",
+          "subtitle": "All incidents"
+        },
+        "alerts": {
+          "title": "Alerts",
+          "subtitle": "Event management"
+        },
+        "onCall": {
+          "title": "On-call",
+          "subtitle": "Rota and coverage"
+        },
+        "majorIncidents": {
+          "title": "Major Incidents",
+          "subtitle": "Major incident management"
+        },
+        "problems": {
+          "title": "Problems",
+          "subtitle": "Problem management"
+        },
+        "knownErrors": {
+          "title": "Known Errors",
+          "subtitle": "Known error database"
+        },
+        "changes": {
+          "title": "Changes",
+          "subtitle": "Change management"
+        },
+        "improvements": {
+          "title": "Improvements",
+          "subtitle": "Continual improvement"
+        },
+        "assets": {
+          "title": "Assets",
+          "subtitle": "Asset management"
+        },
+        "releases": {
+          "title": "Releases",
+          "subtitle": "Release management"
+        },
+        "reports": {
+          "title": "Reports",
+          "subtitle": "Reporting and analytics"
+        },
+        "cmdb": {
+          "title": "CMDB",
+          "subtitle": "Configuration items"
+        },
+        "adminUsers": {
+          "title": "Manage Users",
+          "subtitle": "Admin · Organization"
+        },
+        "adminDepartments": {
+          "title": "Manage Departments",
+          "subtitle": "Admin · Organization"
+        },
+        "adminCostCenters": {
+          "title": "Cost Centers",
+          "subtitle": "Admin · Organization"
+        },
+        "adminCompanies": {
+          "title": "Manage Companies",
+          "subtitle": "Admin · Organization"
+        },
+        "adminLocations": {
+          "title": "Manage Locations",
+          "subtitle": "Admin · Organization"
+        },
+        "adminRoles": {
+          "title": "Roles",
+          "subtitle": "Admin · Organization"
+        },
+        "adminAssignmentGroups": {
+          "title": "Manage Assignment Groups",
+          "subtitle": "Admin · Organization"
+        },
+        "adminServices": {
+          "title": "Services",
+          "subtitle": "Admin · Service Catalog"
+        },
+        "adminCategories": {
+          "title": "Categories",
+          "subtitle": "Admin · Service Catalog"
+        },
+        "adminServiceItems": {
+          "title": "Service Items",
+          "subtitle": "Admin · Service Catalog"
+        },
+        "adminFulfillmentModels": {
+          "title": "Fulfillment Models",
+          "subtitle": "Admin · Service Catalog"
+        },
+        "adminCatalogTasks": {
+          "title": "Catalog Tasks",
+          "subtitle": "Admin · Service Catalog"
+        },
+        "adminProcesses": {
+          "title": "Processes",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminIncidentClassification": {
+          "title": "Incident Classification",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminIncidentOperations": {
+          "title": "Incident Operations",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminCustomFields": {
+          "title": "Custom Fields",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminSlaConfig": {
+          "title": "SLA Configuration",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminBusinessCalendars": {
+          "title": "Business Calendars",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminNotificationConfig": {
+          "title": "Notification Workflows",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminAlertDefinitions": {
+          "title": "Alert Definitions",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminInboundEmail": {
+          "title": "Inbound Email",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminEmailTemplates": {
+          "title": "Email Templates",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminChecklists": {
+          "title": "Checklists",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminNotificationDeliveries": {
+          "title": "Notification Deliveries",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminChangeManagement": {
+          "title": "Change Management Config",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminKnowledgeWorkflows": {
+          "title": "Knowledge Workflows",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminWorkflows": {
+          "title": "Workflows",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminWorkflowEditor": {
+          "title": "Workflow Editor",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminCiClasses": {
+          "title": "Open CMDB Class Manager",
+          "subtitle": "Admin · CMDB"
+        },
+        "adminDataSources": {
+          "title": "Data Sources",
+          "subtitle": "Admin · Data & Integration"
+        },
+        "adminCredentials": {
+          "title": "Credentials",
+          "subtitle": "Admin · Data & Integration"
+        },
+        "adminConfigPackages": {
+          "title": "Config Packages",
+          "subtitle": "Admin · Data & Integration"
+        },
+        "adminServiceNowMigration": {
+          "title": "ServiceNow Migration",
+          "subtitle": "Admin · Data & Integration"
+        },
+        "adminImport": {
+          "title": "Import Data",
+          "subtitle": "Admin · Data & Integration"
+        },
+        "adminDataManagement": {
+          "title": "Data Management",
+          "subtitle": "Admin · Data & Integration"
+        },
+        "adminSystemStatus": {
+          "title": "System Status",
+          "subtitle": "Admin · System"
+        },
+        "adminTheming": {
+          "title": "Theming & Branding",
+          "subtitle": "Admin · System"
+        },
+        "adminAiSettings": {
+          "title": "AI Settings",
+          "subtitle": "Admin · System"
+        },
+        "changeTasks": {
+          "title": "Change Tasks",
+          "subtitle": "Tasks on your changes"
+        }
       }
     }
   },
@@ -4542,6 +5151,7 @@
     "draft": "Draft",
     "published": "Published",
     "retired": "Retired",
+    "outdated": "Outdated",
     "submitted": "Submitted",
     "pendingApproval": "Pending Approval",
     "assigned": "Assigned",

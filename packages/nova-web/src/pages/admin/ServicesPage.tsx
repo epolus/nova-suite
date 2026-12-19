@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { admin, type ServiceAdminItem } from '../../api/client';
+import { admin, type AssignmentGroupItem, type ServiceAdminItem } from '../../api/client';
 import { useInvalidateReferenceData } from '../../hooks/queries';
 import MasterDataPage, { type ColumnDef, type FieldDef } from './MasterDataPage';
 
@@ -10,9 +10,14 @@ export default function ServicesPage() {
   const tFields = useTranslations('common.fields');
   const tTable = useTranslations('common.table');
   const invalidateReference = useInvalidateReferenceData();
+  const [groups, setGroups] = useState<AssignmentGroupItem[]>([]);
   const onAfterMutate = useCallback(() => {
     void invalidateReference.incidentServices();
   }, [invalidateReference]);
+
+  useEffect(() => {
+    admin.assignmentGroups().then((res) => setGroups(res.assignment_groups)).catch(() => {});
+  }, []);
 
   const columns = useMemo((): ColumnDef<ServiceAdminItem>[] => [
     {
@@ -33,7 +38,13 @@ export default function ServicesPage() {
   const fields = useMemo((): FieldDef[] => [
     { key: 'name', label: tFields('name'), type: 'text', required: true, placeholder: t('placeholderName') },
     { key: 'description', label: tFields('description'), type: 'textarea', placeholder: t('placeholderDescription') },
-  ], [t, tFields]);
+    {
+      key: 'assignment_group_id',
+      label: tFields('assignmentGroup'),
+      type: 'select',
+      options: [{ value: '', label: tTable('emDash') }, ...groups.map((g) => ({ value: g.id, label: g.name }))],
+    },
+  ], [t, tFields, tTable, groups]);
 
   const fetchItems = useCallback(async () => {
     const res = await admin.services();
@@ -48,11 +59,12 @@ export default function ServicesPage() {
       columns={columns}
       fields={fields}
       fetchItems={fetchItems}
-      createItem={(data) => admin.createService(data as { name: string; description?: string })}
+      createItem={(data) => admin.createService(data as { name: string; description?: string; assignment_group_id?: string | null })}
       updateItem={(id, data) => admin.updateService(id, data)}
       getDefaults={(item) => ({
         name: item?.name ?? '',
         description: item?.description ?? '',
+        assignment_group_id: item?.assignment_group_id ?? '',
       })}
       searchFilter={(item, q) =>
         item.name.toLowerCase().includes(q) ||

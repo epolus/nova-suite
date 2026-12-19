@@ -15,6 +15,13 @@ import {
 import { canWorkOnChange, isChangeEnabledGroup } from './permissions';
 import { refreshChangeConflicts } from './conflicts';
 import { computeAllowedChangeActions, refreshStandardChangeOutcome } from './workflow';
+import {
+  countOpenTasks,
+  filterActionsByOpenTasks,
+  listChangeTasks,
+  openTasksForCurrentPhase,
+  stampTemplateTasks,
+} from './tasks';
 import type { ChangeActor } from './types';
 
 export function validateScheduleRange(start: unknown, end: unknown): void {
@@ -104,8 +111,14 @@ export async function getChange(
     ),
   ]);
   const pendingApprovals = approvals.rows.filter((a: { status: string }) => a.status === 'pending').length;
-  const allowedActions = computeAllowedChangeActions(change, pendingApprovals, cis.rows.length > 0);
+  const allowedActions = await filterActionsByOpenTasks(
+    client,
+    changeId,
+    String(change.status || ''),
+    computeAllowedChangeActions(change, pendingApprovals, cis.rows.length > 0),
+  );
   const custom_fields = await loadCustomFieldsMap(client, 'change', changeId);
+  const tasks = await listChangeTasks(client, changeId);
   return {
     ...change,
     affected_cis: cis.rows,
@@ -113,6 +126,7 @@ export async function getChange(
     conflicts: conflicts.rows,
     allowed_actions: allowedActions,
     custom_fields,
+    tasks,
   };
 }
 
@@ -240,6 +254,8 @@ export async function createChange(
   }
 
   await refreshChangeConflicts(client, changeId);
+  await stampTemplateTasks(client, change);
+  await openTasksForCurrentPhase(client, change);
   await addChangeJournalEntry(client, {
     changeId,
     authorId: actor.id,
@@ -296,6 +312,11 @@ export async function updateChange(
     const nextStatus = asString(updates.status ?? current.status);
     if (nextStatus === 'implemented' || nextStatus === 'closed') {
       await assertRequiredChecklistsComplete(client, 'change', changeId);
+    }
+    if (nextStatus === 'closed' && String(current.status) !== 'closed') {
+      if (await countOpenTasks(client, changeId) > 0) {
+        throw new AppError(400, 'Close or cancel every change task before closing the change');
+      }
     }
   }
   const ALLOWED_CHANGE_COLUMNS = new Set([
@@ -409,6 +430,18 @@ export async function updateChange(
          AND id = $1`,
     [changeId],
   );
+  const saved = updated.rows[0] as Record<string, unknown> | undefined;
+  const nextTemplateId = saved?.standard_change_id ? String(saved.standard_change_id) : '';
+  const previousTemplateId = current.standard_change_id ? String(current.standard_change_id) : '';
+  if (
+    saved
+    && nextTemplateId
+    && nextTemplateId !== previousTemplateId
+    && ['draft', 'assessment'].includes(String(saved.status || ''))
+  ) {
+    await stampTemplateTasks(client, saved);
+    await openTasksForCurrentPhase(client, saved);
+  }
   await writeChangeAuditDiff(
     client,
     changeId,

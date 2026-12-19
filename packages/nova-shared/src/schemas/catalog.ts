@@ -32,6 +32,8 @@ export const createServiceItemSchema = z.object({
   approval_required: z.boolean().default(false),
   sla_hours: z.number().int().min(1).optional(),
   fulfillment_model_id: uuidSchema.nullable().optional(),
+  creates_incident: z.boolean().optional(),
+  incident_template_id: uuidSchema.nullable().optional(),
 });
 
 export const updateServiceItemSchema = createServiceItemSchema.partial().extend({

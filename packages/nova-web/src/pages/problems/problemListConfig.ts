@@ -8,6 +8,7 @@ export const PROBLEM_STATUS_OPTIONS = [
   'resolved',
   'closed',
   'known_error',
+  'cancelled',
 ] as const;
 
 export const PROBLEM_PRIORITY_OPTIONS = ['all', 'low', 'medium', 'high', 'critical'] as const;

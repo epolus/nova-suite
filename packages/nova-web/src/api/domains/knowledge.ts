@@ -1,10 +1,19 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { request } from '../http';
-import type { AssignmentGroupItem, KbArticleRatingSummary, KnowledgeApprovalWorkflow, KnowledgeArticle, KnowledgeArticleDetail, KnowledgeCategory, KnowledgeIncidentResolution, KnowledgeSuggestion } from '../types';
+import type { AssignmentGroupItem, KbArticleRatingSummary, KnowledgeApprovalWorkflow, KnowledgeArticle, KnowledgeArticleDetail, KnowledgeBase, KnowledgeCategory, KnowledgeFeedback, KnowledgeGap, KnowledgeIncidentResolution, KnowledgeSuggestion, KnowledgeUsage } from '../types';
 
 export const knowledge = {
-  categories: () => request<{ categories: KnowledgeCategory[] }>('/knowledge/categories'),
-  createCategory: (data: { name: string; description?: string | null; parent_id?: string | null; is_active?: boolean }) =>
+  bases: () => request<{ bases: KnowledgeBase[] }>('/knowledge/bases'),
+  createBase: (data: Partial<KnowledgeBase>) =>
+    request<{ id: string }>('/knowledge/bases', { method: 'POST', body: JSON.stringify(data) }),
+  updateBase: (id: string, data: Partial<KnowledgeBase>) =>
+    request<{ success: boolean }>(`/knowledge/bases/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  templates: () => request<{ templates: Array<{ key: string; content: string }> }>('/knowledge/templates'),
+  categories: (params: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(params);
+    return request<{ categories: KnowledgeCategory[] }>(`/knowledge/categories${qs.size ? `?${qs}` : ''}`);
+  },
+  createCategory: (data: { name: string; description?: string | null; parent_id?: string | null; is_active?: boolean; knowledge_base_id?: string | null }) =>
     request<{ id: string }>('/knowledge/categories', { method: 'POST', body: JSON.stringify(data) }),
   updateCategory: (id: string, data: Partial<KnowledgeCategory>) =>
     request<{ success: boolean }>(`/knowledge/categories/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
@@ -20,7 +29,12 @@ export const knowledge = {
     request<{ success: boolean }>(`/knowledge/workflows/${id}`, { method: 'DELETE' }),
   articles: (params: Record<string, string> = {}) => {
     const qs = new URLSearchParams(params);
-    return request<{ articles: KnowledgeArticle[] }>(`/knowledge/articles?${qs}`);
+    return request<{
+      articles: KnowledgeArticle[];
+      total: number;
+      category_counts?: Record<string, number>;
+      uncategorized_count?: number;
+    }>(`/knowledge/articles?${qs}`);
   },
   article: (id: string) => request<KnowledgeArticleDetail>(`/knowledge/articles/${id}`),
   createArticle: (data: Partial<KnowledgeArticle>) =>
@@ -31,6 +45,30 @@ export const knowledge = {
     request<{ id: string }>(`/knowledge/articles/${id}/new-version`, { method: 'POST', body: JSON.stringify({}) }),
   submitForReview: (id: string) =>
     request<{ success: boolean; status: string }>(`/knowledge/articles/${id}/submit`, { method: 'POST', body: JSON.stringify({}) }),
+  recall: (id: string) =>
+    request<{ success: boolean }>(`/knowledge/articles/${id}/recall`, { method: 'POST', body: JSON.stringify({}) }),
+  retire: (id: string) =>
+    request<{ success: boolean }>(`/knowledge/articles/${id}/retire`, { method: 'POST', body: JSON.stringify({}) }),
+  republish: (id: string) =>
+    request<{ success: boolean }>(`/knowledge/articles/${id}/republish`, { method: 'POST', body: JSON.stringify({}) }),
+  addFeedback: (id: string, data: { kind: 'comment' | 'flag'; body: string }) =>
+    request<{ id: string }>(`/knowledge/articles/${id}/feedback`, { method: 'POST', body: JSON.stringify(data) }),
+  feedbackQueue: () => request<{ feedback: KnowledgeFeedback[] }>('/knowledge/feedback'),
+  resolveFeedback: (id: string) =>
+    request<{ success: boolean }>(`/knowledge/feedback/${id}/resolve`, { method: 'POST', body: JSON.stringify({}) }),
+  gaps: (status?: string) => request<{ gaps: KnowledgeGap[] }>(`/knowledge/gaps${status ? `?status=${status}` : ''}`),
+  createGap: (data: { title: string; description?: string; source?: string; incident_id?: string }) =>
+    request<{ id: string }>('/knowledge/gaps', { method: 'POST', body: JSON.stringify(data) }),
+  updateGap: (id: string, data: Partial<KnowledgeGap>) =>
+    request<{ success: boolean }>(`/knowledge/gaps/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  articleFromGap: (id: string) =>
+    request<{ id: string }>(`/knowledge/gaps/${id}/article`, { method: 'POST', body: JSON.stringify({}) }),
+  usage: () => request<KnowledgeUsage>('/knowledge/usage'),
+  runbooks: () => request<{ runbooks: Array<Record<string, unknown>> }>('/knowledge/runbooks'),
+  saveRunbook: (data: { service_id: string; kb_article_id: string }) =>
+    request<{ id: string }>('/knowledge/runbooks', { method: 'POST', body: JSON.stringify(data) }),
+  deleteRunbook: (id: string) =>
+    request<{ success: boolean }>(`/knowledge/runbooks/${id}`, { method: 'DELETE' }),
   decideApproval: (articleId: string, approvalId: string, decision: 'approved' | 'rejected', notes?: string) =>
     request<{ success: boolean }>(`/knowledge/articles/${articleId}/approvals/${approvalId}/decision`, {
       method: 'POST',
@@ -57,9 +95,9 @@ export const knowledge = {
     return request<{ articles: KnowledgeSuggestion[] }>(`/knowledge/suggestions-by-text?${qs}`);
   },
   ratings: (id: string) => request<KbArticleRatingSummary>(`/knowledge/articles/${id}/ratings`),
-  rate: (id: string, rating: 1 | -1 | null) =>
+  rate: (id: string, rating: 1 | -1 | null, comment?: string) =>
     request<KbArticleRatingSummary>(`/knowledge/articles/${id}/rate`, {
       method: 'POST',
-      body: JSON.stringify({ rating }),
+      body: JSON.stringify({ rating, comment }),
     }),
 };

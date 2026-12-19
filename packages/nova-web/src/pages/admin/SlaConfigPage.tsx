@@ -2,7 +2,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 import { admin as adminApi, incidents as incidentsApi } from '../../api/client';
-import type { SlaDefinition, ServiceListItem } from '../../api/client';
+import type { IncidentCategory, SlaDefinition, ServiceListItem } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
 import { EMPTY_FORM } from './sla/constants';
@@ -23,6 +23,7 @@ export default function SlaConfigPage() {
 
   const [definitions, setDefinitions] = useState<SlaDefinition[]>([]);
   const [services, setServices] = useState<ServiceListItem[]>([]);
+  const [categories, setCategories] = useState<IncidentCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -34,9 +35,11 @@ export default function SlaConfigPage() {
     Promise.all([
       adminApi.slaDefinitions(),
       incidentsApi.services().catch(() => ({ services: [] })),
-    ]).then(([slaRes, svcRes]) => {
+      incidentsApi.categories({ includeInactive: true }).catch(() => ({ categories: [] })),
+    ]).then(([slaRes, svcRes, catRes]) => {
       setDefinitions(slaRes.sla_definitions);
       setServices(svcRes.services);
+      setCategories(catRes.categories);
       setLoading(false);
     });
   };
@@ -64,6 +67,7 @@ export default function SlaConfigPage() {
       condition_impact: def.condition_impact,
       condition_urgency: def.condition_urgency,
       condition_category: def.condition_category,
+      condition_category_id: def.condition_category_id,
       condition_service_id: def.condition_service_id,
       resolution_hours: def.resolution_hours,
       response_hours: def.response_hours,
@@ -168,6 +172,7 @@ export default function SlaConfigPage() {
           creating={creating}
           saving={saving}
           services={services}
+          categories={categories}
           onSave={handleSave}
           onCancel={cancelEdit}
         />

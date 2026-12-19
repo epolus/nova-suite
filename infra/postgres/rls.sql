@@ -36,6 +36,15 @@ ALTER TABLE cart_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE incidents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE incident_journal ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_watchers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_affected_cis ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_assignment_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_trigger_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_comm_plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_comm_tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE major_incidents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE major_incident_stakeholder_updates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE major_incident_events ENABLE ROW LEVEL SECURITY;
@@ -47,6 +56,7 @@ ALTER TABLE configuration_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ci_relationships ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ci_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE problems ENABLE ROW LEVEL SECURITY;
+ALTER TABLE problem_journal ENABLE ROW LEVEL SECURITY;
 ALTER TABLE problem_incidents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE known_errors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE problem_tasks ENABLE ROW LEVEL SECURITY;
@@ -63,6 +73,8 @@ ALTER TABLE change_blackouts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_conflicts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_risk_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_risk_answers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE standard_change_task_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE change_tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE workflow_definitions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE workflow_start_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ai_conversations ENABLE ROW LEVEL SECURITY;
@@ -107,8 +119,12 @@ ALTER TABLE checklist_instances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE checklist_instance_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_journal ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_audit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_bases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_articles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE kb_article_feedback ENABLE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_search_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_gaps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE incident_kb_resolutions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE service_runbook_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE kb_approval_workflows ENABLE ROW LEVEL SECURITY;
@@ -267,8 +283,23 @@ CREATE POLICY tenant_isolation_incidents ON incidents
   FOR ALL USING (
     tenant_id = current_tenant_id()
     AND (
-      current_user_has_role('admin', 'fulfiller', 'system', 'data_manager')
+      current_user_has_role('admin', 'system', 'data_manager')
+      OR (
+        current_user_has_role('fulfiller', 'incident_manager', 'major_incident_manager', 'incident_read')
+        AND (
+          restricted = false
+          OR current_user_has_role('admin', 'incident_manager')
+          OR assigned_to = current_user_id()
+          OR assignment_group_id IN (
+            SELECT group_id FROM assignment_group_members WHERE user_id = current_user_id()
+          )
+        )
+      )
       OR caller_id = current_user_id()
+      OR EXISTS (
+        SELECT 1 FROM incident_watchers w
+        WHERE w.incident_id = incidents.id AND w.user_id = current_user_id()
+      )
       OR EXISTS (
         SELECT 1
         FROM incident_journal j
@@ -402,6 +433,11 @@ CREATE POLICY tenant_isolation_problems ON problems
       OR assigned_to = current_user_id()
     )
   );
+
+-- ─── Problem Journal ───
+CREATE POLICY tenant_isolation_problem_journal ON problem_journal
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
 
 -- ─── Problem Incidents ───
 CREATE POLICY tenant_isolation_problem_incidents ON problem_incidents
@@ -688,6 +724,24 @@ CREATE POLICY tenant_isolation_change_journal ON change_journal
 CREATE POLICY tenant_isolation_change_audit ON change_audit
   FOR ALL USING (tenant_id = current_tenant_id());
 
+CREATE POLICY tenant_isolation_standard_change_task_templates ON standard_change_task_templates
+  FOR ALL USING (tenant_id = current_tenant_id());
+
+CREATE POLICY tenant_isolation_change_tasks ON change_tasks
+  FOR ALL USING (
+    tenant_id = current_tenant_id()
+    AND EXISTS (
+      SELECT 1
+      FROM changes c
+      WHERE c.id = change_tasks.change_id
+        AND c.tenant_id = current_tenant_id()
+    )
+  );
+
+-- ─── Knowledge Bases ───
+CREATE POLICY tenant_isolation_knowledge_bases ON knowledge_bases
+  FOR ALL USING (tenant_id = current_tenant_id());
+
 -- ─── Knowledge Categories ───
 CREATE POLICY tenant_isolation_knowledge_categories ON knowledge_categories
   FOR ALL USING (tenant_id = current_tenant_id());
@@ -720,6 +774,16 @@ CREATE POLICY tenant_isolation_kb_approval_workflows ON kb_approval_workflows
 
 -- ─── Knowledge Article Approvals ───
 CREATE POLICY tenant_isolation_kb_article_approvals ON kb_article_approvals
+  FOR ALL USING (tenant_id = current_tenant_id());
+
+-- ─── Knowledge Article Feedback ───
+CREATE POLICY tenant_isolation_kb_article_feedback ON kb_article_feedback
+  FOR ALL USING (tenant_id = current_tenant_id());
+
+-- ─── Knowledge search events and gaps ───
+CREATE POLICY tenant_isolation_knowledge_search_events ON knowledge_search_events
+  FOR ALL USING (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_knowledge_gaps ON knowledge_gaps
   FOR ALL USING (tenant_id = current_tenant_id());
 
 -- ─── Knowledge Article Ratings ───
@@ -870,6 +934,15 @@ ALTER TABLE cart_items FORCE ROW LEVEL SECURITY;
 ALTER TABLE requests FORCE ROW LEVEL SECURITY;
 ALTER TABLE incidents FORCE ROW LEVEL SECURITY;
 ALTER TABLE incident_journal FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_watchers FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_affected_cis FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_tasks FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_assignment_rules FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_templates FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_settings FORCE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_trigger_rules FORCE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_comm_plans FORCE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_comm_tasks FORCE ROW LEVEL SECURITY;
 ALTER TABLE major_incidents FORCE ROW LEVEL SECURITY;
 ALTER TABLE major_incident_stakeholder_updates FORCE ROW LEVEL SECURITY;
 ALTER TABLE major_incident_events FORCE ROW LEVEL SECURITY;
@@ -881,6 +954,7 @@ ALTER TABLE configuration_items FORCE ROW LEVEL SECURITY;
 ALTER TABLE ci_relationships FORCE ROW LEVEL SECURITY;
 ALTER TABLE ci_history FORCE ROW LEVEL SECURITY;
 ALTER TABLE problems FORCE ROW LEVEL SECURITY;
+ALTER TABLE problem_journal FORCE ROW LEVEL SECURITY;
 ALTER TABLE problem_incidents FORCE ROW LEVEL SECURITY;
 ALTER TABLE known_errors FORCE ROW LEVEL SECURITY;
 ALTER TABLE problem_tasks FORCE ROW LEVEL SECURITY;
@@ -897,6 +971,8 @@ ALTER TABLE change_blackouts FORCE ROW LEVEL SECURITY;
 ALTER TABLE change_conflicts FORCE ROW LEVEL SECURITY;
 ALTER TABLE change_risk_questions FORCE ROW LEVEL SECURITY;
 ALTER TABLE change_risk_answers FORCE ROW LEVEL SECURITY;
+ALTER TABLE standard_change_task_templates FORCE ROW LEVEL SECURITY;
+ALTER TABLE change_tasks FORCE ROW LEVEL SECURITY;
 ALTER TABLE workflow_definitions FORCE ROW LEVEL SECURITY;
 ALTER TABLE workflow_start_jobs FORCE ROW LEVEL SECURITY;
 ALTER TABLE ai_conversations FORCE ROW LEVEL SECURITY;
@@ -941,8 +1017,12 @@ ALTER TABLE checklist_instances FORCE ROW LEVEL SECURITY;
 ALTER TABLE checklist_instance_items FORCE ROW LEVEL SECURITY;
 ALTER TABLE change_journal FORCE ROW LEVEL SECURITY;
 ALTER TABLE change_audit FORCE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_bases FORCE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_categories FORCE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_articles FORCE ROW LEVEL SECURITY;
+ALTER TABLE kb_article_feedback FORCE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_search_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_gaps FORCE ROW LEVEL SECURITY;
 ALTER TABLE incident_kb_resolutions FORCE ROW LEVEL SECURITY;
 ALTER TABLE service_runbook_links FORCE ROW LEVEL SECURITY;
 ALTER TABLE kb_approval_workflows FORCE ROW LEVEL SECURITY;
@@ -1083,6 +1163,34 @@ CREATE POLICY tenant_provider_settings_write ON tenant_provider_settings
   FOR ALL
   USING (tenant_id = current_tenant_id() AND current_user_has_role('admin', 'platform_admin'))
   WITH CHECK (tenant_id = current_tenant_id() AND current_user_has_role('admin', 'platform_admin'));
+
+CREATE POLICY tenant_isolation_incident_watchers ON incident_watchers
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_incident_affected_cis ON incident_affected_cis
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_incident_tasks ON incident_tasks
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_incident_assignment_rules ON incident_assignment_rules
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_incident_templates ON incident_templates
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_incident_settings ON incident_settings
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_mi_trigger_rules ON major_incident_trigger_rules
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_mi_comm_plans ON major_incident_comm_plans
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_mi_comm_tasks ON major_incident_comm_tasks
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
 
 -- ============================================================
 -- DONE – RLS policies active

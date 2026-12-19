@@ -12,6 +12,7 @@
       "save": "Sauvegarder",
       "saving": "Économie...",
       "cancel": "Annuler",
+      "confirm": "Confirmer",
       "close": "Fermer",
       "search": "Recherche",
       "clear": "Clair",
@@ -51,7 +52,8 @@
       "required": "Requis",
       "loading": "Chargement...",
       "noData": "Aucune donnée trouvée.",
-      "noResults": "Aucun résultat trouvé."
+      "noResults": "Aucun résultat trouvé.",
+      "outdated": "Obsolète"
     },
     "roles": {
       "admin": "Administrateur",
@@ -354,7 +356,9 @@
       "releases": "Releases",
       "reports": "Rapports",
       "cmdb": "CMDB",
-      "catalogDesigner": "Concepteur de catalogue"
+      "catalogDesigner": "Concepteur de catalogue",
+      "knownErrors": "Known Errors",
+      "changeTasks": "Tâches de changement"
     },
     "ess": {
       "home": "Accueil",
@@ -414,7 +418,8 @@
       "dataManagement": "Data Management",
       "theming": "Thématisation",
       "aiSettings": "Paramètres IA",
-      "status": "Statut"
+      "status": "Statut",
+      "incidentOperations": "Incident Operations"
     }
   },
   "auth": {
@@ -456,7 +461,10 @@
         "openChanges": "Changements ouverts",
         "openRequests": "Demandes ouvertes",
         "assignedToMe": "Assignés à moi",
-        "assignedHint": "Hors résolus, fermés, annulés"
+        "assignedHint": "Hors résolus, fermés, annulés",
+        "unassigned": "Non affecté",
+        "stale_incidents": "Non mis à jour depuis 7 jours",
+        "aging_incidents": "Ouvert depuis plus de 30 jours"
       },
       "majorIncidents": {
         "activeTitle": "Incidents majeurs actifs",
@@ -560,7 +568,10 @@
             "sla_breached": "SLA dépassé",
             "open_changes": "Changements ouverts",
             "open_requests": "Demandes ouvertes",
-            "assigned_to_me": "Assignés à moi"
+            "assigned_to_me": "Assignés à moi",
+            "unassigned": "Incidents non affectés",
+            "stale_incidents": "Non mis à jour depuis 7 jours",
+            "aging_incidents": "Ouvert depuis plus de 30 jours"
           },
           "alert": {
             "major_incidents": "Incidents majeurs actifs"
@@ -694,7 +705,8 @@
         "waitingForVendor": "Waiting for vendor",
         "waitingForChangeWindow": "Waiting for change window",
         "waitingForApproval": "Waiting for approval",
-        "waitingForDependency": "Waiting for dependency"
+        "waitingForDependency": "Waiting for dependency",
+        "waitingForProblem": "Waiting for problem"
       },
       "journalForm": {
         "addCommentWorkNote": "Add a comment or work note...",
@@ -722,13 +734,18 @@
       "bulk": {
         "assignGroup": "Assign Group",
         "closeIncidents": "Close Incidents",
-        "confirmClose": "Close {count} incidents?"
+        "confirmClose": "Close {count} incidents?",
+        "resolutionNotes": "Notes de résolution",
+        "resolveIncidents": "Résoudre les incidents"
       },
       "filters": {
         "active": "Active",
         "all": "All",
         "assignedToMeActive": "Assigned to me active ×",
-        "slaBreachedActive": "SLA breached ×"
+        "slaBreachedActive": "SLA breached ×",
+        "unassignedActive": "Non affecté ×",
+        "staleActive": "Non mis à jour depuis 7 jours ×",
+        "agingActive": "Ouvert depuis plus de 30 jours ×"
       },
       "tabs": {
         "conversation": "Conversation",
@@ -737,7 +754,45 @@
       },
       "searchPlaceholder": "Search by number, title, description, category...",
       "empty": "No incidents found.",
-      "emptySearch": "No incidents matching \"{query}\""
+      "emptySearch": "No incidents matching \"{query}\"",
+      "openedVia": "Ouvert via",
+      "company": "Société",
+      "allCompanies": "Toutes les entreprises",
+      "parentIncident": "Incident parent",
+      "restricted": "Restreint",
+      "reopenCount": "Nombre de réouvertures",
+      "collaboration": "Collaboration",
+      "copyIncident": "Copier l'incident",
+      "copyIncidentConfirm": "Cela crée un nouvel incident à partir de {number}. Continuer ?",
+      "createChild": "Créer un incident enfant",
+      "createChildConfirm": "Cela crée un incident enfant de {number}. Continuer ?",
+      "createProblem": "Créer un problème",
+      "createChange": "Créer un changement",
+      "createKnowledge": "Créer un article",
+      "watchList": "Liste de suivi",
+      "childIncidents": "Incidents enfants",
+      "sameCaller": "Même demandeur",
+      "emails": "E-mails",
+      "channels": {
+        "phone": "Téléphone",
+        "walkIn": "Sans rendez-vous",
+        "email": "E-mail",
+        "ess": "Portail ESS",
+        "chat": "Chat",
+        "monitoring": "Supervision",
+        "catalog": "Catalogue",
+        "api": "API",
+        "import": "Import"
+      },
+      "template": "Modèle",
+      "closeIncident": "Clôturer l’incident",
+      "workNotesList": "Liste des notes de travail",
+      "duplicateOf": "Doublon de",
+      "addWatcher": "Ajouter un observateur",
+      "communicateProblem": "Communiquer le correctif du problème",
+      "noArticleHelped": "Aucun article n'a aidé",
+      "linkedKnowledge": "Connaissance liée",
+      "createdKnowledge": "Article de connaissance créé"
     },
     "requests": {
       "title": "Demandes",
@@ -1028,7 +1083,37 @@
         "startReview": "Start Review",
         "close": "Close",
         "cancel": "Cancel"
-      }
+      },
+      "processProgress": "Avancement du processus",
+      "processStep": "Étape {current} sur {total}",
+      "processTasks": "{closed}/{total} tâches clôturées",
+      "processCancelled": "Annulé",
+      "processRejected": "Rejeté",
+      "stages": {
+        "request": "Demande",
+        "assessment": "Évaluation",
+        "approval": "Approbation",
+        "planning": "Planification",
+        "implementation": "Mise en œuvre",
+        "review": "Revue"
+      },
+      "changeTasks": "Tâches de changement",
+      "taskPhases": {
+        "assessment": "Évaluation",
+        "planning": "Planification",
+        "implementation": "Mise en œuvre",
+        "review": "Revue"
+      },
+      "taskTitle": "Titre de la tâche",
+      "taskDescription": "Description",
+      "addTask": "Ajouter une tâche",
+      "unassignedTask": "Non assigné",
+      "startTask": "Démarrer",
+      "closeNotes": "Notes de clôture",
+      "closeTask": "Clôturer la tâche",
+      "taskPendingPhase": "Cette tâche s'ouvre lorsque le changement atteint sa phase.",
+      "noChangeTasks": "Aucune tâche de changement.",
+      "taskSaveFailed": "Échec de l'enregistrement de la tâche"
     },
     "problems": {
       "title": "Problèmes",
@@ -1065,13 +1150,15 @@
       "howProblemResolved": "How was the problem resolved?",
       "selectAssignmentGroup": "Select assignment group...",
       "affectedCi": "Affected CI",
+      "searchCi": "Search CI...",
       "noCi": "— No CI —",
       "reportedBy": "Reported By",
       "lastUpdated": "Last Updated",
       "tabs": {
         "incidents": "Incidents ({count})",
         "tasks": "Tasks ({count})",
-        "knownErrors": "Known Errors ({count})"
+        "knownErrors": "Known Errors ({count})",
+        "changes": "Changes ({count})"
       },
       "searchIncidentsPlaceholder": "Search incidents by number/title...",
       "noLinkedIncidents": "No linked incidents.",
@@ -1109,19 +1196,71 @@
         "fixInProgress": "Fix In Progress",
         "resolved": "Resolved",
         "closed": "Closed",
-        "knownError": "Known Error"
+        "knownError": "Known Error",
+        "cancelled": "Cancelled"
       },
       "taskTypes": {
         "investigate": "Investigate",
         "analyze": "Analyze",
         "test": "Test",
-        "document": "Document"
+        "document": "Document",
+        "rca": "Root Cause Analysis",
+        "general": "General"
       },
       "taskStatuses": {
         "pending": "Pending",
         "inProgress": "In Progress",
         "blocked": "Blocked",
         "completed": "Completed"
+      },
+      "createKnowledge": "Créer un article",
+      "lifecycle": "Lifecycle",
+      "lifecycleFailed": "Failed to update problem lifecycle.",
+      "communicateWorkaround": "Communicate workaround",
+      "communicateFix": "Communicate fix",
+      "relatedChanges": "Related changes",
+      "createChange": "Create change",
+      "createEmergencyChange": "Create emergency change",
+      "noRelatedChanges": "No related changes.",
+      "activityJournal": "Activity",
+      "journalPlaceholder": "Add a work note...",
+      "journalWorkNote": "Work note",
+      "journalComment": "Comment",
+      "journalPost": "Post",
+      "journalFailed": "Failed to update the journal.",
+      "noActivity": "No activity yet.",
+      "resolutionCode": "Resolution code",
+      "duplicateOf": "Duplicate of",
+      "riskReasonPlaceholder": "Why is the risk accepted?",
+      "cancelReasonPlaceholder": "Why is this problem cancelled?",
+      "searchDuplicatePlaceholder": "Search for the surviving problem...",
+      "causeNotes": "Cause notes",
+      "proposedFix": "Proposed fix",
+      "copyAnalysis": "Copy analysis to problem",
+      "knownErrorDatabase": "Known Errors",
+      "knownErrorDatabaseDescription": "Search known errors by symptom, CI, cause, or workaround.",
+      "knownErrorSearchPlaceholder": "Search symptoms, workaround, CI, or problem...",
+      "activeKnownErrorsOnly": "Active only",
+      "knownErrorLoadFailed": "Failed to load known errors.",
+      "noKnownErrorMatches": "No known errors match this search.",
+      "actions": {
+        "confirm": "Confirm",
+        "identify_root_cause": "Identify root cause",
+        "mark_known_error": "Mark known error",
+        "start_fix": "Start fix",
+        "resolve": "Resolve",
+        "complete": "Close",
+        "cancel": "Cancel",
+        "accept_risk": "Accept risk",
+        "duplicate": "Mark duplicate",
+        "reanalyze": "Re-analyze",
+        "resolve_related_incidents": "Resolve related incidents"
+      },
+      "resolutionCodes": {
+        "fix_applied": "Fix Applied",
+        "risk_accepted": "Risk Accepted",
+        "duplicate": "Duplicate",
+        "canceled": "Canceled"
       }
     },
     "knowledge": {
@@ -1184,7 +1323,43 @@
         "image": "Upload image",
         "attach": "Upload attachment",
         "horizontalRule": "Horizontal rule"
-      }
+      },
+      "knowledgeBases": "Bases de connaissances",
+      "allKnowledgeBases": "Toutes les bases",
+      "knowledgeBase": "Base de connaissances",
+      "template": "Modèle",
+      "templateStandard": "Standard",
+      "templateHowTo": "Procédure",
+      "templateFaq": "FAQ",
+      "templateKcs": "KCS",
+      "ownerGroup": "Groupe propriétaire",
+      "validTo": "Valide jusqu'au",
+      "featured": "À la une",
+      "feedback": "Commentaires",
+      "resolveFeedback": "Traiter",
+      "feedbackPlaceholder": "Commentaire facultatif",
+      "addComment": "Ajouter un commentaire",
+      "flagArticle": "Signaler un contenu incorrect",
+      "author": "Auteur",
+      "recall": "Rappeler",
+      "republish": "Republier",
+      "usageViews": "Vues",
+      "usageHelpful": "Utile",
+      "usageGaps": "Lacunes ouvertes",
+      "usageEmptySearches": "Recherches vides (30 j)",
+      "usagePublished": "Publiés",
+      "usageDraft": "Brouillons",
+      "usageUnviewed": "Publiés sans vues",
+      "knowledgeGaps": "Lacunes de connaissances",
+      "createFromGap": "Créer un article",
+      "closeGap": "Clôturer la lacune",
+      "openArticle": "Ouvrir l'article",
+      "feedbackQueue": "Commentaires ouverts",
+      "sortUpdated": "Mis à jour récemment",
+      "sortViews": "Les plus vus",
+      "sortRelevance": "Pertinence",
+      "previousPage": "Précédent",
+      "nextPage": "Suivant"
     },
     "assets": {
       "title": "Assets",
@@ -1632,11 +1807,26 @@
         "presetsTitle": "Préréglages de couleurs",
         "presetsHint": "Applique une palette de départ aux champs de couleur ci-dessous. Le nom de l'application, le logo et la devise restent inchangés. Cliquez sur Enregistrer pour conserver les modifications.",
         "presets": {
-          "nova": { "name": "Nova", "description": "Accents indigo sur un fond ardoise froid" },
-          "ocean": { "name": "Océan", "description": "Accents sarcelle avec un fond ciel doux" },
-          "mist": { "name": "Brume", "description": "Accents pervenche doux sur un fond calme et frais" },
-          "sunset": { "name": "Coucher de soleil", "description": "Accents orange chauds sur gris pierre" },
-          "slate": { "name": "Ardoise", "description": "Bleu-gris neutre avec bordures plus marquées" }
+          "nova": {
+            "name": "Nova",
+            "description": "Accents indigo sur un fond ardoise froid"
+          },
+          "ocean": {
+            "name": "Océan",
+            "description": "Accents sarcelle avec un fond ciel doux"
+          },
+          "mist": {
+            "name": "Brume",
+            "description": "Accents pervenche doux sur un fond calme et frais"
+          },
+          "sunset": {
+            "name": "Coucher de soleil",
+            "description": "Accents orange chauds sur gris pierre"
+          },
+          "slate": {
+            "name": "Ardoise",
+            "description": "Bleu-gris neutre avec bordures plus marquées"
+          }
         },
         "colorsTitle": "Couleurs",
         "darkModeColors": "Couleurs du mode sombre",
@@ -1996,7 +2186,10 @@
           "modelSummaryTask": "{name} for {group}",
           "modelSummaryCi": "Then create a CI and assign it to the requester",
           "modelSummaryAsset": "Then create an asset and assign it to the requester",
-          "openFulfillmentModels": "Edit fulfillment models"
+          "openFulfillmentModels": "Edit fulfillment models",
+          "createsIncident": "Créer un incident à partir de cet article du catalogue",
+          "incidentTemplate": "Modèle d’incident",
+          "incidentTemplatePlaceholder": "Aucun modèle"
         }
       },
       "emailTemplates": {
@@ -2805,7 +2998,24 @@
         "riskWeightLabel": "Poids {weight}",
         "sortOrderLabel": "Ordre {order}",
         "addRiskQuestion": "Ajouter une question",
-        "deactivate": "Désactiver"
+        "deactivate": "Désactiver",
+        "editTemplate": "Modifier",
+        "saveTemplate": "Enregistrer le modèle",
+        "cancelEdit": "Annuler",
+        "taskTemplateCount": "{count, plural, one {# tâche de phase} other {# tâches de phase}}",
+        "taskPhases": {
+          "assessment": "Évaluation",
+          "planning": "Planification",
+          "implementation": "Mise en œuvre",
+          "review": "Revue"
+        },
+        "taskTitlePlaceholder": "Titre de la tâche",
+        "addTaskTemplate": "Ajouter une tâche de phase",
+        "moveTaskUp": "Monter",
+        "removeTask": "Retirer",
+        "moveTaskDown": "Descendre",
+        "anyAssignmentGroup": "N'importe quel groupe d'affectation",
+        "taskDescriptionPlaceholder": "Description de la tâche"
       },
       "knowledgeWorkflows": {
         "title": "Knowledge Approval Workflows",
@@ -2833,7 +3043,25 @@
         "saveChanges": "Save Changes",
         "selectWorkflowHint": "Select a workflow or create a new one.",
         "confirmDeleteWorkflow": "Delete this workflow?",
-        "confirmDeleteCategory": "Delete this category?"
+        "confirmDeleteCategory": "Delete this category?",
+        "basesSection": "Bases de connaissances",
+        "newBase": "+ Nouvelle",
+        "noBases": "Aucune base de connaissances.",
+        "audienceCompany": "Entreprise destinataire",
+        "allCompanies": "Toutes les entreprises",
+        "readGroup": "Groupe de lecture",
+        "contributeGroup": "Groupe de contribution",
+        "none": "Aucun",
+        "createBase": "Créer la base",
+        "saveBase": "Enregistrer la base",
+        "selectBaseHint": "Sélectionnez une base ou créez-en une.",
+        "knowledgeBase": "Base de connaissances",
+        "allKnowledgeBases": "Toutes les bases",
+        "runbooksSection": "Runbooks de service",
+        "service": "Service",
+        "article": "Article",
+        "addRunbook": "Ajouter un runbook",
+        "noRunbooks": "Aucun runbook lié."
       },
       "notificationConfig": {
         "title": "Notification Workflow Configuration",
@@ -3641,6 +3869,34 @@
         "createGroup": "Create Group",
         "saveChanges": "Save Changes",
         "errorOccurred": "An error occurred"
+      },
+      "incidentOperations": {
+        "title": "Opérations incidents",
+        "description": "Matrice de priorité, règles d'affectation, modèles et paramètres d'inactivité.",
+        "priorityMatrix": "Matrice de priorité",
+        "saveMatrix": "Enregistrer la matrice",
+        "assignmentRules": "Règles d'affectation",
+        "ruleName": "Nom de la règle",
+        "assignmentGroup": "Groupe d'affectation",
+        "addRule": "Ajouter une règle",
+        "templates": "Modèles d'incident",
+        "templateName": "Nom du modèle",
+        "addTemplate": "Ajouter un modèle",
+        "settings": "Inactivité et relances",
+        "saveSettings": "Enregistrer les paramètres",
+        "anyPriority": "Toute priorité",
+        "templateTitle": "Titre du modèle",
+        "triggerRules": "Règles de déclenchement des incidents majeurs",
+        "propose": "Proposer",
+        "promote": "Promouvoir",
+        "strikeCount": "Nombre de relances",
+        "strikeWaitDays": "Jours d’attente par relance",
+        "inactivityHours": "Heures d’inactivité",
+        "anyCategory": "Toute catégorie",
+        "anyService": "Tout service",
+        "anyCompany": "Toute entreprise",
+        "anyCi": "Tout CI",
+        "anyChannel": "Tout canal"
       }
     },
     "majorIncidents": {
@@ -3718,7 +3974,14 @@
         "resolutionSummaryLabel": "Resolution summary",
         "resolutionSummaryPlaceholder": "Root cause, fix, verification…",
         "submitting": "Submitting…",
-        "linking": "Linking…"
+        "linking": "Linking…",
+        "demote": "Rétrograder",
+        "onCall": "Astreinte",
+        "noOnCall": "Personne n’est d’astreinte pour l’équipe affectée.",
+        "commPlans": "Plans de communication",
+        "noCommPlans": "Aucun plan de communication pour le moment.",
+        "addCommPlan": "Ajouter un plan de communication",
+        "defaultCommPlan": "Mises à jour des parties prenantes"
       },
       "postmortem": {
         "title": "Postmortem",
@@ -3837,21 +4100,54 @@
       }
     },
     "todo": {
-      "title": "My Todo",
-      "groupsTitle": "My Groups",
-      "description": "Work items assigned to you that need attention.",
-      "groupsDescription": "Work items assigned to your assignment groups.",
-      "searchPlaceholder": "Search by number, title, description...",
-      "emptySearch": "No incidents matching \"{query}\"",
-      "emptyMe": "No open incidents assigned to you.",
-      "emptyGroup": "No open incidents in your groups.",
-      "unassigned": "Unassigned",
+      "title": "Ma Todo",
+      "groupsTitle": "Mes groupes",
+      "description": "Éléments de travail qui vous sont assignés et nécessitent une action.",
+      "groupsDescription": "Éléments de travail assignés à vos groupes d'affectation.",
+      "searchPlaceholder": "Rechercher par numéro, titre, description...",
+      "emptySearch": "Aucun incident correspondant à \"{query}\"",
+      "emptySearchGeneric": "Aucun élément correspondant à \"{query}\"",
+      "emptyMe": "Aucun incident ouvert ne vous est assigné.",
+      "emptyGroup": "Aucun incident ouvert dans vos groupes.",
+      "emptyChangesMe": "Aucun changement ouvert ne vous est assigné.",
+      "emptyChangesGroup": "Aucun changement ouvert dans vos groupes.",
+      "emptyApprovalsMe": "Aucune approbation ne vous attend.",
+      "emptyApprovalsGroup": "Aucune approbation de groupe en attente.",
+      "emptyProblemsMe": "Aucun problème ouvert ne vous est assigné.",
+      "emptyProblemsGroup": "Aucun problème ouvert dans vos groupes.",
+      "emptyProblemTasksMe": "Aucune tâche de problème ouverte ne vous est assignée.",
+      "emptyProblemTasksGroup": "Aucune tâche de problème ouverte dans vos groupes.",
+      "emptyMajorMe": "Aucun incident majeur ouvert dont vous êtes participant.",
+      "emptyMajorGroup": "Aucun incident majeur ouvert assigné à vos groupes.",
+      "emptyImprovements": "Aucune amélioration ouverte dont vous êtes responsable.",
+      "emptyReleases": "Aucune release ouverte dont vous êtes responsable.",
+      "allCaughtUp": "Tout est à jour",
+      "allCaughtUpHint": "Rien dans votre file n'exige d'attention pour le moment.",
+      "loadFailed": "Impossible de charger cette file.",
+      "retry": "Réessayer",
+      "waitingSince": "En attente depuis {date}",
+      "unassigned": "Non assigné",
       "tabs": {
         "incidents": "Incidents",
-        "requestTasks": "Request Tasks"
+        "requestTasks": "Tâches de demande",
+        "changes": "Changements",
+        "changeTasks": "Tâches de changement",
+        "approvals": "Approbations",
+        "problems": "Problèmes",
+        "problemTasks": "Tâches de problème",
+        "majorIncidents": "Incidents majeurs",
+        "improvements": "Améliorations",
+        "releases": "Releases"
+      },
+      "columns": {
+        "sla": "SLA",
+        "due": "Échéance",
+        "scheduled": "Planifié",
+        "problem": "Problème",
+        "declared": "Déclaré"
       },
       "filters": {
-        "allOpen": "All Open"
+        "allOpen": "Tous ouverts"
       }
     },
     "reports": {
@@ -4149,7 +4445,60 @@
       "titleRequired": "Title is required",
       "assignmentGroupRequired": "Assignment group is required",
       "selectAssignmentGroup": "Select an assignment group",
-      "createFailed": "Could not create the incident"
+      "createFailed": "Could not create the incident",
+      "openedVia": "Ouvert via",
+      "company": "Société",
+      "channels": {
+        "phone": "Téléphone",
+        "walkIn": "Sans rendez-vous",
+        "email": "E-mail",
+        "ess": "Portail ESS",
+        "chat": "Chat",
+        "monitoring": "Supervision",
+        "catalog": "Catalogue",
+        "api": "API",
+        "import": "Import"
+      }
+    },
+    "changeTasks": {
+      "title": "Tâches de changement",
+      "description": "Tâches de changement ouvertes qui vous sont assignées ou assignées à vos groupes.",
+      "searchPlaceholder": "Rechercher par tâche, numéro ou titre de changement...",
+      "empty": "Aucune tâche de changement ne correspond à cette vue.",
+      "emptySearch": "Aucune tâche de changement correspondant à « {query} »",
+      "loadFailed": "Impossible de charger les tâches de changement",
+      "unassigned": "Non assigné",
+      "assignToMe": "M'assigner",
+      "scopes": {
+        "assigned_to_me": "Les miennes",
+        "my_groups": "Mes groupes",
+        "all": "Toutes"
+      },
+      "filters": {
+        "active": "Actives",
+        "all": "Toutes"
+      },
+      "columns": {
+        "number": "Numéro",
+        "task": "Tâche",
+        "phase": "Phase",
+        "status": "Statut",
+        "change": "Changement",
+        "changeTitle": "Titre du changement",
+        "group": "Groupe",
+        "assignedTo": "Assigné à",
+        "updated": "Mis à jour"
+      },
+      "detailTitle": "Tâche de changement",
+      "detailDescription": "Détail de la tâche",
+      "taskNotFound": "Tâche de changement introuvable",
+      "taskNumber": "Tâche {number}",
+      "backToChangeTasks": "Retour aux tâches de changement",
+      "openChange": "Ouvrir le changement",
+      "changeContext": "Changement",
+      "changeStatus": "Statut du changement",
+      "taskDetails": "Détails de la tâche",
+      "completed": "Terminée"
     }
   },
   "components": {
@@ -4255,7 +4604,8 @@
         "problem": "Problem",
         "change": "Change",
         "configuration_item": "Configuration item",
-        "asset": "Asset"
+        "asset": "Asset",
+        "knowledge": "Connaissance"
       },
       "linkTypes": {
         "related": "Related",
@@ -4559,7 +4909,7 @@
         },
         "myGroups": {
           "title": "My Groups",
-          "subtitle": "Incidents from my groups"
+          "subtitle": "Travail dans mes groupes"
         },
         "catalog": {
           "title": "Service Catalog",
@@ -4677,6 +5027,10 @@
           "title": "Incident Classification",
           "subtitle": "Admin · Process & Automation"
         },
+        "adminIncidentOperations": {
+          "title": "Opérations incidents",
+          "subtitle": "Admin · Process & Automation"
+        },
         "adminCustomFields": {
           "title": "Custom Fields",
           "subtitle": "Admin · Process & Automation"
@@ -4768,6 +5122,14 @@
         "adminAiSettings": {
           "title": "AI Settings",
           "subtitle": "Admin · System"
+        },
+        "knownErrors": {
+          "title": "Known Errors",
+          "subtitle": "Known error database"
+        },
+        "changeTasks": {
+          "title": "Tâches de changement",
+          "subtitle": "Tâches de vos changements"
         }
       }
     }
@@ -4789,6 +5151,7 @@
     "draft": "Brouillon",
     "published": "Publié",
     "retired": "À la retraite",
+    "outdated": "Obsolète",
     "submitted": "Submitted",
     "pendingApproval": "Pending Approval",
     "assigned": "Assigned",

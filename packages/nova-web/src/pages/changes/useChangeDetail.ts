@@ -79,7 +79,8 @@ export function useChangeDetail() {
     setError('');
   }
 
-  const [prevChange, setPrevChange] = useState(change);
+  // Leave this unset. A cached record is already defined on the first render.
+  const [prevChange, setPrevChange] = useState<typeof change>(undefined);
   if (change !== prevChange) {
     setPrevChange(change);
     if (change) {

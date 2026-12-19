@@ -15,6 +15,7 @@ interface Props {
   id?: string;
   name?: string;
   ariaLabel?: string;
+  disabled?: boolean;
 }
 
 function getDateFormat(): DateFormat {
@@ -90,6 +91,7 @@ export default function UserDateInput({
   id,
   name,
   ariaLabel,
+  disabled = false,
 }: Props) {
   const tCommon = useTranslations('common');
   const tDate = useTranslations('common.date');
@@ -120,6 +122,7 @@ export default function UserDateInput({
   };
 
   const openPicker = () => {
+    if (disabled) return;
     const input = pickerRef.current;
     if (!input) return;
     // `showPicker` is supported in Chromium-based browsers; fallback to focus/click.
@@ -145,12 +148,14 @@ export default function UserDateInput({
           placeholder={placeholderFor(fmt)}
           aria-label={ariaLabel ?? placeholderFor(fmt)}
           className={className}
+          disabled={disabled}
         />
         {showPickerButton && (
           <button
             type="button"
             onClick={openPicker}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+            disabled={disabled}
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 disabled:opacity-40"
             title={tDate('openDatePicker')}
             aria-label={tDate('openDatePicker')}
           >
@@ -164,6 +169,7 @@ export default function UserDateInput({
           type="date"
           value={value || ''}
           min={disallowPast ? todayIso : undefined}
+          disabled={disabled}
           onChange={(e) => {
             const iso = e.target.value || '';
             onChange(iso);

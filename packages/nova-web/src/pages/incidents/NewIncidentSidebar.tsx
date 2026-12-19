@@ -7,6 +7,7 @@ import type { KnowledgeArticleDetail, SimilarIncident, KnowledgeSuggestion, Know
 import { Card as UiCard, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { SimilarIncidentsSection, KbSuggestionsSection, KnownErrorsSection } from '../../components/IncidentSidebarSections';
 import { useTranslations } from 'use-intl';
+import { renderMarkdown } from '../knowledge/knowledgeMarkdown';
 
 export function NewIncidentSidebar({
   similarIncidents,
@@ -77,33 +78,10 @@ export function NewIncidentSidebar({
                 <div className="space-y-2">
                   <p className="text-xs font-mono text-primary">{previewArticle.number}</p>
                   <p className="text-sm font-semibold text-gray-900">{previewArticle.title}</p>
-                  <div className="text-xs text-gray-700 whitespace-pre-wrap max-h-44 overflow-y-auto space-y-2">
-                    {previewArticle.content
-                      ? previewArticle.content.split('\n').map((line, idx) => {
-                        const img = line.match(/^!\[([^\]]*)\]\(attachment:([^)]+)\)\s*$/);
-                        if (img) {
-                          const alt = img[1] || 'attachment image';
-                          const url = previewAttachmentUrls[img[2] || ''];
-                          return url
-                            ? <img key={`img-${idx}`} src={url} alt={alt} className="max-w-full rounded-sm border border-primary/20" />
-                            : <p key={`img-missing-${idx}`} className="text-gray-400">{tIncidents('imageNotAvailable', { alt })}</p>;
-                        }
-                        const link = line.match(/^\[([^\]]+)\]\(attachment:([^)]+)\)\s*$/);
-                        if (link) {
-                          const label = link[1] || 'attachment';
-                          const url = previewAttachmentUrls[link[2] || ''];
-                          return url
-                            ? (
-                              <a key={`link-${idx}`} href={url} target="_blank" rel="noreferrer" className="text-primary underline">
-                                {label}
-                              </a>
-                            )
-                            : <p key={`link-missing-${idx}`} className="text-gray-400">{tIncidents('attachmentNotAvailable', { label })}</p>;
-                        }
-                        return <p key={`line-${idx}`}>{line}</p>;
-                      })
-                      : <p>{tIncidents('noContent')}</p>}
-                  </div>
+                  <div
+                    className="text-xs text-gray-700 max-h-44 overflow-y-auto prose prose-sm max-w-none"
+                    dangerouslySetInnerHTML={{ __html: renderMarkdown(previewArticle.content || tIncidents('noContent'), previewAttachmentUrls) }}
+                  />
                   <button
                     type="button"
                     onClick={() => navigate(`/knowledge?articleId=${previewArticle.id}`)}

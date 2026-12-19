@@ -62,6 +62,18 @@ export interface Incident {
     link_kind: 'primary' | 'related';
   }>;
   custom_fields?: Record<string, unknown>;
+  opened_via?: string | null;
+  company_id?: string | null;
+  company_name?: string | null;
+  location_id?: string | null;
+  parent_incident_id?: string | null;
+  parent_incident_number?: string | null;
+  duplicate_of_id?: string | null;
+  duplicate_of_number?: string | null;
+  restricted?: boolean;
+  reopen_count?: number;
+  last_reopened_at?: string | null;
+  knowledge_article_id?: string | null;
 }
 
 export interface IncidentCategory {
@@ -127,6 +139,10 @@ export interface IncidentStats {
   open_total: number;
   sla_breached: number;
   assigned_to_me: number;
+  unassigned?: number;
+  opened_today?: number;
+  stale_7d?: number;
+  older_than_30d?: number;
   by_priority: Array<{ priority: number; label: string; count: number }>;
 }
 

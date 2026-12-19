@@ -21,7 +21,14 @@ const sourceQuery = z.object({
 export function registerImprovementPaths(registry: OpenAPIRegistry): void {
   registerOp(registry, 'get', '/improvements', 'Improvements', 'List improvements', {
     200: { description: 'Improvement list' },
-  });
+  }, { query: z.object({
+    owner_me: z.enum(['true', 'false']).optional(),
+    open: z.enum(['true', 'false']).optional(),
+    status: z.string().optional(),
+    search: z.string().optional(),
+    page: z.coerce.number().int().optional(),
+    limit: z.coerce.number().int().optional(),
+  }).partial().loose() });
 
   registerOp(registry, 'get', '/improvements/source', 'Improvements', 'Find improvements by source record', {
     200: { description: 'Matching improvements' },

@@ -9,6 +9,7 @@ export const RECORD_LINK_ENTITY_TYPES = [
   'change',
   'configuration_item',
   'asset',
+  'knowledge',
 ] as const;
 export type RecordLinkEntityType = (typeof RECORD_LINK_ENTITY_TYPES)[number];
 
@@ -22,6 +23,7 @@ const ENTITY_TABLE: Record<RecordLinkEntityType, string> = {
   change: 'changes',
   configuration_item: 'configuration_items',
   asset: 'assets',
+  knowledge: 'knowledge_articles',
 };
 
 const ENTITY_PATH: Record<RecordLinkEntityType, (id: string) => string> = {
@@ -31,6 +33,7 @@ const ENTITY_PATH: Record<RecordLinkEntityType, (id: string) => string> = {
   change: (id) => `/changes/${id}`,
   configuration_item: (id) => `/cmdb/${id}`,
   asset: (id) => `/assets/${id}`,
+  knowledge: (id) => `/knowledge?articleId=${id}`,
 };
 
 export type RecordLinkRow = {
@@ -85,6 +88,17 @@ async function assertEntityExists(
   entityType: RecordLinkEntityType,
   entityId: string,
 ): Promise<void> {
+  if (entityType === 'knowledge') {
+    const readable = await client.query(
+      `SELECT 1 FROM knowledge_articles
+       WHERE id = $1
+         AND knowledge_article_readable(id, status, valid_to, knowledge_base_id)
+       LIMIT 1`,
+      [entityId],
+    );
+    if (readable.rows.length === 0) throw new AppError(404, 'knowledge not found');
+    return;
+  }
   const table = ENTITY_TABLE[entityType];
   const result = await client.query(
     `SELECT 1 FROM ${table} WHERE id = $1 LIMIT 1`,
@@ -156,6 +170,16 @@ async function loadDisplay(
       );
       return r.rows[0] || { identifier: entityId, title: entityId, status: null };
     }
+    case 'knowledge': {
+      const r = await client.query(
+        `SELECT number AS identifier, title, status::text AS status
+         FROM knowledge_articles
+         WHERE id = $1
+           AND knowledge_article_readable(id, status, valid_to, knowledge_base_id)`,
+        [entityId],
+      );
+      return r.rows[0] || { identifier: entityId, title: entityId, status: null };
+    }
     default:
       return { identifier: entityId, title: entityId, status: null };
   }
@@ -180,6 +204,14 @@ export async function listRecordLinks(
     const outgoing = row.source_type === entityType && row.source_id === entityId;
     const otherType = (outgoing ? row.target_type : row.source_type) as RecordLinkEntityType;
     const otherId = outgoing ? row.target_id : row.source_id;
+    if (otherType === 'knowledge') {
+      const visible = await client.query(
+        `SELECT 1 FROM knowledge_articles
+         WHERE id = $1 AND knowledge_article_readable(id, status, valid_to, knowledge_base_id)`,
+        [otherId],
+      );
+      if (visible.rows.length === 0) continue;
+    }
     const display = await loadDisplay(client, otherType, otherId);
     views.push({
       ...row,
@@ -354,6 +386,20 @@ export async function searchRecordLinkTargets(
         `SELECT id, asset_tag AS identifier, name AS title, status::text AS status
          FROM assets
          WHERE asset_tag ILIKE $1 OR name ILIKE $1
+         ORDER BY updated_at DESC
+         LIMIT $2`,
+        [like, capped],
+      );
+      rows = r.rows;
+      break;
+    }
+    case 'knowledge': {
+      const r = await client.query(
+        `SELECT id, number AS identifier, title, status::text AS status
+         FROM knowledge_articles
+         WHERE (number ILIKE $1 OR title ILIKE $1 OR content ILIKE $1)
+           AND status = 'published'
+           AND knowledge_article_readable(id, status, valid_to, knowledge_base_id)
          ORDER BY updated_at DESC
          LIMIT $2`,
         [like, capped],

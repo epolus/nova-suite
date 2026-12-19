@@ -92,7 +92,7 @@ export function IncidentDetailsCard({ d }: { d: IncidentDetailState }) {
 
 export function IncidentJournalCard({ d }: { d: IncidentDetailState }) {
   const {
-    inc, user, isFulfiller, isClosed, journal, journalLoading,
+    inc, user, isFulfiller, isClosed, miLocked, journal, journalLoading,
     journalContent, setJournalContent, journalType, setJournalType, journalVisible, setJournalVisible,
     handleAddJournal,
   } = d;
@@ -102,7 +102,7 @@ export function IncidentJournalCard({ d }: { d: IncidentDetailState }) {
   return (
     <Card>
       <h3 className="font-semibold text-gray-900 mb-4">{tIncidents('activityJournal')}</h3>
-      {(isFulfiller || inc.caller_id === user?.id) && !isClosed && (
+      {(isFulfiller || inc.caller_id === user?.id) && !isClosed && !miLocked && (
         <JournalForm
           content={journalContent}
           type={journalType}

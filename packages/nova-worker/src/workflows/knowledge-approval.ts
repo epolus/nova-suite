@@ -3,6 +3,7 @@ import { condition, defineSignal, proxyActivities, setHandler } from '@temporali
 import type * as activities from '../activities';
 
 const {
+  getKnowledgeApprovalDecisions,
   setKnowledgeArticleStatus,
 } = proxyActivities<typeof activities>({
   startToCloseTimeout: '30 seconds',
@@ -22,6 +23,9 @@ export interface KnowledgeApprovalDecisionSignal {
 
 export const kbApprovalDecisionSignal = defineSignal<[KnowledgeApprovalDecisionSignal]>('kbApprovalDecision');
 
+const APPROVAL_TIMEOUT_MS = 30 * 24 * 60 * 60 * 1000;
+const DECISION_POLL_MS = 10_000;
+
 export async function knowledgeApproval(input: KnowledgeApprovalInput): Promise<string> {
   const decisions = new Map<number, 'approved' | 'rejected'>();
   setHandler(kbApprovalDecisionSignal, (payload) => {
@@ -37,16 +41,27 @@ export async function knowledgeApproval(input: KnowledgeApprovalInput): Promise<
 
   await setKnowledgeArticleStatus(input.articleId, input.tenantId, 'review');
 
+  const syncDecisions = async () => {
+    const rows = await getKnowledgeApprovalDecisions(input.articleId, input.tenantId);
+    for (const row of rows) decisions.set(row.step_order, row.status);
+  };
+
   for (const step of sortedSteps) {
-    const decided = await condition(() => decisions.has(step.step_order), '30 days');
-    if (!decided) {
-      await setKnowledgeArticleStatus(
-        input.articleId,
-        input.tenantId,
-        'draft',
-        `Approval timed out at step ${step.step_order} after 30 days`,
-      );
-      return `timed_out_step_${step.step_order}`;
+    const deadline = Date.now() + APPROVAL_TIMEOUT_MS;
+    await syncDecisions();
+    while (!decisions.has(step.step_order)) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        await setKnowledgeArticleStatus(
+          input.articleId,
+          input.tenantId,
+          'draft',
+          `Approval timed out at step ${step.step_order} after 30 days`,
+        );
+        return `timed_out_step_${step.step_order}`;
+      }
+      await condition(() => decisions.has(step.step_order), Math.min(DECISION_POLL_MS, remaining));
+      if (!decisions.has(step.step_order)) await syncDecisions();
     }
     const decision = decisions.get(step.step_order);
     if (decision !== 'approved') {

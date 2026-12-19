@@ -20,7 +20,10 @@ export const CIDetail = lazy(() => import('@/pages/cmdb/CIDetail'));
 export const CIForm = lazy(() => import('@/pages/cmdb/CIForm'));
 export const ProblemsPage = lazy(() => import('@/pages/problems/ProblemsPage'));
 export const ProblemDetail = lazy(() => import('@/pages/problems/ProblemDetail'));
+export const KnownErrorsPage = lazy(() => import('@/pages/problems/KnownErrorsPage'));
 export const ChangesPage = lazy(() => import('@/pages/changes/ChangesPage'));
+export const ChangeTasksPage = lazy(() => import('@/pages/changes/ChangeTasksPage'));
+export const ChangeTaskDetailPage = lazy(() => import('@/pages/changes/ChangeTaskDetailPage'));
 export const ChangeDetailPage = lazy(() => import('@/pages/changes/ChangeDetail'));
 export const AssetsPage = lazy(() => import('@/pages/assets/AssetsPage'));
 export const AssetDetailPage = lazy(() => import('@/pages/assets/AssetDetailPage'));
@@ -79,6 +82,7 @@ export const FulfillmentModelsPage = lazy(() => import('@/pages/admin/Fulfillmen
 export const CategoriesPage = lazy(() => import('@/pages/admin/CategoriesPage'));
 export const ServicesPage = lazy(() => import('@/pages/admin/ServicesPage'));
 export const IncidentClassificationPage = lazy(() => import('@/pages/admin/IncidentClassificationPage'));
+export const IncidentOperationsPage = lazy(() => import('@/pages/admin/IncidentOperationsPage'));
 export const CustomFieldsPage = lazy(() => import('@/pages/admin/CustomFieldsPage'));
 export const SlaConfigPage = lazy(() => import('@/pages/admin/SlaConfigPage'));
 export const BusinessCalendarsPage = lazy(() => import('@/pages/admin/BusinessCalendarsPage'));

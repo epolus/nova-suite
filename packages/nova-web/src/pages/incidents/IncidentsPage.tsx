@@ -58,15 +58,17 @@ export default function IncidentsPage() {
       },
       slaOverdue: (duration) => tSla('overdue', { duration }),
       slaLeft: (duration) => tSla('left', { duration }),
+      channel: tIncidents('openedVia'),
+      company: tIncidents('company'),
     }),
-    [fieldLabel, priorityLabel, tTable, tSla],
+    [fieldLabel, priorityLabel, tTable, tSla, tIncidents],
   );
   const { user } = useAuth();
   const isEss = !isAgentRole(user?.roles);
 
   const { params, setSearch, setSort, setCols, setPage, setFilter, setColumnFilter, update } = useListParams({
     defaultCols: DEFAULT_COLS,
-    filterKeys: ['status', 'assigned_to_me', 'sla_breached', 'sla_state'],
+    filterKeys: ['status', 'assigned_to_me', 'sla_breached', 'sla_state', 'unassigned', 'stale', 'aging', 'opened_via', 'company_id'],
     storageKey: 'incidents',
   });
 
@@ -77,6 +79,16 @@ export default function IncidentsPage() {
   const rawStatusFilter = params.filters.status || '';
   const statusFilter = rawStatusFilter || 'active';
   const assignedToMeFilter = params.filters.assigned_to_me === 'true';
+  const unassignedFilter = params.filters.unassigned === 'true';
+  const staleFilter = params.filters.stale === 'true';
+  const agingFilter = params.filters.aging === 'true';
+  const openedViaFilter = params.filters.opened_via || '';
+  const companyFilter = params.filters.company_id || '';
+  const [companies, setCompanies] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    if (isEss) return;
+    incidentsApi.companies().then((res) => setCompanies(res.companies)).catch(() => setCompanies([]));
+  }, [isEss]);
   const slaBreachedFilter = params.filters.sla_breached === 'true';
   const slaState = params.filters.sla_state || (slaBreachedFilter ? 'breached' : '');
   const apiParams = useMemo(
@@ -84,6 +96,11 @@ export default function IncidentsPage() {
       createIncidentListParams({
         statusFilter,
         assignedToMe: assignedToMeFilter,
+        unassigned: unassignedFilter,
+        stale: staleFilter,
+        aging: agingFilter,
+        openedVia: openedViaFilter,
+        companyId: companyFilter,
         slaBreached: slaBreachedFilter,
         slaState,
         search: params.search,
@@ -94,6 +111,11 @@ export default function IncidentsPage() {
     [
       statusFilter,
       assignedToMeFilter,
+      unassignedFilter,
+      staleFilter,
+      agingFilter,
+      openedViaFilter,
+      companyFilter,
       slaBreachedFilter,
       slaState,
       params.search,
@@ -208,6 +230,32 @@ export default function IncidentsPage() {
           >
             {exporting ? tList('exporting') : tList('exportCsv')}
           </Button>
+          {(['phone', 'walk_in', 'email', 'ess', 'chat', 'monitoring', 'catalog', 'api', 'import'] as const).map((channel) => (
+            <button
+              key={channel}
+              type="button"
+              onClick={() => setFilter('opened_via', openedViaFilter === channel ? '' : channel)}
+              className={`inline-flex h-control-compact items-center rounded-full px-3 text-xs font-medium transition-colors ${
+                openedViaFilter === channel
+                  ? 'bg-primary text-primary-foreground'
+                  : 'border border-border bg-card text-muted-foreground hover:bg-muted'
+              }`}
+            >
+              {tIncidents(`channels.${channel === 'walk_in' ? 'walkIn' : channel}`)}
+            </button>
+          ))}
+          {!isEss && companies.length > 0 && (
+            <select
+              className="h-control-compact rounded-full border border-border bg-card px-3 text-xs"
+              value={companyFilter}
+              onChange={(e) => setFilter('company_id', e.target.value)}
+            >
+              <option value="">{tIncidents('allCompanies')}</option>
+              {companies.map((company) => (
+                <option key={company.id} value={company.id}>{company.name}</option>
+              ))}
+            </select>
+          )}
           {assignedToMeFilter && (
             <button
               type="button"
@@ -215,6 +263,33 @@ export default function IncidentsPage() {
               className="inline-flex h-control-compact items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
             >
               {tIncidents('filters.assignedToMeActive')}
+            </button>
+          )}
+          {unassignedFilter && (
+            <button
+              type="button"
+              onClick={() => setFilter('unassigned', '')}
+              className="inline-flex h-control-compact items-center rounded-full border border-violet-500/30 bg-violet-500/10 px-3 text-xs font-medium text-violet-700 hover:bg-violet-500/15"
+            >
+              {tIncidents('filters.unassignedActive')}
+            </button>
+          )}
+          {staleFilter && (
+            <button
+              type="button"
+              onClick={() => setFilter('stale', '')}
+              className="inline-flex h-control-compact items-center rounded-full border border-blue-500/30 bg-blue-500/10 px-3 text-xs font-medium text-blue-700 hover:bg-blue-500/15"
+            >
+              {tIncidents('filters.staleActive')}
+            </button>
+          )}
+          {agingFilter && (
+            <button
+              type="button"
+              onClick={() => setFilter('aging', '')}
+              className="inline-flex h-control-compact items-center rounded-full border border-red-500/30 bg-red-500/10 px-3 text-xs font-medium text-red-700 hover:bg-red-500/15"
+            >
+              {tIncidents('filters.agingActive')}
             </button>
           )}
         </div>

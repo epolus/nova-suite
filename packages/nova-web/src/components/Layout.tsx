@@ -23,10 +23,11 @@ import { canAccessAdminRoute } from '../utils/adminRouteAccess';
 import { useUserPreferenceState } from '../hooks/useUserPreferenceState';
 import { useTranslations } from 'use-intl';
 import { AiAssistantProvider } from './ai/AiAssistantProvider';
+import { todo as todoApi } from '../api/client';
 
 const DEFAULT_LOGO_SRC = '/default-logo.svg';
 
-function CollapsibleNavItem({ item, collapsed, currentPath }: { item: NavItemDef; collapsed: boolean; currentPath?: string }) {
+function CollapsibleNavItem({ item, collapsed, currentPath, badge }: { item: NavItemDef; collapsed: boolean; currentPath?: string; badge?: number }) {
   return (
     <NavLink
       to={item.to}
@@ -36,7 +37,7 @@ function CollapsibleNavItem({ item, collapsed, currentPath }: { item: NavItemDef
         {
           const active = isNavItemActive(item.to, currentPath, isActive);
           return (
-        `flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+        `relative flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
           collapsed ? 'justify-center' : 'gap-3'
         } ${
           active
@@ -53,6 +54,11 @@ function CollapsibleNavItem({ item, collapsed, currentPath }: { item: NavItemDef
     >
       <AppIcon name={item.icon} className="w-[18px] h-[18px] shrink-0" />
       {!collapsed && item.label}
+      {!!badge && badge > 0 && (
+        <span className={`${collapsed ? 'absolute -top-0.5 -right-0.5' : 'ml-auto'} min-w-5 h-5 px-1 rounded-full bg-primary text-[10px] font-semibold text-white flex items-center justify-center`}>
+          {badge > 99 ? '99+' : badge}
+        </span>
+      )}
     </NavLink>
   );
 }
@@ -142,6 +148,24 @@ export default function Layout() {
 
   const logoSrc = useApiObjectUrl(theme.logo_url ? `/settings/logo?v=${encodeURIComponent(theme.logo_url)}` : null)
     ?? DEFAULT_LOGO_SRC;
+  const [todoCount, setTodoCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      todoApi.summary('me')
+        .then((summary) => {
+          if (!cancelled) setTodoCount(summary.total);
+        })
+        .catch(() => {});
+    };
+    load();
+    const id = window.setInterval(load, 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [user?.id, location.pathname]);
 
   const appNameParts = (theme.app_name || 'Nova Suite').split(' ');
   const firstName = appNameParts[0];
@@ -326,7 +350,15 @@ export default function Layout() {
         </div>
 
         <nav className={`flex-1 py-2 space-y-1 overflow-y-auto ${navCollapsed ? 'px-2' : 'px-3'}`}>
-          {localizedNav.map((item) => <CollapsibleNavItem key={item.to} item={item} collapsed={navCollapsed} currentPath={location.pathname} />)}
+          {localizedNav.map((item) => (
+            <CollapsibleNavItem
+              key={item.to}
+              item={item}
+              collapsed={navCollapsed}
+              currentPath={location.pathname}
+              badge={item.to === '/my-todo' ? todoCount : undefined}
+            />
+          ))}
 
           {/* Catalog Designer section (only when NOT admin, since admin already shows these) */}
           {filteredCatalogDesignerNav.length > 0 && !isAdmin && (
@@ -367,7 +399,7 @@ export default function Layout() {
 
       {/* Main content */}
       <main
-        className={`flex-1 min-h-0 ${
+        className={`relative flex-1 min-h-0 ${
           isFillHeightPage
             ? 'overflow-auto xl:overflow-hidden xl:flex xl:flex-col'
             : 'overflow-auto'

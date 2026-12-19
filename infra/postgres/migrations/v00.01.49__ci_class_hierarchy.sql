@@ -4,7 +4,6 @@
 -- only where a class does not already have a parent.
 -- Existing attribute definitions are left unchanged.
 -- Vendor, cloud-product, telecom, mainframe, and medical classes from the
--- ServiceNow CI Class Models store app are intentionally not added.
 
 CREATE INDEX IF NOT EXISTS idx_ci_classes_parent ON ci_classes(parent_class);
 

@@ -2,9 +2,9 @@
 import { useState, useEffect, useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { useParams, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import type { Incident, JournalEntry } from '../../api/client';
+import type { Incident, JournalEntry, Problem } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { isFulfillerRole } from '../../utils/roles';
+import { isAdminRole, isFulfillerRole, isIncidentReadOnly } from '../../utils/roles';
 import { useUserPreferenceState } from '../../hooks/useUserPreferenceState';
 import {
   queryKeys,
@@ -42,7 +42,8 @@ export function useIncidentDetail() {
     [location.state],
   );
 
-  const isFulfiller = isFulfillerRole(user?.roles);
+  const isFulfiller = isFulfillerRole(user?.roles) && !isIncidentReadOnly(user?.roles);
+  const isAdmin = isAdminRole(user?.roles);
 
   // Core data (React Query: cached per incident, shared with invalidations from other pages)
   const incidentQuery = useIncidentDetailQuery(id);
@@ -68,7 +69,7 @@ export function useIncidentDetail() {
   const { data: services = [] } = useReferenceIncidentServices(isFulfiller);
   const { data: ciOptions = [] } = useReferenceCmdbItems({ status: 'installed' }, 1, 100, isFulfiller);
   const { data: users = [] } = useReferenceUsers(isFulfiller);
-  const { data: problemOptions = [] } = useReferenceProblemPicker(isFulfiller);
+  const { data: pickerProblems = [] } = useReferenceProblemPicker(isFulfiller);
   const { data: incidentCategories = [] } = useReferenceIncidentCategories(isFulfiller, true);
   const { data: resolutionCodes = [] } = useReferenceIncidentResolutionCodes(isFulfiller, true);
   const { data: linkedProblems = [] } = useIncidentLinkedProblems(id, isFulfiller);
@@ -76,6 +77,16 @@ export function useIncidentDetail() {
     () => linkedProblems.map((p) => p.problem_id),
     [linkedProblems],
   );
+  const problemOptions = useMemo(() => {
+    const extras = linkedProblems
+      .filter((link) => !pickerProblems.some((problem) => problem.id === link.problem_id))
+      .map((link) => ({
+        id: link.problem_id,
+        number: link.problem_number || link.problem_id,
+        title: link.problem_title || '',
+      } as Problem));
+    return extras.length > 0 ? [...extras, ...pickerProblems] : pickerProblems;
+  }, [linkedProblems, pickerProblems]);
 
   // Edit fields — all grouped
   const [fields, setFields] = useState(EMPTY_FIELDS);
@@ -128,7 +139,11 @@ export function useIncidentDetail() {
   const isClosed = inc?.status === 'closed' || inc?.status === 'cancelled';
   const isResolved = inc?.status === 'resolved';
   const isCaller = inc?.caller_id === user?.id;
-  const readonly = isClosed || !isFulfiller;
+  const miLocked = Boolean(
+    !isFulfiller
+    && (inc?.linked_major_incidents ?? []).some((link) => !['pending_acceptance', 'cancelled', 'resolved', 'closed'].includes(link.status)),
+  );
+  const readonly = isClosed || !isFulfiller || miLocked;
 
   const syncFields = useCallback((i: Incident) => {
     setFields(buildFieldsFromIncident(i));
@@ -153,7 +168,10 @@ export function useIncidentDetail() {
       || JSON.stringify(syncedInc.custom_fields || {}) !== JSON.stringify(customFields)
     );
     setSyncedInc(inc);
-    if (!unsaved) syncFields(inc);
+    if (!unsaved) {
+      syncFields(inc);
+      if (id && isFulfiller) setField('relatedProblemId', relatedProblemSync);
+    }
   }
 
   const { refetch: refetchIncident } = incidentQuery;
@@ -162,11 +180,14 @@ export function useIncidentDetail() {
     if (!id) return;
     const { data: full, error } = await refetchIncident();
     if (error) throw error;
-    if (full) syncFields(full);
+    if (full) {
+      syncFields(full);
+      setField('relatedProblemId', linkedProblemIds[0] || '');
+    }
     await queryClient.invalidateQueries({ queryKey: queryKeys.incidents.linkedProblems(id) });
     await queryClient.invalidateQueries({ queryKey: queryKeys.incidents.lists() });
     void refetchJournal();
-  }, [id, queryClient, refetchIncident, refetchJournal, syncFields]);
+  }, [id, linkedProblemIds, queryClient, refetchIncident, refetchJournal, setField, syncFields]);
 
   const withSave = useCallback(async (fn: () => Promise<void>) => {
     setSaving(true);
@@ -224,6 +245,7 @@ export function useIncidentDetail() {
         urgency: !fields.urgency,
         caller: !fields.callerId,
         service_or_ci: !fields.serviceId && !fields.configurationItemId,
+        related_problem: fields.status === 'pending' && fields.pendingReason === 'waiting_for_problem' && !fields.relatedProblemId,
       }
     : {
         assignment_group: false,
@@ -231,12 +253,14 @@ export function useIncidentDetail() {
         urgency: false,
         caller: false,
         service_or_ci: false,
+        related_problem: false,
       };
 
   const {
     handleUpdate,
     handleReopen,
     handleCancel,
+    handleCallerClose,
     handleResolveWithKb,
     handleAddJournal,
   } = useIncidentDetailActions({
@@ -326,6 +350,7 @@ export function useIncidentDetail() {
     problemOptions,
     incidentCategories,
     resolutionCodes,
+    linkedProblemIds,
     groupMembers,
     // Edit fields
     fields,
@@ -341,9 +366,11 @@ export function useIncidentDetail() {
     requiredFieldMissing,
     // Permissions
     isFulfiller,
+    isAdmin,
     isClosed,
     isResolved,
     isCaller,
+    miLocked,
     readonly,
     // UI state
     saving,
@@ -381,6 +408,7 @@ export function useIncidentDetail() {
     handleUpdate,
     handleReopen,
     handleCancel,
+    handleCallerClose,
     handleResolveWithKb,
     handleAddJournal,
     handleFileUpload,

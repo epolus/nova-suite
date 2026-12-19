@@ -77,7 +77,10 @@ export default function AppRoutes() {
           <Route path="/problems" element={<Lazy><Pages.ProblemsPage /></Lazy>} />
           <Route path="/problems/new" element={<Lazy><Pages.ProblemDetail /></Lazy>} />
           <Route path="/problems/:id" element={<Lazy><Pages.ProblemDetail /></Lazy>} />
+          <Route path="/known-errors" element={<Lazy><Pages.KnownErrorsPage /></Lazy>} />
           <Route path="/changes" element={<Lazy><Pages.ChangesPage /></Lazy>} />
+          <Route path="/change-tasks" element={<Lazy><Pages.ChangeTasksPage /></Lazy>} />
+          <Route path="/change-tasks/:taskId" element={<Lazy><Pages.ChangeTaskDetailPage /></Lazy>} />
           <Route path="/changes/new" element={<Lazy><Pages.ChangeDetailPage /></Lazy>} />
           <Route path="/changes/calendar" element={<Lazy><Pages.ChangeCalendarPage /></Lazy>} />
           <Route path="/assets" element={<Lazy><Pages.AssetsPage /></Lazy>} />
@@ -149,6 +152,7 @@ export default function AppRoutes() {
           <Route path="catalog-tasks/:serviceItemId/:taskId" element={<Lazy><Pages.CatalogTaskDetailPage /></Lazy>} />
           <Route path="services" element={<Lazy><Pages.ServicesPage /></Lazy>} />
           <Route path="incident-classification" element={<Lazy><Pages.IncidentClassificationPage /></Lazy>} />
+          <Route path="incident-operations" element={<Lazy><Pages.IncidentOperationsPage /></Lazy>} />
           <Route path="custom-fields" element={<Lazy><Pages.CustomFieldsPage /></Lazy>} />
           <Route path="sla-config" element={<Lazy><Pages.SlaConfigPage /></Lazy>} />
           <Route path="business-calendars" element={<Lazy><Pages.BusinessCalendarsPage /></Lazy>} />

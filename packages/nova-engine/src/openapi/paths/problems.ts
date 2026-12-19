@@ -1,7 +1,14 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import { createProblemSchema, paginationSchema, updateProblemSchema, uuidSchema } from '../../domain/schemas';
+import {
+  addProblemJournalSchema,
+  createProblemSchema,
+  paginationSchema,
+  problemLifecycleSchema,
+  updateProblemSchema,
+  uuidSchema,
+} from '../../domain/schemas';
 import { jsonBody, registerOp, uuidParam } from '../helpers';
 
 const taskParams = z.object({ id: uuidSchema, taskId: uuidSchema });
@@ -51,12 +58,36 @@ export function registerProblemPaths(registry: OpenAPIRegistry): void {
     403: { description: 'Insufficient permissions' },
   }, jsonBody(fromRecurringSchema));
 
+  registerOp(registry, 'get', '/problems/tasks', 'Problems', 'List problem tasks across problems', {
+    200: { description: 'Paginated problem tasks' },
+  }, { query: paginationSchema.merge(z.object({
+    assigned_to_me: z.enum(['true', 'false']).optional(),
+    my_groups: z.enum(['true', 'false']).optional(),
+    status: z.string().optional(),
+    search: z.string().optional(),
+    sort_by: z.string().optional(),
+    sort_dir: z.enum(['asc', 'desc']).optional(),
+  }).partial()).loose() });
+
   registerOp(registry, 'get', '/problems', 'Problems', 'List problems', {
     200: { description: 'Paginated problems' },
-  }, { query: paginationSchema });
+  }, { query: paginationSchema.merge(z.object({
+    assigned_to_me: z.enum(['true', 'false']).optional(),
+    my_groups: z.enum(['true', 'false']).optional(),
+    open: z.enum(['true', 'false']).optional(),
+    status: z.string().optional(),
+    search: z.string().optional(),
+    sort_by: z.string().optional(),
+    sort_dir: z.enum(['asc', 'desc']).optional(),
+  }).partial()).loose() });
 
   registerOp(registry, 'get', '/problems/nav', 'Problems', 'Problem list prev/next navigation', {
     200: { description: 'Adjacent problem ids' },
+  });
+
+  registerOp(registry, 'get', '/problems/known-errors', 'Problems', 'Search the known error database', {
+    200: { description: 'Known errors' },
+    403: { description: 'Insufficient permissions' },
   });
 
   registerOp(registry, 'get', '/problems/by-ci/{ciId}', 'Problems', 'Problems linked to a CI', {
@@ -124,4 +155,40 @@ export function registerProblemPaths(registry: OpenAPIRegistry): void {
   registerOp(registry, 'delete', '/problems/{id}/known-errors/{knownErrorId}/kb-article', 'Problems', 'Unlink knowledge article', {
     200: { description: 'Unlinked' },
   }, { params: knownErrorParams });
+
+  registerOp(registry, 'post', '/problems/{id}/known-errors/{knownErrorId}/create-knowledge', 'Problems', 'Create a draft knowledge article from a known error', {
+    201: { description: 'Draft article created' },
+  }, { params: knownErrorParams });
+
+  registerOp(registry, 'get', '/problems/{id}/journal', 'Problems', 'List problem journal entries', {
+    200: { description: 'Journal entries' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'post', '/problems/{id}/journal', 'Problems', 'Add a problem journal entry', {
+    201: { description: 'Journal entry created' },
+  }, { params: uuidParam, ...jsonBody(addProblemJournalSchema) });
+
+  registerOp(registry, 'post', '/problems/{id}/lifecycle', 'Problems', 'Apply a problem lifecycle action', {
+    200: { description: 'Problem updated' },
+  }, { params: uuidParam, ...jsonBody(problemLifecycleSchema) });
+
+  registerOp(registry, 'post', '/problems/{id}/communicate-workaround', 'Problems', 'Communicate the workaround to linked incidents', {
+    200: { description: 'Workaround communicated' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'post', '/problems/{id}/communicate-fix', 'Problems', 'Communicate the permanent fix to linked incidents', {
+    200: { description: 'Fix communicated' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'get', '/problems/{id}/changes', 'Problems', 'List changes raised from the problem', {
+    200: { description: 'Related changes' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'post', '/problems/{id}/changes', 'Problems', 'Create a change from the problem', {
+    201: { description: 'Change created' },
+  }, { params: uuidParam });
+
+  registerOp(registry, 'post', '/problems/{id}/tasks/{taskId}/copy-analysis', 'Problems', 'Copy RCA task analysis onto the problem', {
+    200: { description: 'Problem updated' },
+  }, { params: taskParams });
 }

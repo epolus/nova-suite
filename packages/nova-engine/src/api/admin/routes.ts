@@ -20,6 +20,7 @@ import notificationsRouter from './notifications';
 import workflowsRouter from './workflows';
 import automationRouter from './automation';
 import incidentAdminRouter from './incident-admin';
+import incidentOpsRouter from './incident-ops';
 import opsRouter from './ops';
 
 const router = Router();
@@ -70,5 +71,6 @@ router.use(notificationsRouter);
 router.use(workflowsRouter);
 router.use(automationRouter);
 router.use(incidentAdminRouter);
+router.use(incidentOpsRouter);
 
 export default router;

@@ -6,7 +6,7 @@ import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
 import Spinner from '../../components/Spinner';
 import { Button } from '../../components/ui/button';
-import { majorIncidents as majorIncidentsApi } from '../../api/client';
+import { majorIncidents as majorIncidentsApi, rota as rotaApi } from '../../api/client';
 import { useInvalidateMajorIncidents } from '../../hooks/queries';
 import { MajorIncidentTimelineList } from './majorIncidentTimeline';
 import { useMajorIncidentTimeline } from './majorIncidentFeed';
@@ -16,6 +16,7 @@ import { RejectPromotionModal, ResolveModal, StakeholderUpdateModal } from './wa
 import { WarRoomRoles } from './WarRoomRoles';
 import { MajorIncidentProgress } from './MajorIncidentProgress';
 import { WarRoomLinkedIncidents } from './WarRoomLinkedIncidents';
+import { WarRoomSupportCards } from './WarRoomSupportCards';
 
 type Detail = Awaited<ReturnType<typeof majorIncidentsApi.get>>;
 
@@ -38,6 +39,8 @@ export default function MajorIncidentWarRoom() {
   const [rejectBusy, setRejectBusy] = useState(false);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [commPlans, setCommPlans] = useState<Array<Record<string, unknown>>>([]);
+  const [onCallName, setOnCallName] = useState<string | null>(null);
   const [resolveModalOpen, setResolveModalOpen] = useState(false);
   const [resolveSolution, setResolveSolution] = useState('');
   const [suggested, setSuggested] = useState<Record<string, unknown>[]>([]);
@@ -86,12 +89,26 @@ export default function MajorIncidentWarRoom() {
         });
     };
     fetchDetail();
+    majorIncidentsApi.commPlans(id).then((res) => { if (!cancelled) setCommPlans(res.plans); }).catch(() => {});
     const timer = setInterval(fetchDetail, 15_000);
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
   }, [id, t]);
+
+  const assignedTeamId = data?.major_incident && typeof data.major_incident === 'object'
+    ? String((data.major_incident as Record<string, unknown>).assigned_team_id || '')
+    : '';
+
+  useEffect(() => {
+    if (!assignedTeamId) return;
+    let cancelled = false;
+    rotaApi.onCall(assignedTeamId)
+      .then((res) => { if (!cancelled) setOnCallName(res.on_call?.user_name ?? null); })
+      .catch(() => { if (!cancelled) setOnCallName(null); });
+    return () => { cancelled = true; };
+  }, [assignedTeamId]);
 
   const invalidateSummaries = useCallback(() => {
     invalidateMajorIncidents.summaries();
@@ -275,6 +292,11 @@ export default function MajorIncidentWarRoom() {
               <Button type="button" onClick={() => setUpdateOpen(true)}>{t('sendUpdate')}</Button>
             )}
             {!isPendingAcceptance && canManage && mi.status !== 'resolved' && mi.status !== 'cancelled' && (
+              <Button type="button" variant="outline" onClick={() => majorIncidentsApi.demote(String(id)).then(() => navigate('/major-incidents'))}>
+                {t('demote')}
+              </Button>
+            )}
+            {!isPendingAcceptance && canManage && mi.status !== 'resolved' && mi.status !== 'cancelled' && (
               <Button
                 type="button"
                 className="bg-red-600 hover:bg-red-500 text-white border-0"
@@ -347,19 +369,16 @@ export default function MajorIncidentWarRoom() {
             onAssigned={load}
             onError={setErr}
           />
-          <Card>
-            <h3 className="font-semibold text-gray-900 mb-2">{t('runbooks')}</h3>
-            <ul className="text-sm space-y-1 text-gray-800">
-              {(data.suggested_runbooks || []).map((rb) => (
-                <li key={String((rb as Record<string, unknown>).id)}>
-                  {String((rb as Record<string, unknown>).article_number)} — {String((rb as Record<string, unknown>).article_title)}
-                </li>
-              ))}
-            </ul>
-            {(data.suggested_runbooks || []).length === 0 && (
-              <p className="text-xs text-gray-500">{t('noRunbooks')}</p>
-            )}
-          </Card>
+          <WarRoomSupportCards
+            suggestedRunbooks={data.suggested_runbooks || []}
+            assignedTeamId={assignedTeamId}
+            onCallName={onCallName}
+            commPlans={commPlans}
+            canManage={canManage}
+            disabled={isPendingAcceptance}
+            majorIncidentId={id || ''}
+            onCommPlansChange={setCommPlans}
+          />
           <WarRoomLinkedIncidents
             related={related}
             primaryIncidentId={primaryIncidentId}

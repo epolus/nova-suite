@@ -20,6 +20,8 @@ import {
   createChangeRiskQuestionSchema,
   createChangeSchema,
   createChangeTypeSchema,
+  createChangeTaskSchema,
+  createStandardTaskTemplateSchema,
   createStandardTemplateSchema,
   paginationSchema,
   submitChangeRiskAssessmentSchema,
@@ -27,6 +29,8 @@ import {
   updateChangeRiskQuestionSchema,
   updateChangeSchema,
   updateChangeTypeSchema,
+  updateChangeTaskSchema,
+  updateStandardTaskTemplateSchema,
   updateStandardTemplateSchema,
 } from '../../domain/schemas';
 import { AppError, NotFound } from '../../middleware/errorHandler';
@@ -36,7 +40,18 @@ import { listChangeAssignmentGroups } from './permissions';
 import { getChangeCalendar, getChangeNav, getChangeStats, listChanges } from './list';
 import { listChangeConflicts } from './conflicts';
 import { createChange, getChange, updateChange } from './mutations';
-import { decideApproval, transitionChange } from './workflow';
+import { advanceChangeIfPhaseComplete, decideApproval, transitionChange } from './workflow';
+import {
+  createChangeTask,
+  createTemplateTask,
+  deleteTemplateTask,
+  getChangeTask,
+  listChangeTaskQueue,
+  listChangeTasks,
+  listTemplateTaskTemplates,
+  updateChangeTask,
+  updateTemplateTask,
+} from './tasks';
 import {
   addChangeToCabMeeting,
   createBlackout,
@@ -144,6 +159,57 @@ router.patch('/standard-templates/:id', validateBody(updateStandardTemplateSchem
     const updated = await updateStandardTemplate(client, String(req.params.id), req.body);
     if (!updated) return void res.json({ success: true });
     res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/standard-templates/:id/task-templates', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const task_templates = await listTemplateTaskTemplates(client, String(req.params.id));
+    res.json({ task_templates });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post(
+  '/standard-templates/:id/task-templates',
+  validateBody(createStandardTaskTemplateSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!hasChangeRole(req)) throw new AppError(403, 'Insufficient permissions');
+      const client = getRequestClient(req);
+      const created = await createTemplateTask(client, String(req.params.id), req.body);
+      res.status(201).json(created);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.patch(
+  '/standard-templates/:id/task-templates/:taskId',
+  validateBody(updateStandardTaskTemplateSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!hasChangeRole(req)) throw new AppError(403, 'Insufficient permissions');
+      const client = getRequestClient(req);
+      const updated = await updateTemplateTask(client, String(req.params.id), String(req.params.taskId), req.body);
+      res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.delete('/standard-templates/:id/task-templates/:taskId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!hasChangeRole(req)) throw new AppError(403, 'Insufficient permissions');
+    const client = getRequestClient(req);
+    await deleteTemplateTask(client, String(req.params.id), String(req.params.taskId));
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }
@@ -334,6 +400,38 @@ router.get('/stats', async (req: Request, res: Response, next: NextFunction) => 
   }
 });
 
+router.get(
+  '/tasks',
+  validateQuery(paginationSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const client = getRequestClient(req);
+      const page = Number(req.query.page) || 1;
+      const limit = Number(req.query.limit) || 20;
+      const result = await listChangeTaskQueue(
+        client,
+        req.user!.id,
+        req.query as Record<string, unknown>,
+        page,
+        limit,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.get('/tasks/:taskId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const task = await getChangeTask(client, String(req.params.taskId));
+    res.json(task);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/nav', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
@@ -425,7 +523,12 @@ router.post('/:id/transition', validateBody(changeTransitionSchema), async (req:
   try {
     const client = getRequestClient(req);
     const updated = await transitionChange(client, actorFrom(req), String(req.params.id), req.body);
-    const transitionTrigger = TRANSITION_TRIGGER_BY_ACTION[String(req.body.action)];
+    const advanced = await advanceChangeIfPhaseComplete(client, actorFrom(req), String(req.params.id));
+    const result = advanced || updated;
+    const transitionTrigger = TRANSITION_TRIGGER_BY_ACTION[String(req.body.action)]
+      || (String(result.status) === 'pending_approval' && String(updated.status) !== 'pending_approval'
+        ? TRANSITION_TRIGGER_BY_ACTION.request_approval
+        : undefined);
     if (transitionTrigger) {
       enqueueNotificationDispatchStartJob({
         tenantId: req.user!.tenant_id,
@@ -435,7 +538,7 @@ router.post('/:id/transition', validateBody(changeTransitionSchema), async (req:
         actorUserId: req.user!.id,
       }).catch(() => {});
     }
-    res.json(updated);
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -482,6 +585,65 @@ router.post(
     }
   },
 );
+
+router.get('/:id/tasks', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const parent = await client.query('SELECT 1 FROM changes WHERE id = $1', [req.params.id]);
+    if (parent.rows.length === 0) throw NotFound('Change not found');
+    const tasks = await listChangeTasks(client, String(req.params.id));
+    res.json({ tasks });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/tasks', validateBody(createChangeTaskSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const created = await createChangeTask(client, actorFrom(req), String(req.params.id), req.body);
+    res.status(201).json(created);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/:id/tasks/:taskId', validateBody(updateChangeTaskSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const before = await client.query(
+      `SELECT status FROM changes WHERE tenant_id = current_tenant_id() AND id = $1`,
+      [req.params.id],
+    );
+    const updated = await updateChangeTask(
+      client,
+      actorFrom(req),
+      String(req.params.id),
+      String(req.params.taskId),
+      req.body,
+    );
+    const change = await advanceChangeIfPhaseComplete(client, actorFrom(req), String(req.params.id));
+    const transitionTrigger = change && before.rows[0] && String(change.status) !== String(before.rows[0].status)
+      ? TRANSITION_TRIGGER_BY_ACTION[
+        String(change.status) === 'pending_approval' ? 'request_approval'
+          : String(change.status) === 'implementing' ? 'start_implementation'
+            : ''
+      ]
+      : undefined;
+    if (transitionTrigger) {
+      enqueueNotificationDispatchStartJob({
+        tenantId: req.user!.tenant_id,
+        entityType: 'change',
+        triggerKey: transitionTrigger,
+        entityId: String(req.params.id),
+        actorUserId: req.user!.id,
+      }).catch(() => {});
+    }
+    res.json({ task: updated, change });
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.get('/:id/audit', async (req: Request, res: Response, next: NextFunction) => {
   try {

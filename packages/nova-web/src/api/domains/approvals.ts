@@ -3,6 +3,8 @@ import { request } from '../http';
 import type { PendingApproval } from '../types';
 
 export const approvals = {
-  pendingCount: () => request<{ count: number }>('/approvals/pending-count'),
-  list: () => request<{ approvals: PendingApproval[] }>('/approvals'),
+  pendingCount: (scope?: 'me' | 'group') =>
+    request<{ count: number }>(scope === 'group' ? '/approvals/pending-count?scope=group' : '/approvals/pending-count'),
+  list: (scope?: 'me' | 'group') =>
+    request<{ approvals: PendingApproval[] }>(scope === 'group' ? '/approvals?scope=group' : '/approvals'),
 };

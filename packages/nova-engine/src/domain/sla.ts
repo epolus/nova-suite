@@ -15,6 +15,7 @@ type SlaContext = {
   impact?: string | null;
   urgency?: string | null;
   category?: string | null;
+  categoryId?: string | null;
   serviceId?: string | null;
 };
 
@@ -50,6 +51,7 @@ export const SLA_PAUSE_REASONS = new Set([
   'waiting_for_change_window',
   'waiting_for_approval',
   'waiting_for_dependency',
+  'waiting_for_problem',
 ]);
 
 /** `sla_definitions.condition_priority` is numeric (incident P1–P5 only). Never bind text priorities (change/problem). */
@@ -309,9 +311,18 @@ export async function resolveSlaDueAt(
        AND (sd.condition_priority IS NULL OR sd.condition_priority = $2)
        AND (sd.condition_impact IS NULL OR sd.condition_impact = $3)
        AND (sd.condition_urgency IS NULL OR sd.condition_urgency = $4)
-       AND (sd.condition_category IS NULL OR sd.condition_category = $5)
+       AND (
+         (sd.condition_category_id IS NOT NULL AND sd.condition_category_id = $7)
+         OR (
+           sd.condition_category_id IS NULL
+           AND (sd.condition_category IS NULL OR sd.condition_category = $5)
+         )
+       )
        AND (sd.condition_service_id IS NULL OR sd.condition_service_id = $6)
-     ORDER BY sd.sort_order ASC, sd.name ASC
+     ORDER BY
+       CASE WHEN sd.condition_category_id IS NOT NULL THEN 0 ELSE 1 END,
+       sd.sort_order ASC,
+       sd.name ASC
      LIMIT 1`,
     [
       processType,
@@ -320,6 +331,7 @@ export async function resolveSlaDueAt(
       context.urgency ?? null,
       context.category ?? null,
       context.serviceId ?? null,
+      context.categoryId ?? null,
     ],
   );
   const def = rows.rows?.[0];
