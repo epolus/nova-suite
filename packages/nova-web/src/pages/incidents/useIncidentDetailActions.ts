@@ -66,6 +66,9 @@ export function useIncidentDetailActions({
       if (!fields.callerId) missing.push('Caller');
       if (!fields.serviceId && !fields.configurationItemId) missing.push('Service or Configuration Item');
       if (fields.status === 'pending' && !fields.pendingReason) missing.push('Pending Reason');
+      if (fields.status === 'pending' && fields.pendingReason === 'waiting_for_problem' && !fields.relatedProblemId) {
+        missing.push('Related Problem');
+      }
       if (fields.status === 'resolved' && !fields.resolutionNotes.trim()) missing.push('Resolution Notes');
       if (missing.length > 0) {
         setFormError(`Please fill required fields: ${missing.join(', ')}`);
@@ -77,8 +80,19 @@ export function useIncidentDetailActions({
         await assertIncidentChecklistsComplete(id);
       }
 
+      const pendingUpdates = buildIncidentUpdates(fields, inc);
+      let priorityNote: string | undefined;
+      if (pendingUpdates.impact || pendingUpdates.urgency) {
+        const note = window.prompt('Work note required for priority change');
+        if (!note || !note.trim()) {
+          setFormError('A work note is required when changing priority');
+          return false;
+        }
+        priorityNote = note.trim();
+      }
       await withSave(async () => {
-        const updates = buildIncidentUpdates(fields, inc);
+        const updates = { ...pendingUpdates };
+        if (priorityNote) updates.priority_change_note = priorityNote;
         const prevCustom = inc.custom_fields || {};
         const customChanged = JSON.stringify(prevCustom) !== JSON.stringify(customFields);
         if (customChanged) {
@@ -128,6 +142,15 @@ export function useIncidentDetailActions({
     [id, refresh, withSave],
   );
 
+  const handleCallerClose = useCallback(
+    () =>
+      withSave(async () => {
+        await incidentsApi.update(id!, { status: 'closed' });
+        await refresh();
+      }),
+    [id, refresh, withSave],
+  );
+
   const handleResolveWithKb = useCallback(
     async (kbId: string, resolutionNotes: string) => {
       if (!id || !inc) return;
@@ -169,6 +192,7 @@ export function useIncidentDetailActions({
     handleUpdate,
     handleReopen,
     handleCancel,
+    handleCallerClose,
     handleResolveWithKb,
     handleAddJournal,
   };

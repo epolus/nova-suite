@@ -11,6 +11,7 @@ import {
   markIncidentResponded,
   markOlaResponded,
 } from './sla-helpers';
+import { incidentLockedByAcceptedMajorIncident } from '../../domain/incidents/mi-lock';
 import {
   FORBIDDEN_INSUFFICIENT,
   type IncidentActor,
@@ -66,8 +67,22 @@ export async function addJournalEntry(
 
   const isFulfiller = actor.isFulfiller;
   const isCaller = incident.rows[0].caller_id === actor.id;
+  const status = String(incident.rows[0].status ?? '');
+  if (['closed', 'cancelled'].includes(status) && !actor.isAdmin) {
+    return { ok: false, status: 409, error: 'Closed and cancelled incidents are locked' };
+  }
+  if (!isFulfiller && await incidentLockedByAcceptedMajorIncident(client, incidentId)) {
+    return { ok: false, status: 409, error: 'This incident is locked while a major incident is active' };
+  }
   if (!isFulfiller && !isCaller) {
-    return FORBIDDEN_INSUFFICIENT;
+    const watcher = await client.query(
+      `SELECT list_type FROM incident_watchers WHERE incident_id = $1 AND user_id = $2`,
+      [incidentId, actor.id],
+    );
+    if (watcher.rows.length === 0) return FORBIDDEN_INSUFFICIENT;
+  }
+  if (!isFulfiller && entry_type === 'work_note') {
+    return { ok: false, status: 403, error: 'Work notes require fulfiller access' };
   }
 
   const result = await client.query(
@@ -87,7 +102,24 @@ export async function addJournalEntry(
       entityId: incidentId,
       actorUserId: actor.id,
     }).catch(() => {});
+    const listType = entry_type === 'work_note' ? 'work_notes' : 'watch';
+    const watchers = await client.query(
+      `SELECT user_id FROM incident_watchers
+        WHERE incident_id = $1 AND list_type = $2 AND user_id <> $3`,
+      [incidentId, listType, actor.id],
+    );
+    for (const row of watchers.rows) {
+      await client.query(
+        `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
+             VALUES (current_tenant_id(), $1, 'watch', $2, $3, 'incident', $4)`,
+        [row.user_id, `${incident.rows[0].number}: journal update`, content.slice(0, 500), incidentId],
+      );
+    }
   }
+  await client.query(`UPDATE incidents SET updated_at = now(), strike_count = CASE WHEN $2 THEN 0 ELSE strike_count END WHERE id = $1`, [
+    incidentId,
+    isCaller,
+  ]);
 
   // Customer replied while waiting for caller response:
   // move incident back to in_progress and notify current owner.

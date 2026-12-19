@@ -514,6 +514,8 @@ CREATE TABLE service_items (
   form_schema         jsonb NOT NULL DEFAULT '{"fields": []}',
   approval_required   boolean NOT NULL DEFAULT false,
   sla_hours           integer DEFAULT 72,
+  creates_incident    boolean NOT NULL DEFAULT false,
+  incident_template_id uuid,
   is_active           boolean NOT NULL DEFAULT true,
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now()
@@ -605,6 +607,7 @@ CREATE TABLE services (
   tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   name        text NOT NULL,
   description text,
+  assignment_group_id uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
   is_active   boolean NOT NULL DEFAULT true,
   created_at  timestamptz NOT NULL DEFAULT now(),
   updated_at  timestamptz NOT NULL DEFAULT now(),
@@ -618,6 +621,10 @@ CREATE INDEX idx_services_tenant ON services(tenant_id);
 -- ============================================================
 CREATE TYPE incident_status_enum AS ENUM (
   'new', 'assigned', 'in_progress', 'pending', 'resolved', 'closed', 'cancelled'
+);
+
+CREATE TYPE incident_opened_via_enum AS ENUM (
+  'ess', 'walk_in', 'phone', 'email', 'chat', 'monitoring', 'catalog', 'api', 'import'
 );
 
 CREATE TABLE incident_categories (
@@ -697,6 +704,24 @@ CREATE TABLE incidents (
   ola_responded_at timestamptz,
   ola_paused_at   timestamptz,
   ola_paused_ms   bigint NOT NULL DEFAULT 0,
+  opened_via      incident_opened_via_enum,
+  company_id      uuid REFERENCES companies(id) ON DELETE SET NULL,
+  location_id     uuid REFERENCES locations(id) ON DELETE SET NULL,
+  parent_incident_id uuid REFERENCES incidents(id) ON DELETE SET NULL,
+  duplicate_of_id uuid REFERENCES incidents(id) ON DELETE SET NULL,
+  restricted      boolean NOT NULL DEFAULT false,
+  reopen_count    integer NOT NULL DEFAULT 0,
+  last_reopened_at timestamptz,
+  last_reopened_by uuid REFERENCES users(id) ON DELETE SET NULL,
+  resolved_by     uuid REFERENCES users(id) ON DELETE SET NULL,
+  strike_count    integer NOT NULL DEFAULT 0,
+  last_strike_at  timestamptz,
+  caused_by_change_id uuid,
+  related_change_id uuid,
+  knowledge_article_id uuid,
+  inactivity_notified_at timestamptz,
+  ola_response_breached boolean NOT NULL DEFAULT false,
+  ola_resolution_breached boolean NOT NULL DEFAULT false,
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, number)
@@ -712,6 +737,11 @@ CREATE INDEX idx_incidents_request ON incidents(request_id);
 CREATE INDEX idx_incidents_category_id ON incidents(tenant_id, category_id);
 CREATE INDEX idx_incidents_closure_category_id ON incidents(tenant_id, closure_category_id);
 CREATE INDEX idx_incidents_resolution_code_id ON incidents(tenant_id, resolution_code_id);
+CREATE INDEX idx_incidents_opened_via ON incidents(tenant_id, opened_via);
+CREATE INDEX idx_incidents_company ON incidents(tenant_id, company_id);
+CREATE INDEX idx_incidents_parent ON incidents(tenant_id, parent_incident_id);
+CREATE INDEX idx_incidents_caller ON incidents(tenant_id, caller_id);
+CREATE INDEX idx_incidents_restricted ON incidents(tenant_id, restricted);
 
 CREATE SEQUENCE incident_number_seq START 1000;
 
@@ -1255,7 +1285,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.49', 'ci_class_hierarchy'),
   ('v00.01.50', 'security_rls_hardening'),
   ('v00.01.51', 'reliability_indexes'),
-  ('v00.01.52', 'msp_tenancy');
+  ('v00.01.52', 'msp_tenancy'),
+  ('v00.01.53', 'incident_management_gaps');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -1959,7 +1990,13 @@ INSERT INTO roles (id, tenant_id, name, description) VALUES
    'on_call_admin', 'Can manage on-call rota shifts for assignment groups'),
   ('a3000000-0000-0000-0000-00000000001b',
    'a0000000-0000-0000-0000-000000000001',
-   'on_call', 'Can view the on-call rota and be scheduled for shifts');
+   'on_call', 'Can view the on-call rota and be scheduled for shifts'),
+  ('a3000000-0000-0000-0000-00000000001c',
+   'a0000000-0000-0000-0000-000000000001',
+   'incident_read', 'Read-only access to incidents'),
+  ('a3000000-0000-0000-0000-00000000001d',
+   'a0000000-0000-0000-0000-000000000001',
+   'incident_manager', 'Manage incident properties and work incidents');
 
 -- Demo company
 INSERT INTO companies (
@@ -2925,6 +2962,7 @@ CREATE TABLE sla_definitions (
   condition_impact     text CHECK (condition_impact IN ('low', 'medium', 'high')),
   condition_urgency    text CHECK (condition_urgency IN ('low', 'medium', 'high')),
   condition_category   text,
+  condition_category_id uuid REFERENCES incident_categories(id) ON DELETE SET NULL,
   condition_service_id uuid REFERENCES services(id) ON DELETE SET NULL,
   -- SLA timing
   resolution_hours     integer NOT NULL DEFAULT 24,
@@ -4593,6 +4631,150 @@ BEGIN
   UPDATE tenants SET status = p_status, updated_at = now() WHERE id = p_id;
 END;
 $$;
+
+-- ============================================================
+-- INCIDENT MANAGEMENT GAPS (v00.01.53)
+-- ============================================================
+ALTER TABLE incidents
+  ADD CONSTRAINT incidents_caused_by_change_id_fkey
+  FOREIGN KEY (caused_by_change_id) REFERENCES changes(id) ON DELETE SET NULL;
+ALTER TABLE incidents
+  ADD CONSTRAINT incidents_related_change_id_fkey
+  FOREIGN KEY (related_change_id) REFERENCES changes(id) ON DELETE SET NULL;
+ALTER TABLE incidents
+  ADD CONSTRAINT incidents_knowledge_article_id_fkey
+  FOREIGN KEY (knowledge_article_id) REFERENCES knowledge_articles(id) ON DELETE SET NULL;
+
+CREATE TABLE incident_watchers (
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  incident_id uuid NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  list_type   text NOT NULL CHECK (list_type IN ('watch', 'work_notes')),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (incident_id, user_id, list_type)
+);
+CREATE INDEX idx_incident_watchers_user ON incident_watchers(tenant_id, user_id);
+
+CREATE TABLE incident_affected_cis (
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  incident_id uuid NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+  ci_id       uuid NOT NULL REFERENCES configuration_items(id) ON DELETE CASCADE,
+  role        text NOT NULL DEFAULT 'affected' CHECK (role IN ('affected', 'impacted')),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (incident_id, ci_id, role)
+);
+
+CREATE SEQUENCE incident_task_number_seq START 1000;
+
+CREATE TABLE incident_tasks (
+  id                   uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id            uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  incident_id          uuid NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+  number               text NOT NULL,
+  title                text NOT NULL,
+  description          text,
+  status               text NOT NULL DEFAULT 'pending'
+                       CHECK (status IN ('pending', 'in_progress', 'completed', 'cancelled', 'closed_incomplete', 'closed_skipped')),
+  priority             integer NOT NULL DEFAULT 3 CHECK (priority BETWEEN 1 AND 5),
+  assignment_group_id  uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
+  assigned_to          uuid REFERENCES users(id) ON DELETE SET NULL,
+  configuration_item_id uuid REFERENCES configuration_items(id) ON DELETE SET NULL,
+  created_by           uuid REFERENCES users(id) ON DELETE SET NULL,
+  completed_at         timestamptz,
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  updated_at           timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, number)
+);
+CREATE INDEX idx_incident_tasks_incident ON incident_tasks(tenant_id, incident_id, status);
+
+CREATE TABLE incident_templates (
+  id                   uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id            uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name                 text NOT NULL,
+  is_active            boolean NOT NULL DEFAULT true,
+  title                text,
+  description          text,
+  impact               text CHECK (impact IN ('low', 'medium', 'high')),
+  urgency              text CHECK (urgency IN ('low', 'medium', 'high')),
+  category_id          uuid REFERENCES incident_categories(id) ON DELETE SET NULL,
+  service_id           uuid REFERENCES services(id) ON DELETE SET NULL,
+  configuration_item_id uuid REFERENCES configuration_items(id) ON DELETE SET NULL,
+  assignment_group_id  uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
+  opened_via           incident_opened_via_enum,
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  updated_at           timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, name)
+);
+
+ALTER TABLE service_items
+  ADD CONSTRAINT service_items_incident_template_id_fkey
+  FOREIGN KEY (incident_template_id) REFERENCES incident_templates(id) ON DELETE SET NULL;
+
+CREATE TABLE incident_assignment_rules (
+  id                   uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id            uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name                 text NOT NULL,
+  sort_order           integer NOT NULL DEFAULT 100,
+  is_active            boolean NOT NULL DEFAULT true,
+  condition_category_id uuid REFERENCES incident_categories(id) ON DELETE SET NULL,
+  condition_service_id uuid REFERENCES services(id) ON DELETE SET NULL,
+  condition_ci_id      uuid REFERENCES configuration_items(id) ON DELETE SET NULL,
+  condition_company_id uuid REFERENCES companies(id) ON DELETE SET NULL,
+  condition_priority   integer CHECK (condition_priority BETWEEN 1 AND 5),
+  condition_opened_via incident_opened_via_enum,
+  assignment_group_id  uuid NOT NULL REFERENCES assignment_groups(id) ON DELETE CASCADE,
+  assigned_to          uuid REFERENCES users(id) ON DELETE SET NULL,
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  updated_at           timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_incident_assignment_rules_tenant ON incident_assignment_rules(tenant_id, is_active, sort_order);
+
+CREATE TABLE incident_settings (
+  tenant_id              uuid PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+  strike_count           integer NOT NULL DEFAULT 3 CHECK (strike_count BETWEEN 0 AND 20),
+  strike_wait_days       integer NOT NULL DEFAULT 1 CHECK (strike_wait_days BETWEEN 1 AND 30),
+  inactivity_hours       integer NOT NULL DEFAULT 48 CHECK (inactivity_hours BETWEEN 0 AND 720),
+  auto_close_days        integer NOT NULL DEFAULT 7 CHECK (auto_close_days BETWEEN 0 AND 365),
+  updated_at             timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE major_incident_trigger_rules (
+  id                   uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id            uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name                 text NOT NULL,
+  sort_order           integer NOT NULL DEFAULT 100,
+  is_active            boolean NOT NULL DEFAULT true,
+  condition_priority   integer CHECK (condition_priority BETWEEN 1 AND 5),
+  condition_impact     text CHECK (condition_impact IN ('low', 'medium', 'high')),
+  condition_service_id uuid REFERENCES services(id) ON DELETE SET NULL,
+  min_child_count      integer CHECK (min_child_count IS NULL OR min_child_count >= 0),
+  action               text NOT NULL DEFAULT 'propose' CHECK (action IN ('propose', 'promote')),
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  updated_at           timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE major_incident_comm_plans (
+  id                   uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id            uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  major_incident_id    uuid NOT NULL REFERENCES major_incidents(id) ON DELETE CASCADE,
+  name                 text NOT NULL,
+  audience             text,
+  cadence_minutes      integer NOT NULL DEFAULT 30,
+  status               text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed', 'cancelled')),
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  updated_at           timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE major_incident_comm_tasks (
+  id                   uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id            uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  plan_id              uuid NOT NULL REFERENCES major_incident_comm_plans(id) ON DELETE CASCADE,
+  title                text NOT NULL,
+  status               text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'cancelled')),
+  due_at               timestamptz,
+  sent_at              timestamptz,
+  created_at           timestamptz NOT NULL DEFAULT now()
+);
 
 -- ============================================================
 -- DONE SCHEMA READY

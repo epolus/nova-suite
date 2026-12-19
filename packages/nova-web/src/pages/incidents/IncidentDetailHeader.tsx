@@ -16,8 +16,8 @@ import { IncidentSummaryCard } from './incidentFormCards';
 export function IncidentDetailHeader({ d }: { d: IncidentDetailState }) {
   const {
     inc, user, navigate,
-    isResolved, isFulfiller, isCaller, isClosed, readonly, saving,
-    fields, setField, handleUpdate, handleReopen, handleCancel, setKbResolveOpen,
+    isResolved, isFulfiller, isCaller, isClosed, isAdmin, readonly, saving,
+    fields, setField, handleUpdate, handleReopen, handleCancel, handleCallerClose, setKbResolveOpen,
     prevId, nextId, goTo, intelligenceOpen, setIntelligenceOpen,
   } = d;
   const tIncidents = useTranslations('pages.incidents');
@@ -86,9 +86,14 @@ export function IncidentDetailHeader({ d }: { d: IncidentDetailState }) {
                 {declareMajorBusy ? tIncidents('promoting') : tIncidents('promoteToMajor')}
               </Button>
             )}
-            {isResolved && (isFulfiller || isCaller) && (
+            {((isResolved && (isFulfiller || isCaller)) || (isClosed && isAdmin)) && (
               <Button type="button" onClick={handleReopen} disabled={saving} variant="warning">
                 {tIncidents('reopenIncident')}
+              </Button>
+            )}
+            {isResolved && isCaller && (
+              <Button type="button" onClick={handleCallerClose} disabled={saving} variant="outline">
+                {tIncidents('closeIncident')}
               </Button>
             )}
             {!isClosed && isCaller && !isResolved && (

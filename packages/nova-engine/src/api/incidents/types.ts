@@ -5,8 +5,11 @@
 export interface IncidentActor {
   id: string;
   tenant_id: string;
-  /** admin / fulfiller */
+  /** admin / fulfiller / incident_manager / major_incident_manager */
   isFulfiller: boolean;
+  /** Fulfiller roles plus incident_read */
+  canViewAll: boolean;
+  isAdmin: boolean;
 }
 
 /**

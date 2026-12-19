@@ -295,11 +295,11 @@ async function executeTicket(
       `INSERT INTO incidents (
          tenant_id, number, request_id, title, description,
          status, impact, urgency, priority,
-         assigned_to, assignment_group_id, caller_id, sla_due_at
+         assigned_to, assignment_group_id, caller_id, sla_due_at, opened_via
        ) VALUES (
          current_tenant_id(), $1, $2::uuid, $3, $4,
          'new', $5, $6, $7,
-         NULL, $8::uuid, $9::uuid, $10
+         NULL, $8::uuid, $9::uuid, $10, 'catalog'
        ) RETURNING id, number`,
       [
         number,

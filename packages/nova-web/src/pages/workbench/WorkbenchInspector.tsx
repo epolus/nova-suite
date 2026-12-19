@@ -82,6 +82,8 @@ export default function WorkbenchInspector({
                     {incident.caller_vip && <Badge className="mt-1">{t('vip')}</Badge>}
                   </div>
                   <p><span className="text-muted-foreground">{t('department')}: </span>{incident.caller_department_name || '—'}</p>
+                  <p><span className="text-muted-foreground">{t('openedVia')}: </span>{incident.opened_via || '—'}</p>
+                  <p><span className="text-muted-foreground">{t('company')}: </span>{incident.company_name || '—'}</p>
                   <p><span className="text-muted-foreground">{t('manager')}: </span>{incident.caller_manager_name || '—'}</p>
                   <div>
                     <p className="mb-1 text-muted-foreground">{t('assets')}</p>

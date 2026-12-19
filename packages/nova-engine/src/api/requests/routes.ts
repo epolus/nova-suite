@@ -30,6 +30,7 @@ import {
 import { catalogWorkflowForItem } from '../catalog/item-fulfillment';
 import { isAdminRole, isFulfillerRole } from '../roles';
 import { getRequestApprovalTrigger } from '../../notifications/triggers';
+import { insertCatalogIncident } from '../../domain/incidents/create-catalog-incident';
 
 const SORT_DIRECTIONS: Record<string, 'ASC' | 'DESC'> = { asc: 'ASC', desc: 'DESC' };
 
@@ -409,6 +410,29 @@ router.post(
           ],
         );
         newRequest = result.rows[0] as Record<string, unknown>;
+
+        if (serviceItem.creates_incident) {
+          let template: Record<string, unknown> | null = null;
+          if (serviceItem.incident_template_id) {
+            const t = await client.query(
+              `SELECT * FROM incident_templates WHERE id = $1 AND is_active = true`,
+              [serviceItem.incident_template_id],
+            );
+            template = t.rows[0] ?? null;
+          }
+          await insertCatalogIncident(client, {
+            requestId: String(newRequest.id),
+            title: String(template?.title || serviceItem.name),
+            description: String(template?.description || `Created from catalog item ${serviceItem.name}`),
+            callerId: requested_for || userId,
+            impact: (template?.impact as string | null) ?? 'medium',
+            urgency: (template?.urgency as string | null) ?? 'medium',
+            assignmentGroupId: (template?.assignment_group_id as string | null) ?? null,
+            categoryId: (template?.category_id as string | null) ?? null,
+            serviceId: (template?.service_id as string | null) ?? null,
+            configurationItemId: (template?.configuration_item_id as string | null) ?? null,
+          });
+        }
 
         if (hasWorkflowTasks) {
           await enqueueCatalogFulfillmentStartJob({
@@ -845,31 +869,12 @@ router.post(
         );
         const item = itemResult.rows[0];
 
-        // Generate incident number
-        const seqResult = await client.query("SELECT nextval('incident_number_seq')");
-        const incNumber = `INC${seqResult.rows[0].nextval.toString().padStart(7, '0')}`;
-
-        // Calculate SLA due date
-        const slaDueAt = new Date();
-        slaDueAt.setHours(slaDueAt.getHours() + (item.sla_hours || 72));
-
-        await client.query(
-          `INSERT INTO incidents (
-            tenant_id, number, request_id, title, description,
-            status, impact, urgency, priority, caller_id, sla_due_at
-          ) VALUES (
-            current_tenant_id(), $1, $2, $3, $4,
-            'new', 'medium', 'medium', 3, $5, $6
-          )`,
-          [
-            incNumber,
-            requestId,
-            `Request: ${item.name}`,
-            `Auto-created from request ${request.number}.\n\nForm data: ${JSON.stringify(request.form_data, null, 2)}`,
-            request.requester_id,
-            slaDueAt.toISOString(),
-          ],
-        );
+        await insertCatalogIncident(client, {
+          requestId: String(requestId),
+          title: `Request: ${item.name}`,
+          description: `Auto-created from request ${request.number}.\n\nForm data: ${JSON.stringify(request.form_data, null, 2)}`,
+          callerId: request.requester_id,
+        });
 
         // Update request status to in_progress
         await client.query("UPDATE requests SET status = 'in_progress' WHERE id = $1", [requestId]);

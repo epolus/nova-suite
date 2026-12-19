@@ -38,11 +38,12 @@ const completeTaskSchema = z.object({
 
 const incidentBulkSchema = z.object({
   ids: z.array(uuidSchema).min(1),
-  status: z.string().optional(),
-  assigned_to: uuidSchema.nullable().optional(),
-  assignment_group_id: uuidSchema.nullable().optional(),
-  priority: z.coerce.number().int().optional(),
-}).loose();
+  action: z.enum(['assign_group', 'close', 'resolve']),
+  value: z.string().optional(),
+  resolution_notes: z.string().optional(),
+  resolution_code_id: uuidSchema.optional(),
+  closure_category_id: uuidSchema.optional(),
+});
 
 export function registerCoreGaps(registry: OpenAPIRegistry): void {
   // ─── Catalog gaps ───
@@ -226,6 +227,34 @@ export function registerCoreGaps(registry: OpenAPIRegistry): void {
   registerOp(registry, 'delete', '/incidents/{id}/problems/{problemId}', 'Incidents', 'Unlink a problem from an incident', {
     200: { description: 'Unlinked' },
   }, { params: problemLinkParams });
+
+  registerOp(registry, 'get', '/incidents/templates', 'Incidents', 'List active incident templates', {
+    200: { description: 'Templates' },
+  });
+  registerOp(registry, 'get', '/incidents/{id}/watchers', 'Incidents', 'List incident watchers', {
+    200: { description: 'Watchers' },
+  }, { params: uuidParam });
+  registerOp(registry, 'get', '/incidents/{id}/tasks', 'Incidents', 'List incident tasks', {
+    200: { description: 'Tasks' },
+  }, { params: uuidParam });
+  registerOp(registry, 'get', '/incidents/{id}/children', 'Incidents', 'List child incidents', {
+    200: { description: 'Child incidents' },
+  }, { params: uuidParam });
+  registerOp(registry, 'get', '/incidents/{id}/same-caller', 'Incidents', 'List other incidents for the same caller', {
+    200: { description: 'Related caller incidents' },
+  }, { params: uuidParam });
+  registerOp(registry, 'post', '/incidents/{id}/copy', 'Incidents', 'Copy an incident or create a child', {
+    201: { description: 'Copied incident' },
+  }, { params: uuidParam });
+  registerOp(registry, 'post', '/incidents/{id}/create-problem', 'Incidents', 'Create a problem from an incident', {
+    201: { description: 'Problem created' },
+  }, { params: uuidParam });
+  registerOp(registry, 'post', '/incidents/{id}/create-change', 'Incidents', 'Create a change from an incident', {
+    201: { description: 'Change created' },
+  }, { params: uuidParam });
+  registerOp(registry, 'post', '/incidents/{id}/create-knowledge', 'Incidents', 'Create a knowledge article from a resolved incident', {
+    201: { description: 'Knowledge article created' },
+  }, { params: uuidParam });
 
   registerOp(registry, 'get', '/incidents/categories', 'Incidents', 'List incident categories', {
     200: { description: 'Categories' },

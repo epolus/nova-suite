@@ -370,6 +370,11 @@ export async function autoCloseIncident(
        SET status = 'closed',
            closed_at = COALESCE(closed_at, NOW())
        WHERE id = $1 AND status = 'resolved'
+         AND NOT EXISTS (
+           SELECT 1 FROM major_incidents mi
+            WHERE mi.primary_incident_id = incidents.id
+              AND mi.status::text NOT IN ('cancelled', 'resolved', 'closed')
+         )
        RETURNING number`,
       [incidentId],
     );

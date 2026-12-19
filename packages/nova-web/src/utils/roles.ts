@@ -19,6 +19,8 @@ const AGENT_ROLES = new Set([
   'on_call',
   'problem',
   'knowledge',
+  'incident_read',
+  'incident_manager',
 ]);
 
 type RoleList = string[] | undefined;
@@ -48,7 +50,21 @@ export function isCatalogDesignerRole(roles: RoleList): boolean {
 }
 
 export function isFulfillerRole(roles: RoleList): boolean {
-  return hasAnyRole(roles, ['admin', 'fulfiller']);
+  return hasAnyRole(roles, ['admin', 'fulfiller', 'incident_manager', 'major_incident_manager']);
+}
+
+export function canReadAllIncidents(roles: RoleList): boolean {
+  return hasAnyRole(roles, [
+    'admin',
+    'fulfiller',
+    'incident_manager',
+    'major_incident_manager',
+    'incident_read',
+  ]);
+}
+
+export function isIncidentReadOnly(roles: RoleList): boolean {
+  return hasRole(roles, 'incident_read') && !isFulfillerRole(roles);
 }
 
 /** Alert list and correlation hints. */

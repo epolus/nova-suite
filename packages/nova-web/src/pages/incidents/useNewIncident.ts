@@ -65,6 +65,38 @@ export function useNewIncident(tIncidents: (key: string) => string) {
   const [problems, setProblems] = useState<Problem[]>([]);
   const [incidentCategories, setIncidentCategories] = useState<IncidentCategory[]>([]);
   const [customFields, setCustomFields] = useState<Record<string, unknown>>({});
+  const [openedVia, setOpenedVia] = useState<'phone' | 'walk_in' | 'email' | 'ess'>('phone');
+  const [templateId, setTemplateId] = useState('');
+  const [templates, setTemplates] = useState<Array<{
+    id: string;
+    name: string;
+    title?: string | null;
+    description?: string | null;
+    impact?: string | null;
+    urgency?: string | null;
+    category_id?: string | null;
+    service_id?: string | null;
+    configuration_item_id?: string | null;
+    assignment_group_id?: string | null;
+    opened_via?: string | null;
+  }>>([]);
+
+  const applyTemplate = useCallback((id: string) => {
+    setTemplateId(id);
+    const tpl = templates.find((row) => row.id === id);
+    if (!tpl) return;
+    if (tpl.title) setTitle(tpl.title);
+    if (tpl.description) setDescription(tpl.description);
+    if (tpl.impact) setImpact(tpl.impact);
+    if (tpl.urgency) setUrgency(tpl.urgency);
+    if (tpl.assignment_group_id) setAssignmentGroupId(tpl.assignment_group_id);
+    if (tpl.service_id) setServiceId(tpl.service_id);
+    if (tpl.configuration_item_id) setConfigItemId(tpl.configuration_item_id);
+    if (tpl.category_id) setCategoryId(tpl.category_id);
+    if (tpl.opened_via && ['phone', 'walk_in', 'email', 'ess'].includes(tpl.opened_via)) {
+      setOpenedVia(tpl.opened_via as 'phone' | 'walk_in' | 'email' | 'ess');
+    }
+  }, [templates]);
 
   const setCategorySelection = useCallback((rootId: string, childId: string) => {
     setRootCategoryId(rootId);
@@ -89,6 +121,7 @@ export function useNewIncident(tIncidents: (key: string) => string) {
       cmdbApi.items({ status: 'installed' }, 1, 100).then((res) => setCis(res.items)).catch(() => {});
       problemsApi.list({}, 1, 100).then((res) => setProblems(res.problems)).catch(() => {});
       incidentsApi.categories().then((res) => setIncidentCategories(res.categories)).catch(() => {});
+      incidentsApi.templates().then((res) => setTemplates(res.templates)).catch(() => {});
     }
   }, [user, isEss]);
 
@@ -230,7 +263,7 @@ export function useNewIncident(tIncidents: (key: string) => string) {
       setError(tIncidents('titleRequired'));
       return false;
     }
-    if (!isEss && !assignmentGroupId) {
+    if (!isEss && !assignmentGroupId && assignmentGroups.length === 0) {
       setError(tIncidents('assignmentGroupRequired'));
       return false;
     }
@@ -249,6 +282,8 @@ export function useNewIncident(tIncidents: (key: string) => string) {
           : {
             assignment_group_id: assignmentGroupId || undefined,
             assigned_to: assignedTo || undefined,
+            opened_via: openedVia,
+            template_id: templateId || undefined,
             service_id: serviceId || undefined,
             configuration_item_id: configItemId || undefined,
             ...(categoryId
@@ -278,6 +313,7 @@ export function useNewIncident(tIncidents: (key: string) => string) {
     allowNextNavigation,
     assignedTo,
     assignmentGroupId,
+    assignmentGroups.length,
     callerId,
     category,
     categoryId,
@@ -288,9 +324,11 @@ export function useNewIncident(tIncidents: (key: string) => string) {
     impact,
     isEss,
     navigate,
+    openedVia,
     relatedProblemId,
     serviceId,
     subcategory,
+    templateId,
     title,
     tIncidents,
     urgency,
@@ -358,5 +396,10 @@ export function useNewIncident(tIncidents: (key: string) => string) {
     leaveWithoutSaving,
     saveAndLeave,
     handleSubmit,
+    openedVia,
+    setOpenedVia,
+    templateId,
+    setTemplateId: applyTemplate,
+    templates,
   };
 }

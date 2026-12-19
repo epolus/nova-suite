@@ -518,8 +518,8 @@ router.post(
       const client = getRequestClient(req);
       const {
         category_id, name, short_description, description,
-        icon, price, custom_attributes, form_schema, approval_required, sla_hours,
-        fulfillment_model_id,
+          icon, price, custom_attributes, form_schema, approval_required, sla_hours,
+        fulfillment_model_id, creates_incident, incident_template_id,
       } = req.body;
 
       await assertServiceItemFulfillment({
@@ -532,14 +532,16 @@ router.post(
       const result = await client.query(
         `INSERT INTO service_items (
           tenant_id, category_id, fulfillment_model_id, name, short_description, description,
-          icon, price, custom_attributes, form_schema, approval_required, sla_hours
+          icon, price, custom_attributes, form_schema, approval_required, sla_hours,
+          creates_incident, incident_template_id
         ) VALUES (
-          current_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+          current_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
         ) RETURNING *`,
         [
           category_id, fulfillment_model_id || null, name, short_description || null, description || null,
           icon || 'box', price ?? null, JSON.stringify(custom_attributes || {}),
           JSON.stringify(form_schema), approval_required, sla_hours || 72,
+          Boolean(creates_incident), incident_template_id || null,
         ],
       );
       res.status(201).json(result.rows[0]);
@@ -559,6 +561,7 @@ router.put(
       const {
         category_id, name, short_description, description,
         icon, price, custom_attributes, form_schema, approval_required, sla_hours, is_active,
+        creates_incident, incident_template_id,
       } = req.body;
       const modelProvided = Object.prototype.hasOwnProperty.call(req.body, 'fulfillment_model_id');
       const existing = await client.query(
@@ -603,6 +606,8 @@ router.put(
           sla_hours = COALESCE($10, sla_hours),
           is_active = COALESCE($11, is_active),
           fulfillment_model_id = CASE WHEN $12::boolean THEN $13::uuid ELSE fulfillment_model_id END,
+          creates_incident = COALESCE($15, creates_incident),
+          incident_template_id = COALESCE($16, incident_template_id),
           updated_at = now()
         WHERE id = $14
         RETURNING *`,
@@ -615,6 +620,7 @@ router.put(
           approval_required ?? null, sla_hours ?? null, is_active ?? null,
           modelProvided, nextModelId,
           req.params.id,
+          creates_incident ?? null, incident_template_id ?? null,
         ],
       );
       if (result.rows.length === 0) throw NotFound('Service item not found');

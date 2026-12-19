@@ -12,6 +12,7 @@ export const INCIDENT_CF_MAP: Record<string, string> = {
   assigned_to_name: 'a.display_name', caller_name: 'c.display_name',
   assignment_group_name: 'ag.name', service_name: 'svc.name',
   impact: 'i.impact::text', urgency: 'i.urgency::text',
+  opened_via: 'i.opened_via::text', company_name: 'co.name',
 };
 
 /**
@@ -49,6 +50,8 @@ const ALLOWED_SORT_COLS: Record<string, string> = {
   impact: 'i.impact',
   urgency: 'i.urgency',
   category: 'i.category',
+  opened_via: 'i.opened_via',
+  company_name: 'co.name',
 };
 
 export interface IncidentListFilterUser {
@@ -149,6 +152,32 @@ export function buildIncidentListFilters(
     conditions.push(`i.priority = $${paramIdx}`);
     params.push(parseInt(query.priority as string, 10));
   }
+  if (query.opened_via) {
+    paramIdx++;
+    conditions.push(`i.opened_via = $${paramIdx}`);
+    params.push(query.opened_via);
+  }
+  if (query.company_id) {
+    paramIdx++;
+    conditions.push(`i.company_id = $${paramIdx}`);
+    params.push(query.company_id);
+  }
+  if (query.parent_incident_id) {
+    paramIdx++;
+    conditions.push(`i.parent_incident_id = $${paramIdx}`);
+    params.push(query.parent_incident_id);
+  }
+  if (query.caller_id) {
+    paramIdx++;
+    conditions.push(`i.caller_id = $${paramIdx}`);
+    params.push(query.caller_id);
+  }
+  if (query.stale === 'true') {
+    conditions.push(`i.status NOT IN ('resolved', 'closed', 'cancelled') AND i.updated_at < now() - interval '7 days'`);
+  }
+  if (query.aging === 'true') {
+    conditions.push(`i.status NOT IN ('resolved', 'closed', 'cancelled') AND i.created_at < now() - interval '30 days'`);
+  }
   const slaState = slaStateCondition(query.sla_state);
   if (slaState) {
     conditions.push(slaState);
@@ -207,6 +236,7 @@ export async function listIncidents(
          LEFT JOIN users c ON c.id = i.caller_id
          LEFT JOIN assignment_groups ag ON ag.id = i.assignment_group_id
          LEFT JOIN services svc ON svc.id = i.service_id
+         LEFT JOIN companies co ON co.id = i.company_id
          ${whereClause}`,
     params,
   );
@@ -222,12 +252,14 @@ export async function listIncidents(
                 a.display_name AS assigned_to_name,
                 c.display_name AS caller_name,
                 ag.name AS assignment_group_name,
-                svc.name AS service_name
+                svc.name AS service_name,
+                co.name AS company_name
          FROM incidents i
          LEFT JOIN users a ON a.id = i.assigned_to
          LEFT JOIN users c ON c.id = i.caller_id
          LEFT JOIN assignment_groups ag ON ag.id = i.assignment_group_id
          LEFT JOIN services svc ON svc.id = i.service_id
+         LEFT JOIN companies co ON co.id = i.company_id
          ${whereClause}
          ${sortClause}
          LIMIT $${paramIdx - 1} OFFSET $${paramIdx}`,
@@ -273,6 +305,7 @@ export async function getIncidentNav(
          LEFT JOIN users c ON c.id = i.caller_id
          LEFT JOIN assignment_groups ag ON ag.id = i.assignment_group_id
          LEFT JOIN services svc ON svc.id = i.service_id
+         LEFT JOIN companies co ON co.id = i.company_id
          ${whereClause}
        )
        SELECT prev_id, next_id FROM filtered WHERE id = ${currentIdParam}`,
@@ -293,6 +326,10 @@ export interface IncidentStatsResult {
   open_total: number;
   sla_breached: number;
   assigned_to_me: number;
+  unassigned?: number;
+  opened_today?: number;
+  stale_7d?: number;
+  older_than_30d?: number;
   by_priority: Array<{ priority: number; label?: string; count: number }>;
 }
 
@@ -308,7 +345,7 @@ export async function getIncidentStats(
          FROM incidents WHERE caller_id = $1`,
       [user.id],
     );
-    return { open_total: parseInt(r.rows[0].open_total, 10), sla_breached: 0, assigned_to_me: 0, by_priority: [] };
+    return { open_total: parseInt(r.rows[0].open_total, 10), sla_breached: 0, assigned_to_me: 0, unassigned: 0, opened_today: 0, stale_7d: 0, older_than_30d: 0, by_priority: [] };
   }
 
   const r = await client.query(
@@ -316,6 +353,10 @@ export async function getIncidentStats(
          COUNT(*) FILTER (WHERE status NOT IN ('closed','cancelled'))::int AS open_total,
          COUNT(*) FILTER (WHERE sla_breached = true AND status NOT IN ('closed','cancelled'))::int AS sla_breached,
          COUNT(*) FILTER (WHERE assigned_to = $1 AND status NOT IN ('resolved','closed','cancelled'))::int AS assigned_to_me,
+         COUNT(*) FILTER (WHERE assigned_to IS NULL AND status NOT IN ('resolved','closed','cancelled'))::int AS unassigned,
+         COUNT(*) FILTER (WHERE status NOT IN ('closed','cancelled') AND created_at::date = CURRENT_DATE)::int AS opened_today,
+         COUNT(*) FILTER (WHERE status NOT IN ('closed','cancelled') AND updated_at < now() - interval '7 days')::int AS stale_7d,
+         COUNT(*) FILTER (WHERE status NOT IN ('closed','cancelled') AND created_at < now() - interval '30 days')::int AS older_than_30d,
          COUNT(*) FILTER (WHERE priority = 1 AND status NOT IN ('closed','cancelled'))::int AS p1,
          COUNT(*) FILTER (WHERE priority = 2 AND status NOT IN ('closed','cancelled'))::int AS p2,
          COUNT(*) FILTER (WHERE priority = 3 AND status NOT IN ('closed','cancelled'))::int AS p3,
@@ -329,6 +370,10 @@ export async function getIncidentStats(
     open_total: row.open_total,
     sla_breached: row.sla_breached,
     assigned_to_me: row.assigned_to_me,
+    unassigned: row.unassigned,
+    opened_today: row.opened_today,
+    stale_7d: row.stale_7d,
+    older_than_30d: row.older_than_30d,
     by_priority: [
       { priority: 1, label: 'P1 Critical', count: row.p1 },
       { priority: 2, label: 'P2 High', count: row.p2 },
@@ -342,6 +387,13 @@ export async function getIncidentStats(
 export async function listServices(client: PoolClient): Promise<unknown[]> {
   const result = await client.query(
     `SELECT id, name, description FROM services WHERE is_active = true ORDER BY name`,
+  );
+  return result.rows;
+}
+
+export async function listCompanies(client: PoolClient): Promise<unknown[]> {
+  const result = await client.query(
+    `SELECT id, name FROM companies ORDER BY name`,
   );
   return result.rows;
 }

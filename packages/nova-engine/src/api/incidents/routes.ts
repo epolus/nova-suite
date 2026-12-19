@@ -23,6 +23,7 @@ import {
   createIncidentSchema,
   updateIncidentSchema,
   addJournalEntrySchema,
+  bulkIncidentSchema,
   incidentLinkMajorIncidentSchema,
   paginationSchema,
   rankedSuggestionsQuerySchema,
@@ -34,7 +35,26 @@ import {
   enqueueIncidentEscalationStartJob,
   enqueueNotificationDispatchStartJob,
 } from '../../temporal/workflow-start-queue';
-import { canViewAlerts, isFulfillerRole } from '../roles';
+import { canReadAllIncidents, canViewAlerts, isAdminRole, isFulfillerRole } from '../roles';
+import {
+  addAffectedCi,
+  addWatcher,
+  communicateProblemFix,
+  copyIncident,
+  createChangeFromIncident,
+  createKnowledgeFromIncident,
+  createProblemFromIncident,
+  createTask,
+  listActiveTemplates,
+  listAffectedCis,
+  listChildren,
+  listSameCaller,
+  listTasks,
+  listWatchers,
+  removeAffectedCi,
+  removeWatcher,
+  updateTask,
+} from './collaboration';
 import { logger } from '../../logger';
 import {
   getIncidentNav,
@@ -44,6 +64,7 @@ import {
   listCategories,
   listIncidents,
   listResolutionCodes,
+  listCompanies,
   listServices,
 } from './list';
 import { createIncident, getIncident, updateIncident } from './mutations';
@@ -74,6 +95,8 @@ function actorFrom(req: Request): IncidentActor {
     id: req.user!.id,
     tenant_id: req.user!.tenant_id,
     isFulfiller: isFulfillerRole(req),
+    canViewAll: canReadAllIncidents(req),
+    isAdmin: isAdminRole(req),
   };
 }
 
@@ -95,8 +118,17 @@ router.get('/services', async (req: Request, res: Response, next: NextFunction) 
   }
 });
 
+router.get('/companies', requireRole('admin', 'fulfiller', 'incident_manager', 'major_incident_manager', 'incident_read'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    res.json({ companies: await listCompanies(client) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ─── GET /api/incidents/callers ─── (list callers for incident submit)
-router.get('/callers', async (req: Request, res: Response, next: NextFunction) => {
+router.get('/callers', requireRole('admin', 'fulfiller', 'incident_manager', 'major_incident_manager', 'incident_read'), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
     const users = await listCallers(client);
@@ -119,7 +151,7 @@ router.get(
         client,
         req.query as Record<string, unknown>,
         { id: req.user!.id },
-        { isFulfiller: isFulfillerRole(req), page, limit },
+        { isFulfiller: canReadAllIncidents(req), page, limit },
       );
       res.json(result);
     } catch (err) {
@@ -131,7 +163,7 @@ router.get(
 // ─── POST /api/incidents ───
 router.post(
   '/',
-  requireRole('admin', 'fulfiller'),
+  requireRole('admin', 'fulfiller', 'incident_manager', 'major_incident_manager'),
   validateBody(createIncidentSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -212,7 +244,7 @@ router.get('/stats', async (req: Request, res: Response, next: NextFunction) => 
     const stats = await getIncidentStats(
       client,
       { id: req.user!.id },
-      { isFulfiller: isFulfillerRole(req) },
+      { isFulfiller: canReadAllIncidents(req) },
     );
     res.json(stats);
   } catch (err) {
@@ -258,15 +290,24 @@ router.get('/resolution-codes', async (req: Request, res: Response, next: NextFu
 // ─── PATCH /api/incidents/bulk ───
 router.patch(
   '/bulk',
-  requireRole('admin', 'fulfiller'),
+  requireRole('admin', 'fulfiller', 'incident_manager', 'major_incident_manager'),
+  validateBody(bulkIncidentSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const client = getRequestClient(req);
-      const { ids, action, value } = req.body as { ids: string[]; action: string; value?: string };
-      if (!Array.isArray(ids) || ids.length === 0) {
-        res.status(400).json({ error: 'ids array is required' }); return;
-      }
-      const result = await bulkUpdate(client, ids, action, value);
+      const { ids, action, value, resolution_notes, resolution_code_id, closure_category_id } = req.body as {
+        ids: string[];
+        action: string;
+        value?: string;
+        resolution_notes?: string;
+        resolution_code_id?: string;
+        closure_category_id?: string;
+      };
+      const result = await bulkUpdate(client, actorFrom(req), ids, action, value, {
+        resolution_notes,
+        resolution_code_id,
+        closure_category_id,
+      });
       if (!result.ok) {
         sendFailure(res, result);
         return;
@@ -292,7 +333,7 @@ router.get('/nav', async (req: Request, res: Response, next: NextFunction) => {
       client,
       req.query as Record<string, unknown>,
       { id: req.user!.id },
-      { isFulfiller: isFulfillerRole(req), currentId },
+      { isFulfiller: canReadAllIncidents(req), currentId },
     );
 
     const requestStartedAt = (req as { _requestStartedAt?: number })._requestStartedAt;
@@ -384,6 +425,102 @@ router.get('/known-errors-by-context', async (req: Request, res: Response, next:
   } catch (err) {
     next(err);
   }
+});
+
+router.get('/templates', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    res.json({ templates: await listActiveTemplates(client) });
+  } catch (err) { next(err); }
+});
+
+router.get('/:id/watchers', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ watchers: await listWatchers(getRequestClient(req), String(req.params.id)) });
+  } catch (err) { next(err); }
+});
+router.post('/:id/watchers', requireRole('admin', 'fulfiller', 'incident_manager'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { user_id, list_type } = req.body || {};
+    if (!user_id) throw new AppError(400, 'user_id is required');
+    const watchers = await addWatcher(getRequestClient(req), String(req.params.id), user_id, list_type === 'work_notes' ? 'work_notes' : 'watch');
+    res.status(201).json({ watchers });
+  } catch (err) { next(err); }
+});
+router.delete('/:id/watchers/:userId', requireRole('admin', 'fulfiller', 'incident_manager'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const listType = String(req.query.list_type || 'watch');
+    res.json({ watchers: await removeWatcher(getRequestClient(req), String(req.params.id), String(req.params.userId), listType) });
+  } catch (err) { next(err); }
+});
+router.get('/:id/affected-cis', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ cis: await listAffectedCis(getRequestClient(req), String(req.params.id)) });
+  } catch (err) { next(err); }
+});
+router.post('/:id/affected-cis', requireRole('admin', 'fulfiller', 'incident_manager'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { ci_id, role } = req.body || {};
+    if (!ci_id) throw new AppError(400, 'ci_id is required');
+    res.status(201).json({ cis: await addAffectedCi(getRequestClient(req), String(req.params.id), ci_id, role === 'impacted' ? 'impacted' : 'affected') });
+  } catch (err) { next(err); }
+});
+router.delete('/:id/affected-cis/:ciId', requireRole('admin', 'fulfiller', 'incident_manager'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ cis: await removeAffectedCi(getRequestClient(req), String(req.params.id), String(req.params.ciId), String(req.query.role || 'affected')) });
+  } catch (err) { next(err); }
+});
+router.get('/:id/tasks', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ tasks: await listTasks(getRequestClient(req), String(req.params.id)) });
+  } catch (err) { next(err); }
+});
+router.post('/:id/tasks', requireRole('admin', 'fulfiller', 'incident_manager'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.status(201).json(await createTask(getRequestClient(req), actorFrom(req), String(req.params.id), req.body || {}));
+  } catch (err) { next(err); }
+});
+router.patch('/:id/tasks/:taskId', requireRole('admin', 'fulfiller', 'incident_manager'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json(await updateTask(getRequestClient(req), String(req.params.id), String(req.params.taskId), req.body || {}));
+  } catch (err) { next(err); }
+});
+router.get('/:id/children', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ incidents: await listChildren(getRequestClient(req), String(req.params.id)) });
+  } catch (err) { next(err); }
+});
+router.get('/:id/same-caller', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ incidents: await listSameCaller(getRequestClient(req), String(req.params.id)) });
+  } catch (err) { next(err); }
+});
+router.post('/:id/copy', requireRole('admin', 'fulfiller', 'incident_manager'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const incident = await copyIncident(getRequestClient(req), actorFrom(req), String(req.params.id), req.body?.as_child === true);
+    res.status(201).json(incident);
+  } catch (err) { next(err); }
+});
+router.post('/:id/create-problem', requireRole('admin', 'fulfiller', 'incident_manager', 'problem'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.status(201).json(await createProblemFromIncident(getRequestClient(req), actorFrom(req), String(req.params.id)));
+  } catch (err) { next(err); }
+});
+router.post('/:id/create-change', requireRole('admin', 'fulfiller', 'incident_manager', 'change_manager'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.status(201).json(await createChangeFromIncident(getRequestClient(req), actorFrom(req), String(req.params.id)));
+  } catch (err) { next(err); }
+});
+router.post('/:id/create-knowledge', requireRole('admin', 'fulfiller', 'incident_manager', 'knowledge'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.status(201).json(await createKnowledgeFromIncident(getRequestClient(req), actorFrom(req), String(req.params.id)));
+  } catch (err) { next(err); }
+});
+router.post('/:id/communicate-problem/:problemId', requireRole('admin', 'fulfiller', 'incident_manager', 'problem'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await communicateProblemFix(getRequestClient(req), actorFrom(req), String(req.params.id), String(req.params.problemId));
+    res.json(result.ok ? result.data : result);
+  } catch (err) { next(err); }
 });
 
 // ─── GET /api/incidents/:id ───

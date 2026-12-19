@@ -29,6 +29,7 @@ export const EMPTY_FORM: Partial<SlaDefinition> = {
   condition_impact: null,
   condition_urgency: null,
   condition_category: null,
+  condition_category_id: null,
   condition_service_id: null,
   resolution_hours: 24,
   response_hours: null,

@@ -8,6 +8,7 @@ export interface SlaDefinition {
   condition_impact: string | null;
   condition_urgency: string | null;
   condition_category: string | null;
+  condition_category_id?: string | null;
   condition_service_id: string | null;
   condition_service_name?: string;
   resolution_hours: number;

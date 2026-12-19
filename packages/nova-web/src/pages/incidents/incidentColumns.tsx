@@ -15,7 +15,9 @@ export type IncidentListLabels = {
   sla: Record<SlaClockState, string>;
   slaOverdue: (duration: string) => string;
   slaLeft: (duration: string) => string;
-  unassigned?: string;
+    unassigned?: string;
+    channel?: string;
+    company?: string;
 };
 
 const SLA_TONE: Record<SlaClockState, Tone> = {
@@ -141,6 +143,20 @@ export function buildColumns(
         </span>
       );
     },
+  },
+  {
+    key: 'opened_via',
+    label: labels.channel || labels.field('name'),
+    sortable: true,
+    defaultVisible: false,
+    render: (inc) => <span className="text-gray-500">{inc.opened_via || labels.emDash}</span>,
+  },
+  {
+    key: 'company_name',
+    label: labels.company || labels.field('name'),
+    sortable: true,
+    defaultVisible: false,
+    render: (inc) => <span className="text-gray-500">{inc.company_name || labels.emDash}</span>,
   },
   {
     key: 'created_at',

@@ -34,6 +34,10 @@ export const ANALYTICS_DATASETS: Record<ReportDatasetKey, DatasetSpec> = {
       resolved_at: { sql: 't.resolved_at', type: 'timestamp', sortable: true },
       assigned_to: { sql: 't.assigned_to', type: 'text', groupable: true },
       caller_id: { sql: 't.caller_id', type: 'text', groupable: true },
+      assignment_group_id: { sql: 't.assignment_group_id', type: 'text', groupable: true },
+      configuration_item_id: { sql: 't.configuration_item_id', type: 'text', groupable: true },
+      company_id: { sql: 't.company_id', type: 'text', groupable: true },
+      opened_via: { sql: 't.opened_via', type: 'text', sortable: true, groupable: true },
     },
   },
   changes: {

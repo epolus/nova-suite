@@ -186,11 +186,12 @@ async function createIncident(input: {
        tenant_id, number, title, description, status, impact, urgency, priority,
        assigned_to, assignment_group_id, configuration_item_id, category,
        sla_due_at, response_due_at, sla_definition_id,
-       ola_group_id, ola_response_due_at, ola_resolution_due_at, ola_responded_at, ola_paused_at, ola_paused_ms
+       ola_group_id, ola_response_due_at, ola_resolution_due_at, ola_responded_at, ola_paused_at, ola_paused_ms,
+       opened_via
      ) VALUES (
        current_tenant_id(), $1, $2, $3, 'new', $4, $5, $6,
        $7, $8, $9, 'event',
-       $10, $11, $12, $13, $14, $15, $16, $17, $18
+       $10, $11, $12, $13, $14, $15, $16, $17, $18, 'monitoring'
      ) RETURNING id, number`,
     [
       number,

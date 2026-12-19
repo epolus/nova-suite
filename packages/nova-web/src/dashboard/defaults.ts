@@ -51,6 +51,9 @@ export function buildDefaultDashboardLayout(roles: string[] | undefined): Dashbo
     widgets.push(widget('stat.open_requests', changeManager ? 9 : 6, y, 3, 2));
     y += 2;
     widgets.push(widget('stat.assigned_to_me', 0, y, 3, 2));
+    widgets.push(widget('stat.unassigned', 3, y, 3, 2));
+    widgets.push(widget('stat.stale_incidents', 6, y, 3, 2));
+    widgets.push(widget('stat.aging_incidents', 9, y, 3, 2));
     y += 2;
     widgets.push(trendWidget('incidents', 'opened', 30, 0, y, 6, 4));
     widgets.push(trendWidget('incidents', 'open_backlog', 30, 6, y, 6, 4));

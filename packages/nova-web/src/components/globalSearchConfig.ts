@@ -106,6 +106,7 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   // Admin · Process & Automation
   { id: 'adminProcesses', path: '/admin/processes', icon: 'processes', adminOnly: true },
   { id: 'adminIncidentClassification', path: '/admin/incident-classification', icon: 'incident', adminOnly: true },
+  { id: 'adminIncidentOperations', path: '/admin/incident-operations', icon: 'incident', adminOnly: true },
   { id: 'adminCustomFields', path: '/admin/custom-fields', icon: 'settings', adminOnly: true },
   { id: 'adminSlaConfig', path: '/admin/sla-config', icon: 'sla', adminOnly: true },
   { id: 'adminBusinessCalendars', path: '/admin/business-calendars', icon: 'sla', adminOnly: true },

@@ -673,13 +673,13 @@ async function commitRow(
           status, impact, urgency, priority,
           assigned_to, assignment_group_id, caller_id,
           contact_info, category, subcategory,
-          configuration_item_id, sla_due_at
+          configuration_item_id, sla_due_at, opened_via
         ) VALUES (
           current_tenant_id(), $1, $2, $3,
           $4, $5, $6, $7,
           $8, $9, $10,
           $11, $12, $13,
-          $14, $15
+          $14, $15, 'import'
         )`,
         [
           number, data.title, data.description || null,

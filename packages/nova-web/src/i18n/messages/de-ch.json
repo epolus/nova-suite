@@ -414,7 +414,8 @@
       "dataManagement": "Data Management",
       "theming": "Thematisierung",
       "aiSettings": "KI-Einstellungen",
-      "status": "Status"
+      "status": "Status",
+      "incidentOperations": "Incident Operations"
     }
   },
   "auth": {
@@ -456,7 +457,10 @@
         "openChanges": "Offene Änderungen",
         "openRequests": "Offene Anfragen",
         "assignedToMe": "Mir zugewiesen",
-        "assignedHint": "Ohne gelöste, geschlossene, stornierte"
+        "assignedHint": "Ohne gelöste, geschlossene, stornierte",
+        "unassigned": "Nicht zugewiesen",
+        "stale_incidents": "7 Tage nicht aktualisiert",
+        "aging_incidents": "Offen seit mehr als 30 Tagen"
       },
       "majorIncidents": {
         "activeTitle": "Aktive schwerwiegende Vorfälle",
@@ -560,7 +564,10 @@
             "sla_breached": "SLA verletzt",
             "open_changes": "Offene Änderungen",
             "open_requests": "Offene Anfragen",
-            "assigned_to_me": "Mir zugewiesen"
+            "assigned_to_me": "Mir zugewiesen",
+            "unassigned": "Nicht zugewiesene Vorfälle",
+            "stale_incidents": "7 Tage nicht aktualisiert",
+            "aging_incidents": "Offen seit mehr als 30 Tagen"
           },
           "alert": {
             "major_incidents": "Aktive schwerwiegende Vorfälle"
@@ -694,7 +701,8 @@
         "waitingForVendor": "Waiting for vendor",
         "waitingForChangeWindow": "Waiting for change window",
         "waitingForApproval": "Waiting for approval",
-        "waitingForDependency": "Waiting for dependency"
+        "waitingForDependency": "Waiting for dependency",
+        "waitingForProblem": "Waiting for problem"
       },
       "journalForm": {
         "addCommentWorkNote": "Add a comment or work note...",
@@ -722,13 +730,18 @@
       "bulk": {
         "assignGroup": "Assign Group",
         "closeIncidents": "Close Incidents",
-        "confirmClose": "Close {count} incidents?"
+        "confirmClose": "Close {count} incidents?",
+        "resolutionNotes": "Lösungshinweise",
+        "resolveIncidents": "Vorfälle lösen"
       },
       "filters": {
         "active": "Active",
         "all": "All",
         "assignedToMeActive": "Assigned to me active ×",
-        "slaBreachedActive": "SLA breached ×"
+        "slaBreachedActive": "SLA breached ×",
+        "unassignedActive": "Nicht zugewiesen ×",
+        "staleActive": "7 Tage nicht aktualisiert ×",
+        "agingActive": "Offen seit mehr als 30 Tagen ×"
       },
       "tabs": {
         "conversation": "Unterhaltung",
@@ -737,7 +750,42 @@
       },
       "searchPlaceholder": "Search by number, title, description, category...",
       "empty": "No incidents found.",
-      "emptySearch": "No incidents matching \"{query}\""
+      "emptySearch": "No incidents matching \"{query}\"",
+      "openedVia": "Eröffnet über",
+      "company": "Unternehmen",
+      "allCompanies": "Alle Unternehmen",
+      "parentIncident": "Übergeordneter Vorfall",
+      "restricted": "Eingeschränkt",
+      "reopenCount": "Wiedereröffnungen",
+      "collaboration": "Zusammenarbeit",
+      "copyIncident": "Vorfall kopieren",
+      "copyIncidentConfirm": "Dadurch wird ein neuer Vorfall aus {number} erstellt. Fortfahren?",
+      "createChild": "Untervorfall erstellen",
+      "createChildConfirm": "Dadurch wird ein Untervorfall von {number} erstellt. Fortfahren?",
+      "createProblem": "Problem erstellen",
+      "createChange": "Change erstellen",
+      "createKnowledge": "Knowledge erstellen",
+      "watchList": "Beobachtungsliste",
+      "childIncidents": "Untervorfälle",
+      "sameCaller": "Gleicher Anrufer",
+      "emails": "E-Mails",
+      "channels": {
+        "phone": "Telefon",
+        "walkIn": "Walk-in",
+        "email": "E-Mail",
+        "ess": "ESS-Portal",
+        "chat": "Chat",
+        "monitoring": "Monitoring",
+        "catalog": "Katalog",
+        "api": "API",
+        "import": "Import"
+      },
+      "template": "Vorlage",
+      "closeIncident": "Vorfall schliessen",
+      "workNotesList": "Arbeitsnotizen-Liste",
+      "duplicateOf": "Duplikat von",
+      "addWatcher": "Beobachter hinzufügen",
+      "communicateProblem": "Problembehebung kommunizieren"
     },
     "requests": {
       "title": "Anfragen",
@@ -1632,11 +1680,26 @@
         "presetsTitle": "Farbvorlagen",
         "presetsHint": "Übernimmt eine Startpalette in die Farbfelder unten. App-Name, Logo und Währung bleiben unverändert. Speichern, um die Änderungen zu behalten.",
         "presets": {
-          "nova": { "name": "Nova", "description": "Indigo-Akzente auf kühlem Schieferhintergrund" },
-          "ocean": { "name": "Ozean", "description": "Petrol-Akzente mit weichem Himmelshintergrund" },
-          "mist": { "name": "Nebel", "description": "Sanfte Periwinkle-Akzente auf ruhigem, kühlem Hintergrund" },
-          "sunset": { "name": "Sonnenuntergang", "description": "Warme Orange-Akzente auf Steingrau" },
-          "slate": { "name": "Schiefer", "description": "Neutrales Blaugrau mit stärkeren Rändern" }
+          "nova": {
+            "name": "Nova",
+            "description": "Indigo-Akzente auf kühlem Schieferhintergrund"
+          },
+          "ocean": {
+            "name": "Ozean",
+            "description": "Petrol-Akzente mit weichem Himmelshintergrund"
+          },
+          "mist": {
+            "name": "Nebel",
+            "description": "Sanfte Periwinkle-Akzente auf ruhigem, kühlem Hintergrund"
+          },
+          "sunset": {
+            "name": "Sonnenuntergang",
+            "description": "Warme Orange-Akzente auf Steingrau"
+          },
+          "slate": {
+            "name": "Schiefer",
+            "description": "Neutrales Blaugrau mit stärkeren Rändern"
+          }
         },
         "colorsTitle": "Farben",
         "darkModeColors": "Dark-Mode-Farben",
@@ -1996,7 +2059,10 @@
           "modelSummaryTask": "{name} for {group}",
           "modelSummaryCi": "Then create a CI and assign it to the requester",
           "modelSummaryAsset": "Then create an asset and assign it to the requester",
-          "openFulfillmentModels": "Edit fulfillment models"
+          "openFulfillmentModels": "Edit fulfillment models",
+          "createsIncident": "Vorfall aus diesem Katalogartikel erstellen",
+          "incidentTemplate": "Vorfallvorlage",
+          "incidentTemplatePlaceholder": "Keine Vorlage"
         }
       },
       "emailTemplates": {
@@ -3641,6 +3707,34 @@
         "createGroup": "Create Group",
         "saveChanges": "Save Changes",
         "errorOccurred": "An error occurred"
+      },
+      "incidentOperations": {
+        "title": "Vorfallbetrieb",
+        "description": "Prioritätsmatrix, Zuweisungsregeln, Vorlagen und Inaktivitätseinstellungen.",
+        "priorityMatrix": "Prioritätsmatrix",
+        "saveMatrix": "Matrix speichern",
+        "assignmentRules": "Zuweisungsregeln",
+        "ruleName": "Regelname",
+        "assignmentGroup": "Zuweisungsgruppe",
+        "addRule": "Regel hinzufügen",
+        "templates": "Vorfallvorlagen",
+        "templateName": "Vorlagenname",
+        "addTemplate": "Vorlage hinzufügen",
+        "settings": "Inaktivität und Strikes",
+        "saveSettings": "Einstellungen speichern",
+        "anyPriority": "Jede Priorität",
+        "templateTitle": "Vorlagentitel",
+        "triggerRules": "Auslöserregeln für Major Incidents",
+        "propose": "Vorschlagen",
+        "promote": "Hochstufen",
+        "strikeCount": "Strike-Anzahl",
+        "strikeWaitDays": "Wartetage je Strike",
+        "inactivityHours": "Inaktivitätsstunden",
+        "anyCategory": "Jede Kategorie",
+        "anyService": "Jeder Service",
+        "anyCompany": "Jedes Unternehmen",
+        "anyCi": "Jedes CI",
+        "anyChannel": "Jeder Kanal"
       }
     },
     "majorIncidents": {
@@ -3718,7 +3812,14 @@
         "resolutionSummaryLabel": "Resolution summary",
         "resolutionSummaryPlaceholder": "Root cause, fix, verification…",
         "submitting": "Submitting…",
-        "linking": "Linking…"
+        "linking": "Linking…",
+        "demote": "Zurückstufen",
+        "onCall": "Bereitschaft",
+        "noOnCall": "Für das zugewiesene Team ist niemand in Bereitschaft.",
+        "commPlans": "Kommunikationspläne",
+        "noCommPlans": "Noch keine Kommunikationspläne.",
+        "addCommPlan": "Kommunikationsplan hinzufügen",
+        "defaultCommPlan": "Stakeholder-Updates"
       },
       "postmortem": {
         "title": "Postmortem",
@@ -4149,7 +4250,20 @@
       "titleRequired": "Title is required",
       "assignmentGroupRequired": "Assignment group is required",
       "selectAssignmentGroup": "Select an assignment group",
-      "createFailed": "Could not create the incident"
+      "createFailed": "Could not create the incident",
+      "openedVia": "Eröffnet über",
+      "company": "Unternehmen",
+      "channels": {
+        "phone": "Telefon",
+        "walkIn": "Walk-in",
+        "email": "E-Mail",
+        "ess": "ESS-Portal",
+        "chat": "Chat",
+        "monitoring": "Monitoring",
+        "catalog": "Katalog",
+        "api": "API",
+        "import": "Import"
+      }
     }
   },
   "components": {
@@ -4675,6 +4789,10 @@
         },
         "adminIncidentClassification": {
           "title": "Incident Classification",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminIncidentOperations": {
+          "title": "Vorfallbetrieb",
           "subtitle": "Admin · Process & Automation"
         },
         "adminCustomFields": {

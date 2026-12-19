@@ -79,6 +79,7 @@ export const FulfillmentModelsPage = lazy(() => import('@/pages/admin/Fulfillmen
 export const CategoriesPage = lazy(() => import('@/pages/admin/CategoriesPage'));
 export const ServicesPage = lazy(() => import('@/pages/admin/ServicesPage'));
 export const IncidentClassificationPage = lazy(() => import('@/pages/admin/IncidentClassificationPage'));
+export const IncidentOperationsPage = lazy(() => import('@/pages/admin/IncidentOperationsPage'));
 export const CustomFieldsPage = lazy(() => import('@/pages/admin/CustomFieldsPage'));
 export const SlaConfigPage = lazy(() => import('@/pages/admin/SlaConfigPage'));
 export const BusinessCalendarsPage = lazy(() => import('@/pages/admin/BusinessCalendarsPage'));

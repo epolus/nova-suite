@@ -83,9 +83,9 @@ export const admin = {
     request<{ success: boolean }>(`/admin/assignment-groups/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   // Services
   services: () => request<{ services: ServiceAdminItem[] }>('/admin/services'),
-  createService: (data: { name: string; description?: string }) =>
+  createService: (data: { name: string; description?: string; assignment_group_id?: string | null }) =>
     request<{ id: string }>('/admin/services', { method: 'POST', body: JSON.stringify(data) }),
-  updateService: (id: string, data: { name?: string; description?: string; is_active?: boolean }) =>
+  updateService: (id: string, data: { name?: string; description?: string; is_active?: boolean; assignment_group_id?: string | null }) =>
     request<{ success: boolean }>(`/admin/services/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   // SLA Definitions
   slaDefinitions: () => request<{ sla_definitions: SlaDefinition[] }>('/admin/sla-definitions'),
@@ -296,4 +296,19 @@ export const admin = {
     }),
   deleteFieldDefinition: (id: string) =>
     request<{ success: boolean }>(`/admin/field-definitions/${id}`, { method: 'DELETE' }),
+  priorityMatrix: () => request<{ matrix: Array<{ impact: string; urgency: string; priority: number }> }>('/admin/priority-matrix'),
+  savePriorityMatrix: (matrix: Array<{ impact: string; urgency: string; priority: number }>) =>
+    request('/admin/priority-matrix', { method: 'PUT', body: JSON.stringify({ matrix }) }),
+  incidentAssignmentRules: () => request<{ rules: Array<Record<string, unknown>> }>('/admin/incident-assignment-rules'),
+  createIncidentAssignmentRule: (data: Record<string, unknown>) =>
+    request('/admin/incident-assignment-rules', { method: 'POST', body: JSON.stringify(data) }),
+  incidentTemplates: () => request<{ templates: Array<Record<string, unknown>> }>('/admin/incident-templates'),
+  createIncidentTemplate: (data: Record<string, unknown>) =>
+    request('/admin/incident-templates', { method: 'POST', body: JSON.stringify(data) }),
+  incidentSettings: () => request<{ strike_count: number; strike_wait_days: number; inactivity_hours: number; auto_close_days: number }>('/admin/incident-settings'),
+  saveIncidentSettings: (data: Record<string, unknown>) =>
+    request('/admin/incident-settings', { method: 'PUT', body: JSON.stringify(data) }),
+  majorIncidentTriggerRules: () => request<{ rules: Array<Record<string, unknown>> }>('/admin/major-incident-trigger-rules'),
+  createMajorIncidentTriggerRule: (data: Record<string, unknown>) =>
+    request('/admin/major-incident-trigger-rules', { method: 'POST', body: JSON.stringify(data) }),
 };

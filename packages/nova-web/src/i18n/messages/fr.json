@@ -414,7 +414,8 @@
       "dataManagement": "Data Management",
       "theming": "Thématisation",
       "aiSettings": "Paramètres IA",
-      "status": "Statut"
+      "status": "Statut",
+      "incidentOperations": "Incident Operations"
     }
   },
   "auth": {
@@ -456,7 +457,10 @@
         "openChanges": "Changements ouverts",
         "openRequests": "Demandes ouvertes",
         "assignedToMe": "Assignés à moi",
-        "assignedHint": "Hors résolus, fermés, annulés"
+        "assignedHint": "Hors résolus, fermés, annulés",
+        "unassigned": "Non affecté",
+        "stale_incidents": "Non mis à jour depuis 7 jours",
+        "aging_incidents": "Ouvert depuis plus de 30 jours"
       },
       "majorIncidents": {
         "activeTitle": "Incidents majeurs actifs",
@@ -560,7 +564,10 @@
             "sla_breached": "SLA dépassé",
             "open_changes": "Changements ouverts",
             "open_requests": "Demandes ouvertes",
-            "assigned_to_me": "Assignés à moi"
+            "assigned_to_me": "Assignés à moi",
+            "unassigned": "Incidents non affectés",
+            "stale_incidents": "Non mis à jour depuis 7 jours",
+            "aging_incidents": "Ouvert depuis plus de 30 jours"
           },
           "alert": {
             "major_incidents": "Incidents majeurs actifs"
@@ -694,7 +701,8 @@
         "waitingForVendor": "Waiting for vendor",
         "waitingForChangeWindow": "Waiting for change window",
         "waitingForApproval": "Waiting for approval",
-        "waitingForDependency": "Waiting for dependency"
+        "waitingForDependency": "Waiting for dependency",
+        "waitingForProblem": "Waiting for problem"
       },
       "journalForm": {
         "addCommentWorkNote": "Add a comment or work note...",
@@ -722,13 +730,18 @@
       "bulk": {
         "assignGroup": "Assign Group",
         "closeIncidents": "Close Incidents",
-        "confirmClose": "Close {count} incidents?"
+        "confirmClose": "Close {count} incidents?",
+        "resolutionNotes": "Notes de résolution",
+        "resolveIncidents": "Résoudre les incidents"
       },
       "filters": {
         "active": "Active",
         "all": "All",
         "assignedToMeActive": "Assigned to me active ×",
-        "slaBreachedActive": "SLA breached ×"
+        "slaBreachedActive": "SLA breached ×",
+        "unassignedActive": "Non affecté ×",
+        "staleActive": "Non mis à jour depuis 7 jours ×",
+        "agingActive": "Ouvert depuis plus de 30 jours ×"
       },
       "tabs": {
         "conversation": "Conversation",
@@ -737,7 +750,42 @@
       },
       "searchPlaceholder": "Search by number, title, description, category...",
       "empty": "No incidents found.",
-      "emptySearch": "No incidents matching \"{query}\""
+      "emptySearch": "No incidents matching \"{query}\"",
+      "openedVia": "Ouvert via",
+      "company": "Société",
+      "allCompanies": "Toutes les entreprises",
+      "parentIncident": "Incident parent",
+      "restricted": "Restreint",
+      "reopenCount": "Nombre de réouvertures",
+      "collaboration": "Collaboration",
+      "copyIncident": "Copier l'incident",
+      "copyIncidentConfirm": "Cela crée un nouvel incident à partir de {number}. Continuer ?",
+      "createChild": "Créer un incident enfant",
+      "createChildConfirm": "Cela crée un incident enfant de {number}. Continuer ?",
+      "createProblem": "Créer un problème",
+      "createChange": "Créer un changement",
+      "createKnowledge": "Créer un article",
+      "watchList": "Liste de suivi",
+      "childIncidents": "Incidents enfants",
+      "sameCaller": "Même demandeur",
+      "emails": "E-mails",
+      "channels": {
+        "phone": "Téléphone",
+        "walkIn": "Sans rendez-vous",
+        "email": "E-mail",
+        "ess": "Portail ESS",
+        "chat": "Chat",
+        "monitoring": "Supervision",
+        "catalog": "Catalogue",
+        "api": "API",
+        "import": "Import"
+      },
+      "template": "Modèle",
+      "closeIncident": "Clôturer l’incident",
+      "workNotesList": "Liste des notes de travail",
+      "duplicateOf": "Doublon de",
+      "addWatcher": "Ajouter un observateur",
+      "communicateProblem": "Communiquer le correctif du problème"
     },
     "requests": {
       "title": "Demandes",
@@ -1632,11 +1680,26 @@
         "presetsTitle": "Préréglages de couleurs",
         "presetsHint": "Applique une palette de départ aux champs de couleur ci-dessous. Le nom de l'application, le logo et la devise restent inchangés. Cliquez sur Enregistrer pour conserver les modifications.",
         "presets": {
-          "nova": { "name": "Nova", "description": "Accents indigo sur un fond ardoise froid" },
-          "ocean": { "name": "Océan", "description": "Accents sarcelle avec un fond ciel doux" },
-          "mist": { "name": "Brume", "description": "Accents pervenche doux sur un fond calme et frais" },
-          "sunset": { "name": "Coucher de soleil", "description": "Accents orange chauds sur gris pierre" },
-          "slate": { "name": "Ardoise", "description": "Bleu-gris neutre avec bordures plus marquées" }
+          "nova": {
+            "name": "Nova",
+            "description": "Accents indigo sur un fond ardoise froid"
+          },
+          "ocean": {
+            "name": "Océan",
+            "description": "Accents sarcelle avec un fond ciel doux"
+          },
+          "mist": {
+            "name": "Brume",
+            "description": "Accents pervenche doux sur un fond calme et frais"
+          },
+          "sunset": {
+            "name": "Coucher de soleil",
+            "description": "Accents orange chauds sur gris pierre"
+          },
+          "slate": {
+            "name": "Ardoise",
+            "description": "Bleu-gris neutre avec bordures plus marquées"
+          }
         },
         "colorsTitle": "Couleurs",
         "darkModeColors": "Couleurs du mode sombre",
@@ -1996,7 +2059,10 @@
           "modelSummaryTask": "{name} for {group}",
           "modelSummaryCi": "Then create a CI and assign it to the requester",
           "modelSummaryAsset": "Then create an asset and assign it to the requester",
-          "openFulfillmentModels": "Edit fulfillment models"
+          "openFulfillmentModels": "Edit fulfillment models",
+          "createsIncident": "Créer un incident à partir de cet article du catalogue",
+          "incidentTemplate": "Modèle d’incident",
+          "incidentTemplatePlaceholder": "Aucun modèle"
         }
       },
       "emailTemplates": {
@@ -3641,6 +3707,34 @@
         "createGroup": "Create Group",
         "saveChanges": "Save Changes",
         "errorOccurred": "An error occurred"
+      },
+      "incidentOperations": {
+        "title": "Opérations incidents",
+        "description": "Matrice de priorité, règles d'affectation, modèles et paramètres d'inactivité.",
+        "priorityMatrix": "Matrice de priorité",
+        "saveMatrix": "Enregistrer la matrice",
+        "assignmentRules": "Règles d'affectation",
+        "ruleName": "Nom de la règle",
+        "assignmentGroup": "Groupe d'affectation",
+        "addRule": "Ajouter une règle",
+        "templates": "Modèles d'incident",
+        "templateName": "Nom du modèle",
+        "addTemplate": "Ajouter un modèle",
+        "settings": "Inactivité et relances",
+        "saveSettings": "Enregistrer les paramètres",
+        "anyPriority": "Toute priorité",
+        "templateTitle": "Titre du modèle",
+        "triggerRules": "Règles de déclenchement des incidents majeurs",
+        "propose": "Proposer",
+        "promote": "Promouvoir",
+        "strikeCount": "Nombre de relances",
+        "strikeWaitDays": "Jours d’attente par relance",
+        "inactivityHours": "Heures d’inactivité",
+        "anyCategory": "Toute catégorie",
+        "anyService": "Tout service",
+        "anyCompany": "Toute entreprise",
+        "anyCi": "Tout CI",
+        "anyChannel": "Tout canal"
       }
     },
     "majorIncidents": {
@@ -3718,7 +3812,14 @@
         "resolutionSummaryLabel": "Resolution summary",
         "resolutionSummaryPlaceholder": "Root cause, fix, verification…",
         "submitting": "Submitting…",
-        "linking": "Linking…"
+        "linking": "Linking…",
+        "demote": "Rétrograder",
+        "onCall": "Astreinte",
+        "noOnCall": "Personne n’est d’astreinte pour l’équipe affectée.",
+        "commPlans": "Plans de communication",
+        "noCommPlans": "Aucun plan de communication pour le moment.",
+        "addCommPlan": "Ajouter un plan de communication",
+        "defaultCommPlan": "Mises à jour des parties prenantes"
       },
       "postmortem": {
         "title": "Postmortem",
@@ -4149,7 +4250,20 @@
       "titleRequired": "Title is required",
       "assignmentGroupRequired": "Assignment group is required",
       "selectAssignmentGroup": "Select an assignment group",
-      "createFailed": "Could not create the incident"
+      "createFailed": "Could not create the incident",
+      "openedVia": "Ouvert via",
+      "company": "Société",
+      "channels": {
+        "phone": "Téléphone",
+        "walkIn": "Sans rendez-vous",
+        "email": "E-mail",
+        "ess": "Portail ESS",
+        "chat": "Chat",
+        "monitoring": "Supervision",
+        "catalog": "Catalogue",
+        "api": "API",
+        "import": "Import"
+      }
     }
   },
   "components": {
@@ -4675,6 +4789,10 @@
         },
         "adminIncidentClassification": {
           "title": "Incident Classification",
+          "subtitle": "Admin · Process & Automation"
+        },
+        "adminIncidentOperations": {
+          "title": "Opérations incidents",
           "subtitle": "Admin · Process & Automation"
         },
         "adminCustomFields": {
