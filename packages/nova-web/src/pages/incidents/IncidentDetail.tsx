@@ -155,7 +155,7 @@ export default function IncidentDetail() {
 
         {activeTab === 'links' && id && (
           <div className="space-y-6">
-            <IncidentCollaborationCard incident={inc} readonly={readonly} linkedProblemIds={d.linkedProblemIds} />
+            <IncidentCollaborationCard key={inc.id} incident={inc} readonly={readonly} linkedProblemIds={d.linkedProblemIds} />
             <RelatedRecordsCard
               entityType="incident"
               entityId={id}

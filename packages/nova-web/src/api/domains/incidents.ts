@@ -98,6 +98,8 @@ export const incidents = {
   watchers: (id: string) => request<{ watchers: Array<{ user_id: string; list_type: string; display_name: string }> }>(`/incidents/${id}/watchers`),
   addWatcher: (id: string, user_id: string, list_type: 'watch' | 'work_notes' = 'watch') =>
     request(`/incidents/${id}/watchers`, { method: 'POST', body: JSON.stringify({ user_id, list_type }) }),
+  removeWatcher: (id: string, user_id: string, list_type: 'watch' | 'work_notes' = 'watch') =>
+    request(`/incidents/${id}/watchers/${user_id}?list_type=${encodeURIComponent(list_type)}`, { method: 'DELETE' }),
   tasks: (id: string) => request<{ tasks: Array<{ id: string; number: string; title: string; status: string }> }>(`/incidents/${id}/tasks`),
   createTask: (id: string, data: { title: string; assignment_group_id?: string }) =>
     request(`/incidents/${id}/tasks`, { method: 'POST', body: JSON.stringify(data) }),

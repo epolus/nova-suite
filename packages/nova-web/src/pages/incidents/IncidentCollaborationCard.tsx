@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { incidents as incidentsApi, type Incident } from '@/api/client';
 import Card from '@/components/Card';
 import { Button } from '@/components/ui/button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useTranslations } from 'use-intl';
 
 export function IncidentCollaborationCard({
@@ -16,6 +17,7 @@ export function IncidentCollaborationCard({
   linkedProblemIds?: string[];
 }) {
   const t = useTranslations('pages.incidents');
+  const tActions = useTranslations('common.actions');
   const navigate = useNavigate();
   const [watchers, setWatchers] = useState<Array<{ user_id: string; display_name: string; list_type: string }>>([]);
   const [tasks, setTasks] = useState<Array<{ id: string; number: string; title: string; status: string }>>([]);
@@ -27,19 +29,18 @@ export function IncidentCollaborationCard({
   const [watcherId, setWatcherId] = useState('');
   const [listType, setListType] = useState<'watch' | 'work_notes'>('watch');
   const [restricted, setRestricted] = useState(Boolean(incident.restricted));
+  const [copyMode, setCopyMode] = useState<'copy' | 'child' | null>(null);
+  const [copying, setCopying] = useState(false);
 
-  const reload = () => {
+  const reload = useCallback(() => {
     incidentsApi.watchers(incident.id).then((r) => setWatchers(r.watchers)).catch(() => {});
     incidentsApi.tasks(incident.id).then((r) => setTasks(r.tasks)).catch(() => {});
     incidentsApi.children(incident.id).then((r) => setChildren(r.incidents)).catch(() => {});
     incidentsApi.sameCaller(incident.id).then((r) => setSameCaller(r.incidents)).catch(() => {});
     incidentsApi.emails(incident.id).then((r) => setEmails(r.emails as Array<{ id: string; subject?: string; from_address?: string }>)).catch(() => {});
-  };
+  }, [incident.id]);
 
-  useEffect(() => { reload(); }, [incident.id]);
-  useEffect(() => {
-    setRestricted(Boolean(incident.restricted));
-  }, [incident.restricted]);
+  useEffect(() => { reload(); }, [reload]);
   useEffect(() => {
     if (readonly) return;
     incidentsApi.callers().then((r) => setUsers(r.users.map((u) => ({ id: u.id, display_name: u.display_name })))).catch(() => {});
@@ -58,8 +59,8 @@ export function IncidentCollaborationCard({
         </p>
         {!readonly && (
           <div className="flex flex-wrap gap-2 mb-3">
-            <Button size="sm" variant="outline" onClick={() => incidentsApi.copy(incident.id).then((row) => navigate(`/incidents/${row.id}`))}>{t('copyIncident')}</Button>
-            <Button size="sm" variant="outline" onClick={() => incidentsApi.copy(incident.id, true).then((row) => navigate(`/incidents/${row.id}`))}>{t('createChild')}</Button>
+            <Button size="sm" variant="outline" onClick={() => setCopyMode('copy')}>{t('copyIncident')}</Button>
+            <Button size="sm" variant="outline" onClick={() => setCopyMode('child')}>{t('createChild')}</Button>
             <Button size="sm" variant="outline" onClick={() => incidentsApi.createProblem(incident.id).then((row) => navigate(`/problems/${row.id}`))}>{t('createProblem')}</Button>
             <Button size="sm" variant="outline" onClick={() => incidentsApi.createChange(incident.id).then((row) => navigate(`/changes/${row.id}`))}>{t('createChange')}</Button>
             {(incident.status === 'resolved' || incident.status === 'closed') && (
@@ -86,7 +87,18 @@ export function IncidentCollaborationCard({
           <div>
             <h4 className="font-medium mb-1">{t('watchList')}</h4>
             {watchers.length === 0 ? <p className="text-muted-foreground">{t('noneLinked')}</p> : watchers.map((w) => (
-              <p key={`${w.user_id}-${w.list_type}`}>{w.display_name} ({w.list_type})</p>
+              <p key={`${w.user_id}-${w.list_type}`} className="flex items-center gap-2">
+                <span>{w.display_name} ({w.list_type})</span>
+                {!readonly && (
+                  <button
+                    type="button"
+                    className="text-primary"
+                    onClick={() => incidentsApi.removeWatcher(incident.id, w.user_id, w.list_type === 'work_notes' ? 'work_notes' : 'watch').then(reload)}
+                  >
+                    {tActions('remove')}
+                  </button>
+                )}
+              </p>
             ))}
             {!readonly && (
               <div className="flex gap-2 mt-2">
@@ -98,7 +110,7 @@ export function IncidentCollaborationCard({
                   <option value="watch">{t('watchList')}</option>
                   <option value="work_notes">{t('workNotesList')}</option>
                 </select>
-                <Button size="sm" onClick={() => watcherId && incidentsApi.addWatcher(incident.id, watcherId, listType).then(reload)}>{t('addWatcher')}</Button>
+                <Button size="sm" onClick={() => watcherId && incidentsApi.addWatcher(incident.id, watcherId, listType).then(() => { setWatcherId(''); reload(); })}>{t('addWatcher')}</Button>
               </div>
             )}
           </div>
@@ -143,6 +155,24 @@ export function IncidentCollaborationCard({
           <p key={email.id} className="text-sm">{email.subject || email.from_address || email.id}</p>
         ))}
       </Card>
+      <ConfirmDialog
+        open={copyMode !== null}
+        title={copyMode === 'child' ? t('createChild') : t('copyIncident')}
+        message={copyMode === 'child' ? t('createChildConfirm', { number: incident.number }) : t('copyIncidentConfirm', { number: incident.number })}
+        confirmLabel={copyMode === 'child' ? t('createChild') : t('copyIncident')}
+        loading={copying}
+        onCancel={() => { if (!copying) setCopyMode(null); }}
+        onConfirm={() => {
+          if (!copyMode || copying) return;
+          setCopying(true);
+          incidentsApi.copy(incident.id, copyMode === 'child')
+            .then((row) => navigate(`/incidents/${row.id}`))
+            .finally(() => {
+              setCopying(false);
+              setCopyMode(null);
+            });
+        }}
+      />
     </div>
   );
 }

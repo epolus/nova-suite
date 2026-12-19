@@ -104,8 +104,8 @@ export async function createIncident(
   const contact_info = asNullableString(body.contact_info);
   let service_id = asNullableString(body.service_id);
   let configuration_item_id = asNullableString(body.configuration_item_id);
-  let category = asNullableString(body.category);
-  let subcategory = asNullableString(body.subcategory);
+  const category = asNullableString(body.category);
+  const subcategory = asNullableString(body.subcategory);
   let category_id = asNullableString(body.category_id);
   const request_id = asNullableString(body.request_id);
   const parent_incident_id = asNullableString(body.parent_incident_id);

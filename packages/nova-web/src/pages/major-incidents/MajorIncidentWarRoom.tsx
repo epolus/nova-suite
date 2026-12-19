@@ -96,16 +96,18 @@ export default function MajorIncidentWarRoom() {
     };
   }, [id, t]);
 
+  const assignedTeamId = data?.major_incident && typeof data.major_incident === 'object'
+    ? String((data.major_incident as Record<string, unknown>).assigned_team_id || '')
+    : '';
+
   useEffect(() => {
-    const teamId = data?.major_incident && typeof data.major_incident === 'object'
-      ? String((data.major_incident as Record<string, unknown>).assigned_team_id || '')
-      : '';
-    if (!teamId) {
-      setOnCallName(null);
-      return;
-    }
-    rotaApi.onCall(teamId).then((res) => setOnCallName(res.on_call?.user_name ?? null)).catch(() => setOnCallName(null));
-  }, [data]);
+    if (!assignedTeamId) return;
+    let cancelled = false;
+    rotaApi.onCall(assignedTeamId)
+      .then((res) => { if (!cancelled) setOnCallName(res.on_call?.user_name ?? null); })
+      .catch(() => { if (!cancelled) setOnCallName(null); });
+    return () => { cancelled = true; };
+  }, [assignedTeamId]);
 
   const invalidateSummaries = useCallback(() => {
     invalidateMajorIncidents.summaries();
@@ -381,7 +383,7 @@ export default function MajorIncidentWarRoom() {
           </Card>
           <Card>
             <h3 className="font-semibold text-gray-900 mb-2">{t('onCall')}</h3>
-            <p className="text-sm text-gray-800">{onCallName || t('noOnCall')}</p>
+            <p className="text-sm text-gray-800">{assignedTeamId && onCallName ? onCallName : t('noOnCall')}</p>
           </Card>
           <Card>
             <h3 className="font-semibold text-gray-900 mb-2">{t('commPlans')}</h3>
