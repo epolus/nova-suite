@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { attachments as attachmentsApi, cmdb, problems as problemsApi } from '@/api/client';
-import type { AssignmentGroupItem, Attachment, CI, KnownError, Problem, ProblemIncidentLink, ProblemTask } from '@/api/client';
+import type { AssignmentGroupItem, Attachment, CI, KnownError, Problem, ProblemChangeLink, ProblemIncidentLink, ProblemTask } from '@/api/client';
 import { useProblem, useInvalidateProblems, useInvalidateReferenceData } from '@/hooks/queries';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { hasProblemFormChanges } from './problemDetailFields';
@@ -10,11 +10,12 @@ import { hasProblemFormChanges } from './problemDetailFields';
 export const EMPTY_PROBLEM_FORM = {
   title: '',
   description: '',
-  priority: 'medium' as Problem['priority'],
   impact: 'medium' as Problem['impact'],
+  urgency: 'medium' as Problem['urgency'],
   category: '',
   status: 'new' as Problem['status'],
   assignment_group_id: '',
+  assigned_to: '',
   affected_ci: '',
   root_cause: '',
   symptoms: '',
@@ -29,17 +30,60 @@ export function formFromDetail(problem: Problem): ProblemFormState {
   return {
     title: problem.title,
     description: problem.description || '',
-    priority: problem.priority,
     impact: problem.impact,
+    urgency: problem.urgency || 'medium',
     category: problem.category || '',
     status: problem.status,
     assignment_group_id: problem.assignment_group_id || '',
+    assigned_to: problem.assigned_to || '',
     affected_ci: problem.affected_ci || '',
     root_cause: problem.root_cause || '',
     symptoms: problem.symptoms || '',
     workaround: problem.workaround || '',
     permanent_fix: problem.permanent_fix || '',
     resolution_notes: problem.resolution_notes || '',
+  };
+}
+
+async function fetchProblemReferenceData(
+  id: string | undefined,
+  isNew: boolean,
+  listParams: Record<string, string>,
+) {
+  const [gRes, ciRes] = await Promise.all([
+    problemsApi.assignmentGroups(),
+    cmdb.items({ status: 'installed' }, 1, 100),
+  ]);
+  const base = {
+    groups: gRes.assignment_groups,
+    ciItems: ciRes.items,
+    linkedIncidents: [] as ProblemIncidentLink[],
+    tasks: [] as ProblemTask[],
+    knownErrors: [] as KnownError[],
+    relatedChanges: [] as ProblemChangeLink[],
+    prevId: null as string | null,
+    nextId: null as string | null,
+    fileAttachments: [] as Attachment[],
+  };
+  if (isNew || !id) return base;
+
+  const [lRes, tRes, keRes, chRes, navRes, aRes] = await Promise.all([
+    problemsApi.linkedIncidents(id),
+    problemsApi.tasks(id),
+    problemsApi.knownErrors(id),
+    problemsApi.changes(id),
+    problemsApi.nav(id, listParams),
+    attachmentsApi.list('problem', id),
+  ]);
+  return {
+    ...base,
+    linkedIncidents: lRes.incidents,
+    tasks: tRes.tasks,
+    knownErrors: keRes.known_errors,
+    relatedChanges: chRes.changes,
+    prevId: navRes.prev_id,
+    nextId: navRes.next_id,
+    fileAttachments: aRes.attachments,
   };
 }
 
@@ -51,7 +95,7 @@ export function useProblemDetail() {
     () => (location.state as { listParams?: Record<string, string> })?.listParams || {},
     [location.state],
   );
-  const isNew = id === 'new';
+  const isNew = !id || id === 'new';
   const invalidateProblems = useInvalidateProblems();
   const invalidateReference = useInvalidateReferenceData();
 
@@ -62,11 +106,13 @@ export function useProblemDetail() {
   const [linkedIncidents, setLinkedIncidents] = useState<ProblemIncidentLink[]>([]);
   const [tasks, setTasks] = useState<ProblemTask[]>([]);
   const [knownErrors, setKnownErrors] = useState<KnownError[]>([]);
+  const [relatedChanges, setRelatedChanges] = useState<ProblemChangeLink[]>([]);
   const [prevId, setPrevId] = useState<string | null>(null);
   const [nextId, setNextId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [fileAttachments, setFileAttachments] = useState<Attachment[]>([]);
   const [refLoading, setRefLoading] = useState(true);
+  const [journalRevision, setJournalRevision] = useState(0);
 
   const { data: problem, isLoading: problemLoading, refetch: refetchProblem } = useProblem(isNew ? undefined : id);
 
@@ -77,92 +123,48 @@ export function useProblemDetail() {
     setRefLoading(true);
   }
 
-  const [prevProblem, setPrevProblem] = useState(problem);
+  // Leave this unset. A cached record is already defined on the first render.
+  const [prevProblem, setPrevProblem] = useState<Problem | undefined>(undefined);
   if (problem !== prevProblem) {
     setPrevProblem(problem);
     if (problem) setForm(formFromDetail(problem));
   }
 
+  const applyReferenceData = useCallback((data: Awaited<ReturnType<typeof fetchProblemReferenceData>>) => {
+    setGroups(data.groups);
+    setCiItems(data.ciItems);
+    setLinkedIncidents(data.linkedIncidents);
+    setTasks(data.tasks);
+    setKnownErrors(data.knownErrors);
+    setRelatedChanges(data.relatedChanges);
+    setPrevId(data.prevId);
+    setNextId(data.nextId);
+    setFileAttachments(data.fileAttachments);
+    if (isNew) setForm(EMPTY_PROBLEM_FORM);
+  }, [isNew]);
+
   const loadReferenceData = useCallback(async () => {
     setRefLoading(true);
     try {
-      const [gRes, ciRes] = await Promise.all([
-        problemsApi.assignmentGroups(),
-        cmdb.items({ status: 'installed' }, 1, 100),
-      ]);
-      setGroups(gRes.assignment_groups);
-      setCiItems(ciRes.items);
-
-      if (isNew) {
-        setForm(EMPTY_PROBLEM_FORM);
-        setLinkedIncidents([]);
-        setTasks([]);
-        setKnownErrors([]);
-        setPrevId(null);
-        setNextId(null);
-        setFileAttachments([]);
-      } else if (id) {
-        const [lRes, tRes, keRes, navRes, aRes] = await Promise.all([
-          problemsApi.linkedIncidents(id),
-          problemsApi.tasks(id),
-          problemsApi.knownErrors(id),
-          problemsApi.nav(id, listParams),
-          attachmentsApi.list('problem', id),
-        ]);
-        setLinkedIncidents(lRes.incidents);
-        setTasks(tRes.tasks);
-        setKnownErrors(keRes.known_errors);
-        setPrevId(navRes.prev_id);
-        setNextId(navRes.next_id);
-        setFileAttachments(aRes.attachments);
-      }
+      applyReferenceData(await fetchProblemReferenceData(id, isNew, listParams));
     } finally {
       setRefLoading(false);
     }
-  }, [id, isNew, listParams]);
+  }, [applyReferenceData, id, isNew, listParams]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [gRes, ciRes] = await Promise.all([
-          problemsApi.assignmentGroups(),
-          cmdb.items({ status: 'installed' }, 1, 100),
-        ]);
+        const data = await fetchProblemReferenceData(id, isNew, listParams);
         if (cancelled) return;
-        setGroups(gRes.assignment_groups);
-        setCiItems(ciRes.items);
-
-        if (isNew) {
-          setForm(EMPTY_PROBLEM_FORM);
-          setLinkedIncidents([]);
-          setTasks([]);
-          setKnownErrors([]);
-          setPrevId(null);
-          setNextId(null);
-          setFileAttachments([]);
-        } else if (id) {
-          const [lRes, tRes, keRes, navRes, aRes] = await Promise.all([
-            problemsApi.linkedIncidents(id),
-            problemsApi.tasks(id),
-            problemsApi.knownErrors(id),
-            problemsApi.nav(id, listParams),
-            attachmentsApi.list('problem', id),
-          ]);
-          if (cancelled) return;
-          setLinkedIncidents(lRes.incidents);
-          setTasks(tRes.tasks);
-          setKnownErrors(keRes.known_errors);
-          setPrevId(navRes.prev_id);
-          setNextId(navRes.next_id);
-          setFileAttachments(aRes.attachments);
-        }
+        applyReferenceData(data);
       } finally {
         if (!cancelled) setRefLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [id, isNew, listParams]);
+  }, [applyReferenceData, id, isNew, listParams]);
 
   const loading = problemLoading || refLoading;
 
@@ -196,18 +198,18 @@ export function useProblemDetail() {
       }
       const payload = {
         title: form.title,
-        priority: form.priority,
+        description: form.description,
         impact: form.impact,
-        status: form.status,
+        urgency: form.urgency,
+        category: form.category,
         assignment_group_id: form.assignment_group_id,
+        assigned_to: form.assigned_to || null,
         affected_ci: form.affected_ci || null,
-        ...(form.description ? { description: form.description } : {}),
-        ...(form.category ? { category: form.category } : {}),
-        ...(form.root_cause ? { root_cause: form.root_cause } : {}),
-        ...(form.symptoms ? { symptoms: form.symptoms } : {}),
-        ...(form.workaround ? { workaround: form.workaround } : {}),
-        ...(form.permanent_fix ? { permanent_fix: form.permanent_fix } : {}),
-        ...(form.resolution_notes ? { resolution_notes: form.resolution_notes } : {}),
+        root_cause: form.root_cause,
+        symptoms: form.symptoms,
+        workaround: form.workaround,
+        permanent_fix: form.permanent_fix,
+        resolution_notes: form.resolution_notes,
       };
 
       if (isNew || !id) {
@@ -219,6 +221,7 @@ export function useProblemDetail() {
         await problemsApi.update(id, payload);
         await refetchProblem();
         await loadReferenceData();
+        setJournalRevision((n) => n + 1);
         invalidateProblems();
         invalidateReference.problemPicker();
       }
@@ -256,6 +259,7 @@ export function useProblemDetail() {
   const reload = async () => {
     await refetchProblem();
     await loadReferenceData();
+    setJournalRevision((n) => n + 1);
   };
 
   return {
@@ -277,10 +281,13 @@ export function useProblemDetail() {
     setTasks,
     knownErrors,
     setKnownErrors,
+    relatedChanges,
+    setRelatedChanges,
     prevId,
     nextId,
     fileAttachments,
     setFileAttachments,
+    journalRevision,
     goTo,
     save,
     reload,

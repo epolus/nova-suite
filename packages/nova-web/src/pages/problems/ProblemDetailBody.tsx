@@ -2,12 +2,14 @@
 import type { Dispatch, DragEvent, RefObject, SetStateAction } from 'react';
 import { useTranslations } from 'use-intl';
 import { attachments as attachmentsApi } from '@/api/client';
-import type { Attachment, KnownError, Problem, ProblemIncidentLink, ProblemTask } from '@/api/client';
+import type { AssignmentGroupItem, Attachment, KnownError, Problem, ProblemChangeLink, ProblemIncidentLink, ProblemTask } from '@/api/client';
+import { Button } from '../../components/ui/button';
 import Card from '../../components/Card';
 import { AttachmentCard } from '../../components/AttachmentCard';
 import RelatedRecordsCard from '../../components/RelatedRecordsCard';
 import { useFieldLabel } from '@/i18n/hooks';
 import {
+  ProblemChangesPanel,
   ProblemIncidentsPanel,
   ProblemKnownErrorsPanel,
   ProblemTasksPanel,
@@ -17,6 +19,8 @@ import {
 } from './ProblemDetailTabs';
 import type { ProblemFormState } from './useProblemDetail';
 import { ImprovementSourceLink } from '../../components/ImprovementSourceLink';
+import { ProblemActionsCard } from './ProblemActionsCard';
+import { ProblemJournalCard } from './ProblemJournalCard';
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -58,8 +62,17 @@ export function ProblemDetailBody({
   setTaskForm,
   createTask,
   tasks,
+  groups,
+  updateTask,
   updateTaskStatus,
+  copyTaskAnalysis,
   removeTask,
+  relatedChanges,
+  createChange,
+  communicateWorkaround,
+  communicateFix,
+  journalRevision,
+  onLifecycleDone,
   keForm,
   setKeForm,
   createKnownError,
@@ -78,6 +91,7 @@ export function ProblemDetailBody({
   linkKbSearch,
   setLinkKbSearch,
   linkKbResults,
+  setError,
 }: {
   problem: Problem | null | undefined;
   form: ProblemFormState;
@@ -100,8 +114,8 @@ export function ProblemDetailBody({
   onPreview: (att: Attachment) => void;
   onDeleteAttachment: (attId: string) => void;
   onClosePreview: () => void;
-  activeTab: 'incidents' | 'tasks' | 'known_errors';
-  setActiveTab: (tab: 'incidents' | 'tasks' | 'known_errors') => void;
+  activeTab: 'incidents' | 'tasks' | 'known_errors' | 'changes';
+  setActiveTab: (tab: 'incidents' | 'tasks' | 'known_errors' | 'changes') => void;
   linkedIncidents: ProblemIncidentLink[];
   incidentSearch: string;
   setIncidentSearch: Dispatch<SetStateAction<string>>;
@@ -112,8 +126,17 @@ export function ProblemDetailBody({
   setTaskForm: Dispatch<SetStateAction<TaskFormState>>;
   createTask: () => void;
   tasks: ProblemTask[];
+  groups: AssignmentGroupItem[];
+  updateTask: (task: ProblemTask, data: Partial<ProblemTask>) => void;
   updateTaskStatus: (task: ProblemTask, status: ProblemTask['status']) => void;
+  copyTaskAnalysis: (taskId: string) => void;
   removeTask: (taskId: string) => void;
+  relatedChanges: ProblemChangeLink[];
+  createChange: (kind: 'normal' | 'emergency') => void;
+  communicateWorkaround: () => void;
+  communicateFix: () => void;
+  journalRevision: number;
+  onLifecycleDone: () => Promise<void> | void;
   keForm: KnownErrorFormState;
   setKeForm: Dispatch<SetStateAction<KnownErrorFormState>>;
   createKnownError: () => void;
@@ -132,6 +155,7 @@ export function ProblemDetailBody({
   linkKbSearch: string;
   setLinkKbSearch: Dispatch<SetStateAction<string>>;
   linkKbResults: KbArticleSearchResult[];
+  setError: (message: string) => void;
 }) {
   const tProblems = useTranslations('pages.problems');
   const fieldLabel = useFieldLabel();
@@ -139,6 +163,9 @@ export function ProblemDetailBody({
   return (
     <div className="grid gap-6 grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)]">
       <div className="space-y-6">
+        {problem && (
+          <ProblemActionsCard problem={problem} onDone={onLifecycleDone} onError={setError} />
+        )}
         {problem && (
           <Card>
             <h3 className="font-semibold text-gray-900 mb-4">{tProblems('incidentImpact')}</h3>
@@ -157,10 +184,16 @@ export function ProblemDetailBody({
         <Card>
           <h3 className="font-semibold text-gray-900 mb-3">{tProblems('workaround')}</h3>
           <textarea rows={5} value={form.workaround} onChange={(e) => setForm((p) => ({ ...p, workaround: e.target.value }))} className={textareaCls} placeholder={tProblems('workaroundPlaceholder')} />
+          {problem?.id && (
+            <Button size="sm" variant="outline" className="mt-3" onClick={communicateWorkaround}>{tProblems('communicateWorkaround')}</Button>
+          )}
         </Card>
         <Card>
           <h3 className="font-semibold text-gray-900 mb-3">{tProblems('permanentFix')}</h3>
           <textarea rows={5} value={form.permanent_fix} onChange={(e) => setForm((p) => ({ ...p, permanent_fix: e.target.value }))} className={textareaCls} placeholder={tProblems('permanentFixPlaceholder')} />
+          {problem?.id && (
+            <Button size="sm" variant="outline" className="mt-3" onClick={communicateFix}>{tProblems('communicateFix')}</Button>
+          )}
           {problem?.id && problem.permanent_fix?.trim() && (
             <div className="mt-3">
               <ImprovementSourceLink sourceType="problem" sourceId={problem.id} canRegister />
@@ -221,6 +254,8 @@ export function ProblemDetailBody({
 
         {!isNew && id && <RelatedRecordsCard entityType="problem" entityId={id} />}
 
+        {!isNew && id && <ProblemJournalCard problemId={id} revision={journalRevision} />}
+
         {!isNew && id && (
           <>
             <div className="flex flex-wrap gap-2">
@@ -228,6 +263,7 @@ export function ProblemDetailBody({
                 { key: 'incidents' as const, label: tProblems('tabs.incidents', { count: linkedIncidents.length }) },
                 { key: 'tasks' as const, label: tProblems('tabs.tasks', { count: tasks.length }) },
                 { key: 'known_errors' as const, label: tProblems('tabs.knownErrors', { count: knownErrors.length }) },
+                { key: 'changes' as const, label: tProblems('tabs.changes', { count: relatedChanges.length }) },
               ] as const).map((tab) => (
                 <button
                   key={tab.key}
@@ -259,7 +295,10 @@ export function ProblemDetailBody({
                 setTaskForm={setTaskForm}
                 createTask={createTask}
                 tasks={tasks}
+                groups={groups}
+                updateTask={updateTask}
                 updateTaskStatus={updateTaskStatus}
+                copyTaskAnalysis={copyTaskAnalysis}
                 removeTask={removeTask}
                 inputCls={inputCls}
                 selectCls={selectCls}
@@ -291,6 +330,10 @@ export function ProblemDetailBody({
                 selectCls={selectCls}
                 textareaCls={textareaCls}
               />
+            )}
+
+            {activeTab === 'changes' && (
+              <ProblemChangesPanel changes={relatedChanges} createChange={createChange} />
             )}
           </>
         )}

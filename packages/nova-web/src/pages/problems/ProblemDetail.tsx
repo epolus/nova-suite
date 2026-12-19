@@ -34,12 +34,15 @@ export default function ProblemDetail() {
     setTasks,
     knownErrors,
     setKnownErrors,
+    relatedChanges,
     prevId,
     nextId,
     fileAttachments,
     setFileAttachments,
+    journalRevision,
     goTo,
     save,
+    reload,
     guardNavigate,
     unsavedDialogOpen,
     unsavedDialogSaving,
@@ -50,7 +53,7 @@ export default function ProblemDetail() {
 
   const [incidentSearch, setIncidentSearch] = useState('');
   const [incidentResults, setIncidentResults] = useState<Array<{ id: string; number: string; title: string; status: string }>>([]);
-  const [activeTab, setActiveTab] = useState<'incidents' | 'tasks' | 'known_errors'>('incidents');
+  const [activeTab, setActiveTab] = useState<'incidents' | 'tasks' | 'known_errors' | 'changes'>('incidents');
 
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -66,18 +69,24 @@ export default function ProblemDetail() {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
   }, []);
 
-  const [taskForm, setTaskForm] = useState<TaskFormState>({
+  const emptyTaskForm = (): TaskFormState => ({
     title: '',
     description: '',
-    task_type: 'investigate',
+    task_type: 'rca',
     status: 'pending',
     assigned_to: '',
+    assignment_group_id: form.assignment_group_id,
     due_date: '',
+    cause_notes: '',
+    workaround: '',
+    proposed_fix: '',
   });
+  const [taskForm, setTaskForm] = useState<TaskFormState>(emptyTaskForm);
   const [keForm, setKeForm] = useState<KnownErrorFormState>({
     title: '',
     symptoms: '',
     workaround: '',
+    root_cause: '',
     permanent_fix_eta: '',
     tags: '',
     severity: 'medium',
@@ -153,18 +162,23 @@ export default function ProblemDetail() {
     return () => window.removeEventListener('keydown', handler);
   }, [prevId, nextId, goTo]);
 
+  useEffect(() => {
+    if (!form.assignment_group_id) return;
+    setTaskForm((prev) => (
+      prev.assignment_group_id ? prev : { ...prev, assignment_group_id: form.assignment_group_id }
+    ));
+  }, [form.assignment_group_id]);
+
   const linkIncident = async (incidentId: string) => {
     if (!id || isNew) return;
     await problemsApi.linkIncident(id, incidentId);
-    const list = await problemsApi.linkedIncidents(id);
-    setLinkedIncidents(list.incidents);
+    await reload();
   };
 
   const unlinkIncident = async (incidentId: string) => {
     if (!id || isNew) return;
     await problemsApi.unlinkIncident(id, incidentId);
-    const list = await problemsApi.linkedIncidents(id);
-    setLinkedIncidents(list.incidents);
+    await reload();
   };
 
   const createTask = async () => {
@@ -175,11 +189,33 @@ export default function ProblemDetail() {
       task_type: taskForm.task_type as ProblemTask['task_type'],
       status: taskForm.status as ProblemTask['status'],
       assigned_to: taskForm.assigned_to || null,
+      assignment_group_id: taskForm.assignment_group_id || null,
       due_date: taskForm.due_date || null,
+      cause_notes: taskForm.cause_notes || null,
+      workaround: taskForm.workaround || null,
+      proposed_fix: taskForm.proposed_fix || null,
     });
     const tRes = await problemsApi.tasks(id);
     setTasks(tRes.tasks);
-    setTaskForm({ title: '', description: '', task_type: 'investigate', status: 'pending', assigned_to: '', due_date: '' });
+    setTaskForm(emptyTaskForm());
+  };
+
+  const updateTask = async (task: ProblemTask, data: Partial<ProblemTask>) => {
+    if (!id || isNew) return;
+    await problemsApi.updateTask(id, task.id, data);
+    const tRes = await problemsApi.tasks(id);
+    setTasks(tRes.tasks);
+  };
+
+  const copyTaskAnalysis = async (taskId: string) => {
+    if (!id || isNew) return;
+    setError('');
+    try {
+      await problemsApi.copyTaskAnalysis(id, taskId);
+      await reload();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to copy analysis');
+    }
   };
 
   const updateTaskStatus = async (task: ProblemTask, status: ProblemTask['status']) => {
@@ -200,6 +236,7 @@ export default function ProblemDetail() {
     title: '',
     symptoms: '',
     workaround: '',
+    root_cause: '',
     permanent_fix_eta: '',
     tags: '',
     severity: 'medium',
@@ -214,6 +251,7 @@ export default function ProblemDetail() {
       title: keForm.title.trim(),
       symptoms: keForm.symptoms.trim(),
       workaround: keForm.workaround.trim(),
+      root_cause: keForm.root_cause.trim() || null,
       permanent_fix_eta: keForm.permanent_fix_eta || null,
       tags: keForm.tags.split(',').map((x) => x.trim()).filter(Boolean),
       severity: keForm.severity as KnownError['severity'],
@@ -276,6 +314,38 @@ export default function ProblemDetail() {
     setKnownErrors(keRes.known_errors);
   };
 
+  const communicateWorkaround = async () => {
+    if (!id || isNew) return;
+    setError('');
+    try {
+      await problemsApi.communicateWorkaround(id);
+      await reload();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to communicate workaround');
+    }
+  };
+
+  const communicateFix = async () => {
+    if (!id || isNew) return;
+    setError('');
+    try {
+      await problemsApi.communicateFix(id);
+      await reload();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to communicate fix');
+    }
+  };
+
+  const createChange = async (kind: 'normal' | 'emergency') => {
+    if (!id || isNew) return;
+    setError('');
+    try {
+      const created = await problemsApi.createChange(id, kind);
+      navigate(`/changes/${created.id}`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to create change');
+    }
+  };
 
   const handleFileUpload = async (files: File[]) => {
     if (!id || isNew) return;
@@ -396,8 +466,18 @@ export default function ProblemDetail() {
         setTaskForm={setTaskForm}
         createTask={createTask}
         tasks={tasks}
+        groups={groups}
+        updateTask={updateTask}
         updateTaskStatus={updateTaskStatus}
+        copyTaskAnalysis={copyTaskAnalysis}
         removeTask={removeTask}
+        relatedChanges={relatedChanges}
+        createChange={createChange}
+        communicateWorkaround={communicateWorkaround}
+        communicateFix={communicateFix}
+        journalRevision={journalRevision}
+        onLifecycleDone={reload}
+        setError={setError}
         keForm={keForm}
         setKeForm={setKeForm}
         createKnownError={createKnownError}

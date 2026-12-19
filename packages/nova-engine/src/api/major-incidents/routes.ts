@@ -1038,15 +1038,16 @@ router.post(
         const sla = await resolveSlaDueAt(client, 'problem', {
           priority: 'medium',
           impact: 'medium',
+          urgency: 'medium',
           category: null,
           serviceId: null,
         });
         const created = await client.query(
           `INSERT INTO problems (
-             tenant_id, number, title, description, priority, impact, status,
+             tenant_id, number, title, description, priority, impact, urgency, status,
              reported_by, assignment_group_id, sla_due_at, sla_breached
            ) VALUES (
-             current_tenant_id(), $1, $2, $3, 'medium', 'medium', 'new'::problem_status_enum,
+             current_tenant_id(), $1, $2, $3, 'medium', 'medium', 'medium', 'new'::problem_status_enum,
              $4, $5, $6, false
            ) RETURNING id, number`,
           [recordNumber, item.title, description, req.user!.id, body.assignment_group_id, sla.resolutionDueAt],

@@ -367,7 +367,7 @@ export default function Layout() {
 
       {/* Main content */}
       <main
-        className={`flex-1 min-h-0 ${
+        className={`relative flex-1 min-h-0 ${
           isFillHeightPage
             ? 'overflow-auto xl:overflow-hidden xl:flex xl:flex-col'
             : 'overflow-auto'

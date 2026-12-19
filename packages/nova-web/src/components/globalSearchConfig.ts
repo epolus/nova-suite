@@ -83,6 +83,7 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   { id: 'onCall', path: '/on-call', icon: 'users' },
   { id: 'majorIncidents', path: '/major-incidents', icon: 'major_incident' },
   { id: 'problems', path: '/problems', icon: 'problem' },
+  { id: 'knownErrors', path: '/known-errors', icon: 'knowledge' },
   { id: 'changes', path: '/changes', icon: 'change' },
   { id: 'improvements', path: '/improvements', icon: 'check' },
   { id: 'assets', path: '/assets', icon: 'assets' },

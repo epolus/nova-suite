@@ -32,7 +32,7 @@ export function buildFieldsFromIncident(i: Incident): IncidentFields {
     impact: i.impact,
     urgency: i.urgency,
     status: i.status,
-    pendingReason: i.pending_reason || i.resolution_code || '',
+    pendingReason: i.pending_reason || (i.status === 'pending' ? i.resolution_code : '') || '',
     assignmentGroupId: i.assignment_group_id || '',
     assignedTo: i.assigned_to || '',
     callerId: i.caller_id || '',

@@ -1288,7 +1288,9 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.52', 'msp_tenancy'),
   ('v00.01.53', 'incident_management_gaps'),
   ('v00.01.54', 'knowledge_management_gaps'),
-  ('v00.01.55', 'knowledge_outdated_versions');
+  ('v00.01.55', 'knowledge_outdated_versions'),
+  ('v00.01.56', 'problem_status_cancelled'),
+  ('v00.01.57', 'problem_management_gaps');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -3305,7 +3307,8 @@ CREATE TYPE problem_status_enum AS ENUM (
   'fix_in_progress',
   'resolved',
   'closed',
-  'known_error'
+  'known_error',
+  'cancelled'
 );
 
 CREATE TABLE knowledge_categories (
@@ -3476,6 +3479,7 @@ CREATE TABLE problems (
   description         text,
   priority            text NOT NULL DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high', 'critical')),
   impact              text NOT NULL DEFAULT 'medium' CHECK (impact IN ('low', 'medium', 'high')),
+  urgency             text NOT NULL DEFAULT 'medium' CHECK (urgency IN ('low', 'medium', 'high')),
   category            text,
   is_active           boolean NOT NULL DEFAULT true,
   status              problem_status_enum NOT NULL DEFAULT 'new',
@@ -3488,6 +3492,11 @@ CREATE TABLE problems (
   assignment_group_id uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
   affected_ci         uuid REFERENCES configuration_items(id) ON DELETE SET NULL,
   resolution_notes    text,
+  resolution_code     text CHECK (resolution_code IS NULL OR resolution_code IN ('fix_applied', 'risk_accepted', 'duplicate', 'canceled')),
+  duplicate_of_id     uuid REFERENCES problems(id) ON DELETE SET NULL,
+  risk_accepted_reason text,
+  confirmed_at        timestamptz,
+  confirmed_by        uuid REFERENCES users(id) ON DELETE SET NULL,
   sla_due_at          timestamptz,
   sla_breached        boolean NOT NULL DEFAULT false,
   resolved_at         timestamptz,
@@ -3507,6 +3516,20 @@ CREATE INDEX idx_problems_search_title ON problems USING gin (title gin_trgm_ops
 CREATE INDEX idx_problems_search_desc ON problems USING gin (description gin_trgm_ops);
 CREATE INDEX idx_problems_search_number ON problems USING gin (number gin_trgm_ops);
 CREATE INDEX idx_problems_sla_due_at ON problems(tenant_id, sla_due_at) WHERE sla_due_at IS NOT NULL;
+CREATE INDEX idx_problems_duplicate_of ON problems(tenant_id, duplicate_of_id) WHERE duplicate_of_id IS NOT NULL;
+
+CREATE TABLE problem_journal (
+  id          uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  problem_id  uuid NOT NULL REFERENCES problems(id) ON DELETE CASCADE,
+  author_id   uuid NOT NULL REFERENCES users(id),
+  entry_type  text NOT NULL DEFAULT 'work_note'
+              CHECK (entry_type IN ('comment', 'work_note', 'state_change', 'assignment')),
+  content     text NOT NULL,
+  is_customer_visible boolean NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_problem_journal_problem ON problem_journal(tenant_id, problem_id, created_at DESC);
 
 CREATE TABLE problem_incidents (
   id                uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -3528,6 +3551,7 @@ CREATE TABLE known_errors (
   title             text NOT NULL,
   symptoms          text NOT NULL,
   workaround        text NOT NULL,
+  root_cause        text,
   permanent_fix_eta date,
   tags              text[] NOT NULL DEFAULT '{}',
   severity          text CHECK (severity IN ('low', 'medium', 'high', 'critical')),
@@ -3546,11 +3570,15 @@ CREATE TABLE problem_tasks (
   problem_id    uuid NOT NULL REFERENCES problems(id) ON DELETE CASCADE,
   title         text NOT NULL,
   description   text,
-  task_type     text CHECK (task_type IN ('investigate', 'analyze', 'test', 'document')),
+  task_type     text CHECK (task_type IN ('investigate', 'analyze', 'test', 'document', 'rca', 'general')),
   is_active     boolean NOT NULL DEFAULT true,
   status        text NOT NULL DEFAULT 'pending'
                 CHECK (status IN ('pending', 'in_progress', 'completed', 'blocked')),
   assigned_to   uuid REFERENCES users(id) ON DELETE SET NULL,
+  assignment_group_id uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
+  cause_notes   text,
+  workaround    text,
+  proposed_fix  text,
   due_date      timestamptz,
   completed_at  timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
@@ -4517,7 +4545,7 @@ BEGIN
   ELSIF TG_TABLE_NAME = 'problem_tasks' THEN
     NEW.is_active := (NEW.status::text <> 'completed');
   ELSIF TG_TABLE_NAME = 'problems' THEN
-    NEW.is_active := (NEW.status::text NOT IN ('resolved', 'closed'));
+    NEW.is_active := (NEW.status::text NOT IN ('resolved', 'closed', 'cancelled'));
   ELSIF TG_TABLE_NAME = 'request_tasks' THEN
     NEW.is_active := (NEW.status::text NOT IN ('completed', 'skipped', 'rejected', 'cancelled'));
   ELSIF TG_TABLE_NAME = 'requests' THEN
@@ -4703,7 +4731,7 @@ UPDATE incidents SET is_active = (status::text <> 'closed');
 UPDATE configuration_items SET is_active = (status::text <> 'retired');
 UPDATE knowledge_articles SET is_active = (status::text NOT IN ('retired', 'outdated'));
 UPDATE problem_tasks SET is_active = (status::text <> 'completed');
-UPDATE problems SET is_active = (status::text NOT IN ('resolved', 'closed'));
+UPDATE problems SET is_active = (status::text NOT IN ('resolved', 'closed', 'cancelled'));
 UPDATE request_tasks SET is_active = (status::text <> 'completed');
 UPDATE requests SET is_active = (status::text NOT IN ('fulfilled', 'cancelled'));
 

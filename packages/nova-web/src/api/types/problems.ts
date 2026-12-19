@@ -1,4 +1,29 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+export type ProblemStatus =
+  | 'new'
+  | 'investigating'
+  | 'root_cause_identified'
+  | 'fix_in_progress'
+  | 'resolved'
+  | 'closed'
+  | 'known_error'
+  | 'cancelled';
+
+export type ProblemResolutionCode = 'fix_applied' | 'risk_accepted' | 'duplicate' | 'canceled';
+
+export type ProblemLifecycleAction =
+  | 'confirm'
+  | 'identify_root_cause'
+  | 'mark_known_error'
+  | 'start_fix'
+  | 'resolve'
+  | 'complete'
+  | 'cancel'
+  | 'accept_risk'
+  | 'duplicate'
+  | 'reanalyze'
+  | 'resolve_related_incidents';
+
 export interface Problem {
   id: string;
   number: string;
@@ -6,8 +31,9 @@ export interface Problem {
   description: string | null;
   priority: 'low' | 'medium' | 'high' | 'critical';
   impact: 'low' | 'medium' | 'high';
+  urgency: 'low' | 'medium' | 'high';
   category: string | null;
-  status: 'new' | 'investigating' | 'root_cause_identified' | 'fix_in_progress' | 'resolved' | 'closed' | 'known_error';
+  status: ProblemStatus;
   root_cause: string | null;
   symptoms: string | null;
   workaround: string | null;
@@ -17,6 +43,11 @@ export interface Problem {
   assignment_group_id: string | null;
   affected_ci: string | null;
   resolution_notes: string | null;
+  resolution_code?: ProblemResolutionCode | null;
+  duplicate_of_id?: string | null;
+  duplicate_of_number?: string | null;
+  risk_accepted_reason?: string | null;
+  confirmed_at?: string | null;
   resolved_at: string | null;
   resolved_by: string | null;
   closed_at: string | null;
@@ -48,10 +79,15 @@ export interface ProblemTask {
   problem_id: string;
   title: string;
   description: string | null;
-  task_type: 'investigate' | 'analyze' | 'test' | 'document' | null;
+  task_type: 'investigate' | 'analyze' | 'test' | 'document' | 'rca' | 'general' | null;
   status: 'pending' | 'in_progress' | 'completed' | 'blocked';
   assigned_to: string | null;
   assigned_to_name?: string;
+  assignment_group_id?: string | null;
+  assignment_group_name?: string;
+  cause_notes?: string | null;
+  workaround?: string | null;
+  proposed_fix?: string | null;
   due_date: string | null;
   completed_at: string | null;
   created_at: string;
@@ -64,6 +100,7 @@ export interface KnownError {
   title: string;
   symptoms: string;
   workaround: string;
+  root_cause?: string | null;
   permanent_fix_eta: string | null;
   tags: string[];
   severity: 'low' | 'medium' | 'high' | 'critical' | null;
@@ -71,7 +108,31 @@ export interface KnownError {
   kb_article_id: string | null;
   kb_article_number?: string | null;
   kb_article_title?: string | null;
+  problem_number?: string;
+  problem_title?: string;
+  affected_ci?: string | null;
+  affected_ci_name?: string | null;
   created_at: string;
+  updated_at: string;
+}
+
+export interface ProblemJournalEntry {
+  id: string;
+  problem_id: string;
+  author_id: string;
+  entry_type: string;
+  content: string;
+  is_customer_visible: boolean;
+  created_at: string;
+  author_name?: string;
+}
+
+export interface ProblemChangeLink {
+  id: string;
+  number: string;
+  title: string;
+  status: string;
+  related_problem_id: string | null;
   updated_at: string;
 }
 

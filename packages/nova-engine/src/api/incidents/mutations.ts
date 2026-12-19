@@ -51,6 +51,11 @@ function asNullableString(value: unknown): string | null {
   return String(value);
 }
 
+function asOptionalNullableString(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  return asNullableString(value);
+}
+
 function asString(value: unknown, fallback = ''): string {
   if (value == null || value === '') return fallback;
   return String(value);
@@ -419,7 +424,7 @@ export async function updateIncident(
 
   const categoryAssignment = await resolveCategoryAssignment(
     client,
-    asNullableString(updates.category_id),
+    asOptionalNullableString(updates.category_id),
     asNullableString(current.category_id),
   );
   if (categoryAssignment) {
@@ -430,7 +435,7 @@ export async function updateIncident(
 
   const closureCategoryAssignment = await resolveCategoryAssignment(
     client,
-    asNullableString(updates.closure_category_id),
+    asOptionalNullableString(updates.closure_category_id),
     asNullableString(current.closure_category_id),
   );
   if (closureCategoryAssignment) {
@@ -439,7 +444,7 @@ export async function updateIncident(
 
   const resolutionCodeAssignment = await resolveResolutionCodeAssignment(
     client,
-    asNullableString(updates.resolution_code_id),
+    asOptionalNullableString(updates.resolution_code_id),
     asNullableString(current.resolution_code_id),
   );
   if (resolutionCodeAssignment) {

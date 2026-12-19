@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { useParams, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import type { Incident, JournalEntry } from '../../api/client';
+import type { Incident, JournalEntry, Problem } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { isAdminRole, isFulfillerRole, isIncidentReadOnly } from '../../utils/roles';
 import { useUserPreferenceState } from '../../hooks/useUserPreferenceState';
@@ -69,7 +69,7 @@ export function useIncidentDetail() {
   const { data: services = [] } = useReferenceIncidentServices(isFulfiller);
   const { data: ciOptions = [] } = useReferenceCmdbItems({ status: 'installed' }, 1, 100, isFulfiller);
   const { data: users = [] } = useReferenceUsers(isFulfiller);
-  const { data: problemOptions = [] } = useReferenceProblemPicker(isFulfiller);
+  const { data: pickerProblems = [] } = useReferenceProblemPicker(isFulfiller);
   const { data: incidentCategories = [] } = useReferenceIncidentCategories(isFulfiller, true);
   const { data: resolutionCodes = [] } = useReferenceIncidentResolutionCodes(isFulfiller, true);
   const { data: linkedProblems = [] } = useIncidentLinkedProblems(id, isFulfiller);
@@ -77,6 +77,16 @@ export function useIncidentDetail() {
     () => linkedProblems.map((p) => p.problem_id),
     [linkedProblems],
   );
+  const problemOptions = useMemo(() => {
+    const extras = linkedProblems
+      .filter((link) => !pickerProblems.some((problem) => problem.id === link.problem_id))
+      .map((link) => ({
+        id: link.problem_id,
+        number: link.problem_number || link.problem_id,
+        title: link.problem_title || '',
+      } as Problem));
+    return extras.length > 0 ? [...extras, ...pickerProblems] : pickerProblems;
+  }, [linkedProblems, pickerProblems]);
 
   // Edit fields — all grouped
   const [fields, setFields] = useState(EMPTY_FIELDS);
@@ -158,7 +168,10 @@ export function useIncidentDetail() {
       || JSON.stringify(syncedInc.custom_fields || {}) !== JSON.stringify(customFields)
     );
     setSyncedInc(inc);
-    if (!unsaved) syncFields(inc);
+    if (!unsaved) {
+      syncFields(inc);
+      if (id && isFulfiller) setField('relatedProblemId', relatedProblemSync);
+    }
   }
 
   const { refetch: refetchIncident } = incidentQuery;
@@ -167,11 +180,14 @@ export function useIncidentDetail() {
     if (!id) return;
     const { data: full, error } = await refetchIncident();
     if (error) throw error;
-    if (full) syncFields(full);
+    if (full) {
+      syncFields(full);
+      setField('relatedProblemId', linkedProblemIds[0] || '');
+    }
     await queryClient.invalidateQueries({ queryKey: queryKeys.incidents.linkedProblems(id) });
     await queryClient.invalidateQueries({ queryKey: queryKeys.incidents.lists() });
     void refetchJournal();
-  }, [id, queryClient, refetchIncident, refetchJournal, syncFields]);
+  }, [id, linkedProblemIds, queryClient, refetchIncident, refetchJournal, setField, syncFields]);
 
   const withSave = useCallback(async (fn: () => Promise<void>) => {
     setSaving(true);
