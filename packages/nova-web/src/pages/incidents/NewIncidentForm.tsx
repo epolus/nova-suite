@@ -107,8 +107,34 @@ export function NewIncidentForm({ state }: { state: NewIncidentState }) {
             <h3 className="font-semibold text-gray-900 mb-4">{tIncidents('summary')}</h3>
             <div className="grid grid-cols-1 gap-4">
               <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">{tIncidents('template')}</label>
+                <select
+                  value={state.templateId}
+                  onChange={(e) => state.setTemplateId(e.target.value)}
+                  className={selectCls}
+                >
+                  <option value="">{tIncidents('noneOption')}</option>
+                  {state.templates.map((tpl) => (
+                    <option key={tpl.id} value={tpl.id}>{tpl.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">{tIncidents('openedVia')}</label>
+                <select
+                  value={state.openedVia}
+                  onChange={(e) => state.setOpenedVia(e.target.value as 'phone' | 'walk_in' | 'email' | 'ess')}
+                  className={selectCls}
+                >
+                  <option value="phone">{tIncidents('channels.phone')}</option>
+                  <option value="walk_in">{tIncidents('channels.walkIn')}</option>
+                  <option value="email">{tIncidents('channels.email')}</option>
+                  <option value="ess">{tIncidents('channels.ess')}</option>
+                </select>
+              </div>
+              <div>
                 <label className="block text-xs font-medium text-gray-500 mb-1">
-                  {fieldLabel('assignmentGroup')} <span className="text-red-500">*</span>
+                  {fieldLabel('assignmentGroup')}
                 </label>
                 <select
                   value={state.assignmentGroupId}

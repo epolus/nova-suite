@@ -71,6 +71,10 @@ export {
 } from './problem-recurrence-activities';
 
 export {
+  scanIncidentOpsForAllTenants,
+} from './incident-ops-activities';
+
+export {
   runDataManagementJob,
 } from './data-management-activities';
 

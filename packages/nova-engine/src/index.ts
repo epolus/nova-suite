@@ -30,6 +30,7 @@ import {
   startDbSizeSnapshotSchedule,
   startMetricSnapshotSchedule,
   startProblemRecurrenceScanSchedule,
+  startIncidentOpsScanSchedule,
 } from './temporal/workflows';
 import { metricsHandler, metricsMiddleware } from './observability/metrics';
 import { requireSameOrigin } from './middleware/csrf';
@@ -267,6 +268,7 @@ async function ensureMetricSnapshotScheduleStarted(): Promise<void> {
 async function ensureRecurrenceScanScheduleStarted(): Promise<void> {
   try {
     await startProblemRecurrenceScanSchedule();
+    await startIncidentOpsScanSchedule();
     recurrenceScanScheduleStatus = 'running';
   } catch (err) {
     recurrenceScanScheduleStatus = 'failed';

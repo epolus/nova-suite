@@ -253,12 +253,14 @@ export function ServiceItemSettingsCard({
   fieldErrors,
   currencyCode,
   fulfillmentModels,
+  incidentTemplates = [],
   set,
 }: {
   form: Record<string, unknown>;
   fieldErrors: ServiceItemFieldErrors;
   currencyCode: string;
   fulfillmentModels: FulfillmentModel[];
+  incidentTemplates?: Array<{ id: string; name: string }>;
   set: SetField;
 }) {
   const t = useTranslations('pages.admin.serviceItems');
@@ -301,6 +303,30 @@ export function ServiceItemSettingsCard({
           />
           {fieldErrors.sla_hours && <p className="text-xs text-red-600 mt-1">{fieldErrors.sla_hours}</p>}
         </div>
+        <div className="flex items-center gap-3">
+          <input
+            type="checkbox"
+            checked={!!form.creates_incident}
+            onChange={(e) => set('creates_incident', e.target.checked)}
+            id="creates_incident"
+          />
+          <label htmlFor="creates_incident" className="text-sm text-gray-700">{tForm('createsIncident')}</label>
+        </div>
+        {!!form.creates_incident && (
+          <div>
+            <label className="block text-xs font-medium text-gray-500 mb-1">{tForm('incidentTemplate')}</label>
+            <select
+              className={controlClass(false)}
+              value={(form.incident_template_id as string) || ''}
+              onChange={(e) => set('incident_template_id', e.target.value || null)}
+            >
+              <option value="">{tForm('incidentTemplatePlaceholder')}</option>
+              {incidentTemplates.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>{tpl.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="space-y-1">
           <div className="flex items-center gap-3">
             <input

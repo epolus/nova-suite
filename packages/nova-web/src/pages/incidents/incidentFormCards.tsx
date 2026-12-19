@@ -12,7 +12,7 @@ import { IncidentCategoryFields } from './IncidentCategoryFields';
 export function IncidentSummaryCard({ d }: { d: IncidentDetailState }) {
   const {
     inc, readonly, fields, setField, requiredFieldMissing, assignmentGroups, groupMembers,
-    customFields, setCustomFields,
+    customFields, setCustomFields, problemOptions, selectedProblem,
   } = d;
   const tIncidents = useTranslations('pages.incidents');
   const tTable = useTranslations('common.table');
@@ -150,7 +150,38 @@ export function IncidentSummaryCard({ d }: { d: IncidentDetailState }) {
                 <option value="waiting_for_change_window">{tIncidents('pendingReasons.waitingForChangeWindow')}</option>
                 <option value="waiting_for_approval">{tIncidents('pendingReasons.waitingForApproval')}</option>
                 <option value="waiting_for_dependency">{tIncidents('pendingReasons.waitingForDependency')}</option>
+                <option value="waiting_for_problem">{tIncidents('pendingReasons.waitingForProblem')}</option>
               </select>
+            )}
+          </div>
+        )}
+        {fields.status === 'pending' && fields.pendingReason === 'waiting_for_problem' && (
+          <div>
+            <FieldCaption htmlFor={INCIDENT_FIELD.pendingProblemId} hasControl={!readonly} className={`block text-xs font-medium mb-1 ${requiredFieldMissing.related_problem ? 'text-red-600' : 'text-gray-500'}`}>
+              {tIncidents('relatedProblem')} <span className="text-red-500">*</span>
+            </FieldCaption>
+            {readonly ? (
+              selectedProblem ? (
+                <a href={`/problems/${selectedProblem.id}`} className="text-sm text-primary font-medium hover:text-primary/80">
+                  {selectedProblem.number} - {selectedProblem.title}
+                </a>
+              ) : (
+                <p className="text-sm text-gray-900 mt-0.5">{tTable('emDash')}</p>
+              )
+            ) : (
+              <SearchableDropdown<Problem>
+                id={INCIDENT_FIELD.pendingProblemId}
+                name={INCIDENT_FIELD.pendingProblemId}
+                ariaLabel={tIncidents('relatedProblem')}
+                items={problemOptions}
+                selectedId={fields.relatedProblemId}
+                onSelect={(id) => setField('relatedProblemId', id)}
+                onClear={() => setField('relatedProblemId', '')}
+                getItemId={(p) => p.id}
+                getDisplayText={(p) => `${p.number} - ${p.title}`}
+                placeholder={tIncidents('searchProblem')}
+                renderItem={(p) => `${p.number} - ${p.title}`}
+              />
             )}
           </div>
         )}

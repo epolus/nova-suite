@@ -4,7 +4,7 @@ import { useParams, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Incident, JournalEntry } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { isFulfillerRole } from '../../utils/roles';
+import { isAdminRole, isFulfillerRole, isIncidentReadOnly } from '../../utils/roles';
 import { useUserPreferenceState } from '../../hooks/useUserPreferenceState';
 import {
   queryKeys,
@@ -42,7 +42,8 @@ export function useIncidentDetail() {
     [location.state],
   );
 
-  const isFulfiller = isFulfillerRole(user?.roles);
+  const isFulfiller = isFulfillerRole(user?.roles) && !isIncidentReadOnly(user?.roles);
+  const isAdmin = isAdminRole(user?.roles);
 
   // Core data (React Query: cached per incident, shared with invalidations from other pages)
   const incidentQuery = useIncidentDetailQuery(id);
@@ -128,7 +129,11 @@ export function useIncidentDetail() {
   const isClosed = inc?.status === 'closed' || inc?.status === 'cancelled';
   const isResolved = inc?.status === 'resolved';
   const isCaller = inc?.caller_id === user?.id;
-  const readonly = isClosed || !isFulfiller;
+  const miLocked = Boolean(
+    !isFulfiller
+    && (inc?.linked_major_incidents ?? []).some((link) => !['pending_acceptance', 'cancelled', 'resolved', 'closed'].includes(link.status)),
+  );
+  const readonly = isClosed || !isFulfiller || miLocked;
 
   const syncFields = useCallback((i: Incident) => {
     setFields(buildFieldsFromIncident(i));
@@ -224,6 +229,7 @@ export function useIncidentDetail() {
         urgency: !fields.urgency,
         caller: !fields.callerId,
         service_or_ci: !fields.serviceId && !fields.configurationItemId,
+        related_problem: fields.status === 'pending' && fields.pendingReason === 'waiting_for_problem' && !fields.relatedProblemId,
       }
     : {
         assignment_group: false,
@@ -231,12 +237,14 @@ export function useIncidentDetail() {
         urgency: false,
         caller: false,
         service_or_ci: false,
+        related_problem: false,
       };
 
   const {
     handleUpdate,
     handleReopen,
     handleCancel,
+    handleCallerClose,
     handleResolveWithKb,
     handleAddJournal,
   } = useIncidentDetailActions({
@@ -326,6 +334,7 @@ export function useIncidentDetail() {
     problemOptions,
     incidentCategories,
     resolutionCodes,
+    linkedProblemIds,
     groupMembers,
     // Edit fields
     fields,
@@ -341,9 +350,11 @@ export function useIncidentDetail() {
     requiredFieldMissing,
     // Permissions
     isFulfiller,
+    isAdmin,
     isClosed,
     isResolved,
     isCaller,
+    miLocked,
     readonly,
     // UI state
     saving,
@@ -381,6 +392,7 @@ export function useIncidentDetail() {
     handleUpdate,
     handleReopen,
     handleCancel,
+    handleCallerClose,
     handleResolveWithKb,
     handleAddJournal,
     handleFileUpload,

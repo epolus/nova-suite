@@ -36,6 +36,15 @@ ALTER TABLE cart_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE incidents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE incident_journal ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_watchers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_affected_cis ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_assignment_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_trigger_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_comm_plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_comm_tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE major_incidents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE major_incident_stakeholder_updates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE major_incident_events ENABLE ROW LEVEL SECURITY;
@@ -267,8 +276,23 @@ CREATE POLICY tenant_isolation_incidents ON incidents
   FOR ALL USING (
     tenant_id = current_tenant_id()
     AND (
-      current_user_has_role('admin', 'fulfiller', 'system', 'data_manager')
+      current_user_has_role('admin', 'system', 'data_manager')
+      OR (
+        current_user_has_role('fulfiller', 'incident_manager', 'major_incident_manager', 'incident_read')
+        AND (
+          restricted = false
+          OR current_user_has_role('admin', 'incident_manager')
+          OR assigned_to = current_user_id()
+          OR assignment_group_id IN (
+            SELECT group_id FROM assignment_group_members WHERE user_id = current_user_id()
+          )
+        )
+      )
       OR caller_id = current_user_id()
+      OR EXISTS (
+        SELECT 1 FROM incident_watchers w
+        WHERE w.incident_id = incidents.id AND w.user_id = current_user_id()
+      )
       OR EXISTS (
         SELECT 1
         FROM incident_journal j
@@ -870,6 +894,15 @@ ALTER TABLE cart_items FORCE ROW LEVEL SECURITY;
 ALTER TABLE requests FORCE ROW LEVEL SECURITY;
 ALTER TABLE incidents FORCE ROW LEVEL SECURITY;
 ALTER TABLE incident_journal FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_watchers FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_affected_cis FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_tasks FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_assignment_rules FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_templates FORCE ROW LEVEL SECURITY;
+ALTER TABLE incident_settings FORCE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_trigger_rules FORCE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_comm_plans FORCE ROW LEVEL SECURITY;
+ALTER TABLE major_incident_comm_tasks FORCE ROW LEVEL SECURITY;
 ALTER TABLE major_incidents FORCE ROW LEVEL SECURITY;
 ALTER TABLE major_incident_stakeholder_updates FORCE ROW LEVEL SECURITY;
 ALTER TABLE major_incident_events FORCE ROW LEVEL SECURITY;
@@ -1083,6 +1116,34 @@ CREATE POLICY tenant_provider_settings_write ON tenant_provider_settings
   FOR ALL
   USING (tenant_id = current_tenant_id() AND current_user_has_role('admin', 'platform_admin'))
   WITH CHECK (tenant_id = current_tenant_id() AND current_user_has_role('admin', 'platform_admin'));
+
+CREATE POLICY tenant_isolation_incident_watchers ON incident_watchers
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_incident_affected_cis ON incident_affected_cis
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_incident_tasks ON incident_tasks
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_incident_assignment_rules ON incident_assignment_rules
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_incident_templates ON incident_templates
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_incident_settings ON incident_settings
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_mi_trigger_rules ON major_incident_trigger_rules
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_mi_comm_plans ON major_incident_comm_plans
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_mi_comm_tasks ON major_incident_comm_tasks
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
 
 -- ============================================================
 -- DONE – RLS policies active

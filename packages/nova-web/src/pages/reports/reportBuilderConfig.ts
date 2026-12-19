@@ -27,6 +27,11 @@ export const DATASET_FIELDS: Record<ReportDatasetKey, DatasetFieldConfig[]> = {
     { key: 'created_at', label: 'Created at', type: 'timestamp', sortable: true },
     { key: 'updated_at', label: 'Updated at', type: 'timestamp', sortable: true },
     { key: 'resolved_at', label: 'Resolved at', type: 'timestamp', sortable: true },
+    { key: 'assignment_group_id', label: 'Assignment group', type: 'text', groupable: true },
+    { key: 'configuration_item_id', label: 'CI', type: 'text', groupable: true },
+    { key: 'company_id', label: 'Company', type: 'text', groupable: true },
+    { key: 'opened_via', label: 'Channel', type: 'text', sortable: true, groupable: true },
+    { key: 'caller_id', label: 'Caller', type: 'text', groupable: true },
   ],
   changes: [
     { key: 'id', label: 'ID', type: 'text' },

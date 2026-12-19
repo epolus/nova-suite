@@ -40,6 +40,8 @@ export interface ServiceItem {
   form_schema: { fields: FormField[] };
   approval_required: boolean;
   sla_hours: number;
+  creates_incident?: boolean;
+  incident_template_id?: string | null;
   fulfillment_model_id?: string | null;
   is_active: boolean;
   category_name?: string;

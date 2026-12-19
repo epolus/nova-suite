@@ -89,3 +89,47 @@ export function AssignedToMeStatWidget(_props: DashboardWidgetProps) {
     />
   );
 }
+
+function ExtraStat({
+  label,
+  value,
+  link,
+}: {
+  label: string;
+  value: number;
+  link: string;
+}) {
+  return (
+    <StatContent
+      label={label}
+      value={value}
+      accent="violet"
+      icon={<DashboardIcons.incident className="size-5" />}
+      link={link}
+    />
+  );
+}
+
+export function UnassignedStatWidget(_props: DashboardWidgetProps) {
+  const t = useTranslations('pages.dashboard.stats');
+  const { data, isLoading, isError, refetch } = useIncidentStats();
+  if (isLoading) return <div className="h-full animate-pulse rounded-lg bg-gray-100/80 dark:bg-gray-800/80" />;
+  if (isError || !data) return <WidgetLoadError onRetry={() => void refetch()} />;
+  return <ExtraStat label={t('unassigned')} value={data.unassigned ?? 0} link="/incidents?unassigned=true" />;
+}
+
+export function StaleIncidentsStatWidget(_props: DashboardWidgetProps) {
+  const t = useTranslations('pages.dashboard.stats');
+  const { data, isLoading, isError, refetch } = useIncidentStats();
+  if (isLoading) return <div className="h-full animate-pulse rounded-lg bg-gray-100/80 dark:bg-gray-800/80" />;
+  if (isError || !data) return <WidgetLoadError onRetry={() => void refetch()} />;
+  return <ExtraStat label={t('stale_incidents')} value={data.stale_7d ?? 0} link="/incidents?stale=true" />;
+}
+
+export function AgingIncidentsStatWidget(_props: DashboardWidgetProps) {
+  const t = useTranslations('pages.dashboard.stats');
+  const { data, isLoading, isError, refetch } = useIncidentStats();
+  if (isLoading) return <div className="h-full animate-pulse rounded-lg bg-gray-100/80 dark:bg-gray-800/80" />;
+  if (isError || !data) return <WidgetLoadError onRetry={() => void refetch()} />;
+  return <ExtraStat label={t('aging_incidents')} value={data.older_than_30d ?? 0} link="/incidents?aging=true" />;
+}

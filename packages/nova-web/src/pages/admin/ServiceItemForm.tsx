@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 import type { CreateServiceItemInput, UpdateServiceItemInput } from '@nova-suite/shared/schemas';
-import { catalog, cmdb } from '../../api/client';
+import { catalog, cmdb, incidents as incidentsApi } from '../../api/client';
 import { requestBlob } from '../../api/http';
 import type { ServiceItem, Category, FormField, CIClass, FulfillmentModel } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
@@ -79,11 +79,13 @@ export default function ServiceItemForm({
   const fileRef = useRef<HTMLInputElement>(null);
   const [ciClasses, setCiClasses] = useState<CIClass[]>([]);
   const [fulfillmentModels, setFulfillmentModels] = useState<FulfillmentModel[]>([]);
+  const [incidentTemplates, setIncidentTemplates] = useState<Array<{ id: string; name: string }>>([]);
   const normalizedCurrency = normalizeCurrencyCode(currencyCode);
 
   useEffect(() => {
     cmdb.classes().then((res) => setCiClasses(res.classes)).catch(() => {});
     catalog.fulfillmentModels().then((res) => setFulfillmentModels(res.fulfillment_models)).catch(() => {});
+    incidentsApi.templates().then((res) => setIncidentTemplates(res.templates)).catch(() => {});
   }, []);
 
   // Custom attributes editor
@@ -190,6 +192,8 @@ export default function ServiceItemForm({
         form_schema: form.form_schema || { fields: [] },
         approval_required: form.approval_required ?? false,
         sla_hours: Number(form.sla_hours),
+        creates_incident: Boolean(form.creates_incident),
+        incident_template_id: form.incident_template_id || null,
         fulfillment_model_id: typeof form.fulfillment_model_id === 'string' && form.fulfillment_model_id
           ? form.fulfillment_model_id
           : null,
@@ -350,6 +354,7 @@ export default function ServiceItemForm({
             fieldErrors={fieldErrors}
             currencyCode={normalizedCurrency}
             fulfillmentModels={fulfillmentModels}
+            incidentTemplates={incidentTemplates}
             set={set}
           />
           <ServiceItemPreviewCard

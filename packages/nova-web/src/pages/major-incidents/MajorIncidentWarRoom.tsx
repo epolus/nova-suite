@@ -6,7 +6,7 @@ import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
 import Spinner from '../../components/Spinner';
 import { Button } from '../../components/ui/button';
-import { majorIncidents as majorIncidentsApi } from '../../api/client';
+import { majorIncidents as majorIncidentsApi, rota as rotaApi } from '../../api/client';
 import { useInvalidateMajorIncidents } from '../../hooks/queries';
 import { MajorIncidentTimelineList } from './majorIncidentTimeline';
 import { useMajorIncidentTimeline } from './majorIncidentFeed';
@@ -38,6 +38,8 @@ export default function MajorIncidentWarRoom() {
   const [rejectBusy, setRejectBusy] = useState(false);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [commPlans, setCommPlans] = useState<Array<Record<string, unknown>>>([]);
+  const [onCallName, setOnCallName] = useState<string | null>(null);
   const [resolveModalOpen, setResolveModalOpen] = useState(false);
   const [resolveSolution, setResolveSolution] = useState('');
   const [suggested, setSuggested] = useState<Record<string, unknown>[]>([]);
@@ -86,12 +88,24 @@ export default function MajorIncidentWarRoom() {
         });
     };
     fetchDetail();
+    majorIncidentsApi.commPlans(id).then((res) => { if (!cancelled) setCommPlans(res.plans); }).catch(() => {});
     const timer = setInterval(fetchDetail, 15_000);
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
   }, [id, t]);
+
+  useEffect(() => {
+    const teamId = data?.major_incident && typeof data.major_incident === 'object'
+      ? String((data.major_incident as Record<string, unknown>).assigned_team_id || '')
+      : '';
+    if (!teamId) {
+      setOnCallName(null);
+      return;
+    }
+    rotaApi.onCall(teamId).then((res) => setOnCallName(res.on_call?.user_name ?? null)).catch(() => setOnCallName(null));
+  }, [data]);
 
   const invalidateSummaries = useCallback(() => {
     invalidateMajorIncidents.summaries();
@@ -275,6 +289,11 @@ export default function MajorIncidentWarRoom() {
               <Button type="button" onClick={() => setUpdateOpen(true)}>{t('sendUpdate')}</Button>
             )}
             {!isPendingAcceptance && canManage && mi.status !== 'resolved' && mi.status !== 'cancelled' && (
+              <Button type="button" variant="outline" onClick={() => majorIncidentsApi.demote(String(id)).then(() => navigate('/major-incidents'))}>
+                {t('demote')}
+              </Button>
+            )}
+            {!isPendingAcceptance && canManage && mi.status !== 'resolved' && mi.status !== 'cancelled' && (
               <Button
                 type="button"
                 className="bg-red-600 hover:bg-red-500 text-white border-0"
@@ -358,6 +377,24 @@ export default function MajorIncidentWarRoom() {
             </ul>
             {(data.suggested_runbooks || []).length === 0 && (
               <p className="text-xs text-gray-500">{t('noRunbooks')}</p>
+            )}
+          </Card>
+          <Card>
+            <h3 className="font-semibold text-gray-900 mb-2">{t('onCall')}</h3>
+            <p className="text-sm text-gray-800">{onCallName || t('noOnCall')}</p>
+          </Card>
+          <Card>
+            <h3 className="font-semibold text-gray-900 mb-2">{t('commPlans')}</h3>
+            {commPlans.length === 0 ? <p className="text-xs text-gray-500">{t('noCommPlans')}</p> : commPlans.map((plan) => (
+              <p key={String(plan.id)} className="text-sm">{String(plan.name)} · {String(plan.status)}</p>
+            ))}
+            {canManage && !isPendingAcceptance && (
+              <Button className="mt-2" size="sm" variant="outline" onClick={() => {
+                if (!id) return;
+                void majorIncidentsApi.createCommPlan(id, { name: t('defaultCommPlan'), cadence_minutes: 30 }).then(() =>
+                  majorIncidentsApi.commPlans(id).then((res) => setCommPlans(res.plans)),
+                );
+              }}>{t('addCommPlan')}</Button>
             )}
           </Card>
           <WarRoomLinkedIncidents

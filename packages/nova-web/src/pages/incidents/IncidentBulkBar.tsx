@@ -24,10 +24,17 @@ export default function IncidentBulkBar({ selectedIds, onClear }: { selectedIds:
     setConfirmClose(false);
   };
 
-  const run = async (action: 'assign_group' | 'close') => {
+  const run = async (action: 'assign_group' | 'close' | 'resolve') => {
     setLoading(true);
     try {
-      await incidentsApi.bulkUpdate(selectedIds, action, action === 'assign_group' ? groupId : undefined);
+      const notes = action === 'close' || action === 'resolve' ? window.prompt(tIncidents('bulk.resolutionNotes')) : undefined;
+      if ((action === 'close' || action === 'resolve') && (!notes || !notes.trim())) return;
+      await incidentsApi.bulkUpdate(
+        selectedIds,
+        action,
+        action === 'assign_group' ? groupId : undefined,
+        action === 'close' || action === 'resolve' ? { resolution_notes: notes!.trim() } : undefined,
+      );
       clear();
       invalidateIncidents();
     } finally {
@@ -57,9 +64,14 @@ export default function IncidentBulkBar({ selectedIds, onClear }: { selectedIds:
             <button onClick={() => setConfirmClose(false)} className="text-xs text-gray-500 hover:text-gray-700">{tActions('cancel')}</button>
           </span>
         ) : (
-          <Button size="sm" variant="outline" onClick={() => setConfirmClose(true)}>
-            {tIncidents('bulk.closeIncidents')}
-          </Button>
+          <>
+            <Button size="sm" variant="outline" disabled={loading} onClick={() => run('resolve')}>
+              {tIncidents('bulk.resolveIncidents')}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setConfirmClose(true)}>
+              {tIncidents('bulk.closeIncidents')}
+            </Button>
+          </>
         )}
       </div>
       <button onClick={clear} className="ml-auto text-xs text-primary hover:text-primary/80 font-medium">

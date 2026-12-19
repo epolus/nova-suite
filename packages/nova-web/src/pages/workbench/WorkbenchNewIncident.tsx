@@ -66,6 +66,7 @@ function NewIncidentForm({
   const [impact, setImpact] = useState<(typeof LEVELS)[number]>('medium');
   const [urgency, setUrgency] = useState<(typeof LEVELS)[number]>('medium');
   const [assignmentGroupId, setAssignmentGroupId] = useState('');
+  const [openedVia, setOpenedVia] = useState<'phone' | 'walk_in' | 'email' | 'ess'>('phone');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -88,10 +89,6 @@ function NewIncidentForm({
       setError(t('callerRequired'));
       return;
     }
-    if (!assignmentGroupId) {
-      setError(t('assignmentGroupRequired'));
-      return;
-    }
     setSubmitting(true);
     setError('');
     try {
@@ -101,7 +98,8 @@ function NewIncidentForm({
         impact,
         urgency,
         caller_id: callerId,
-        assignment_group_id: assignmentGroupId,
+        assignment_group_id: assignmentGroupId || undefined,
+        opened_via: openedVia,
       });
       onCreated(created.number);
     } catch (err) {
@@ -191,6 +189,19 @@ function NewIncidentForm({
             </select>
           </label>
         </div>
+        <label className="text-sm">
+          <span className="font-medium">{t('openedVia')}</span>
+          <select
+            className={fieldSelectClass}
+            value={openedVia}
+            onChange={(event) => setOpenedVia(event.target.value as 'phone' | 'walk_in' | 'email' | 'ess')}
+          >
+            <option value="phone" style={fieldOptionStyle}>{t('channels.phone')}</option>
+            <option value="walk_in" style={fieldOptionStyle}>{t('channels.walkIn')}</option>
+            <option value="email" style={fieldOptionStyle}>{t('channels.email')}</option>
+            <option value="ess" style={fieldOptionStyle}>{t('channels.ess')}</option>
+          </select>
+        </label>
         <label className="text-sm">
           <span className="font-medium">{fieldLabel('assignmentGroup')}</span>
           <select

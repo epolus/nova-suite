@@ -11,6 +11,7 @@ export const INCIDENT_FIELD = {
   impact: 'incident-impact',
   urgency: 'incident-urgency',
   pendingReason: 'incident-pending-reason',
+  pendingProblemId: 'incident-pending-problem',
   callerId: 'incident-caller',
   contactInfo: 'incident-contact-info',
   serviceId: 'incident-service',

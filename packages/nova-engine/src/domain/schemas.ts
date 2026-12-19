@@ -20,6 +20,7 @@ export {
   updateIncidentSchema,
   incidentLinkMajorIncidentSchema,
   addJournalEntrySchema,
+  bulkIncidentSchema,
   createRequestSchema,
   batchRequestSchema,
   approveRequestSchema,

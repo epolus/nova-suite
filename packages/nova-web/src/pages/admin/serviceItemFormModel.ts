@@ -11,6 +11,7 @@ export const EMPTY_SERVICE_ITEM: Partial<ServiceItem> = {
   form_schema: { fields: [] },
   approval_required: false,
   sla_hours: 72,
+  creates_incident: false,
   fulfillment_model_id: null,
   is_active: false,
 };

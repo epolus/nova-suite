@@ -1155,4 +1155,65 @@ router.post(
   },
 );
 
+router.post('/:id/demote', requireMajorIncidentManage, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const id = routeId(req);
+    const tenantId = req.user!.tenant_id;
+    const cur = await client.query(
+      `SELECT id, status::text AS status FROM major_incidents WHERE id = $1 AND tenant_id = $2`,
+      [id, tenantId],
+    );
+    if (cur.rows.length === 0) throw NotFound('Major incident not found');
+    const status = (cur.rows[0] as { status: string }).status;
+    if (['resolved', 'cancelled', 'closed'].includes(status)) {
+      return res.status(400).json({ error: 'Resolved or cancelled major incidents cannot be demoted' });
+    }
+    const upd = await client.query(
+      `UPDATE major_incidents
+          SET status = 'cancelled'::major_incident_status_enum,
+              updated_at = now()
+        WHERE id = $1 AND tenant_id = $2
+        RETURNING *`,
+      [id, tenantId],
+    );
+    await insertMiEvent(client, tenantId, id, 'demoted', {}, req.user!.id);
+    res.json({ major_incident: upd.rows[0] });
+    return;
+  } catch (err) {
+    next(err);
+    return;
+  }
+});
+
+router.post('/:id/comm-plans', requireMajorIncidentManage, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const id = routeId(req);
+    const name = String(req.body?.name || 'Stakeholder updates');
+    const plan = await client.query(
+      `INSERT INTO major_incident_comm_plans (tenant_id, major_incident_id, name, audience, cadence_minutes)
+       VALUES (current_tenant_id(), $1, $2, $3, $4) RETURNING *`,
+      [id, name, req.body?.audience || null, req.body?.cadence_minutes ?? 30],
+    );
+    await client.query(
+      `INSERT INTO major_incident_comm_tasks (tenant_id, plan_id, title, due_at)
+       VALUES (current_tenant_id(), $1, $2, now() + ($3 || ' minutes')::interval)`,
+      [plan.rows[0].id, `Send ${name}`, String(req.body?.cadence_minutes ?? 30)],
+    );
+    res.status(201).json({ plan: plan.rows[0] });
+  } catch (err) { next(err); }
+});
+
+router.get('/:id/comm-plans', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const plans = await client.query(
+      `SELECT * FROM major_incident_comm_plans WHERE major_incident_id = $1 ORDER BY created_at`,
+      [routeId(req)],
+    );
+    res.json({ plans: plans.rows });
+  } catch (err) { next(err); }
+});
+
 export default router;

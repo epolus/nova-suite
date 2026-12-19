@@ -76,6 +76,8 @@ export const majorIncidents = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  demote: (id: string) =>
+    request<{ major_incident: Record<string, unknown> }>(`/major-incidents/${id}/demote`, { method: 'POST' }),
   acceptMajor: (id: string) =>
     request<{ major_incident: Record<string, unknown> }>(`/major-incidents/${id}/accept-major`, { method: 'POST' }),
   rejectPromotion: (id: string, body?: { reason?: string }) =>
@@ -104,6 +106,13 @@ export const majorIncidents = {
     }),
   publishPostmortem: (id: string, data: PublishPostmortemInput) =>
     request<{ postmortem: Record<string, unknown> }>(`/major-incidents/${id}/postmortem/publish`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  commPlans: (id: string) =>
+    request<{ plans: Array<Record<string, unknown>> }>(`/major-incidents/${id}/comm-plans`),
+  createCommPlan: (id: string, data: { name?: string; audience?: string; cadence_minutes?: number }) =>
+    request<{ plan: Record<string, unknown> }>(`/major-incidents/${id}/comm-plans`, {
       method: 'POST',
       body: JSON.stringify(data),
     }),

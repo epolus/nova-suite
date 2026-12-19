@@ -30,6 +30,7 @@ export const incidents = {
   },
   callers: () => request<{ users: UserListItem[] }>('/incidents/callers'),
   services: () => request<{ services: ServiceListItem[] }>('/incidents/services'),
+  companies: () => request<{ companies: Array<{ id: string; name: string }> }>('/incidents/companies'),
   linkedProblems: (incidentId: string) =>
     request<{ problems: IncidentProblemLink[] }>(`/incidents/${incidentId}/problems`),
   relateProblem: (incidentId: string, problemId: string, relationshipType = 'related_to') =>
@@ -76,11 +77,41 @@ export const incidents = {
       `/incidents/resolution-codes${qs.size ? `?${qs}` : ''}`,
     );
   },
-  bulkUpdate: (ids: string[], action: string, value?: string) =>
+  bulkUpdate: (ids: string[], action: string, value?: string, extras?: { resolution_notes?: string; resolution_code_id?: string }) =>
     request<{ success: boolean; updated: number }>('/incidents/bulk', {
       method: 'PATCH',
-      body: JSON.stringify({ ids, action, value }),
+      body: JSON.stringify({ ids, action, value, ...extras }),
     }),
+  templates: () => request<{ templates: Array<{
+    id: string;
+    name: string;
+    title?: string | null;
+    description?: string | null;
+    impact?: string | null;
+    urgency?: string | null;
+    category_id?: string | null;
+    service_id?: string | null;
+    configuration_item_id?: string | null;
+    assignment_group_id?: string | null;
+    opened_via?: string | null;
+  }> }>('/incidents/templates'),
+  watchers: (id: string) => request<{ watchers: Array<{ user_id: string; list_type: string; display_name: string }> }>(`/incidents/${id}/watchers`),
+  addWatcher: (id: string, user_id: string, list_type: 'watch' | 'work_notes' = 'watch') =>
+    request(`/incidents/${id}/watchers`, { method: 'POST', body: JSON.stringify({ user_id, list_type }) }),
+  tasks: (id: string) => request<{ tasks: Array<{ id: string; number: string; title: string; status: string }> }>(`/incidents/${id}/tasks`),
+  createTask: (id: string, data: { title: string; assignment_group_id?: string }) =>
+    request(`/incidents/${id}/tasks`, { method: 'POST', body: JSON.stringify(data) }),
+  updateTask: (id: string, taskId: string, data: Record<string, unknown>) =>
+    request(`/incidents/${id}/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  children: (id: string) => request<{ incidents: Incident[] }>(`/incidents/${id}/children`),
+  sameCaller: (id: string) => request<{ incidents: Incident[] }>(`/incidents/${id}/same-caller`),
+  copy: (id: string, asChild = false) =>
+    request<Incident>(`/incidents/${id}/copy`, { method: 'POST', body: JSON.stringify({ as_child: asChild }) }),
+  createProblem: (id: string) => request<{ id: string; number: string }>(`/incidents/${id}/create-problem`, { method: 'POST', body: '{}' }),
+  createChange: (id: string) => request<{ id: string; number: string }>(`/incidents/${id}/create-change`, { method: 'POST', body: '{}' }),
+  communicateProblem: (id: string, problemId: string) =>
+    request(`/incidents/${id}/communicate-problem/${problemId}`, { method: 'POST', body: '{}' }),
+  createKnowledge: (id: string) => request<{ id: string; number: string }>(`/incidents/${id}/create-knowledge`, { method: 'POST', body: '{}' }),
   stats: () => request<IncidentStats>('/incidents/stats'),
   byCi: (ciId: string) => request<{ incidents: Incident[] }>(`/incidents/by-ci/${ciId}`),
   linkMajorIncident: (incidentId: string, body: IncidentLinkMajorIncidentInput) =>

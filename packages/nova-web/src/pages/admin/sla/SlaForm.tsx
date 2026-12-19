@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useMemo } from 'react';
 import { useTranslations } from 'use-intl';
-import type { SlaDefinition, ServiceListItem } from '../../../api/client';
+import type { IncidentCategory, SlaDefinition, ServiceListItem } from '../../../api/client';
 import Card from '../../../components/Card';
 import ActionCheckboxes from './ActionCheckboxes';
 
@@ -11,11 +11,12 @@ interface SlaFormProps {
   creating: boolean;
   saving: boolean;
   services: ServiceListItem[];
+  categories: IncidentCategory[];
   onSave: () => void;
   onCancel: () => void;
 }
 
-export default function SlaForm({ form, setForm, creating, saving, services, onSave, onCancel }: SlaFormProps) {
+export default function SlaForm({ form, setForm, creating, saving, services, categories, onSave, onCancel }: SlaFormProps) {
   const t = useTranslations('pages.admin.slaConfig');
   const tActions = useTranslations('common.actions');
   const tFields = useTranslations('common.fields');
@@ -174,6 +175,16 @@ export default function SlaForm({ form, setForm, creating, saving, services, onS
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
               placeholder={t('form.anyCategory')}
             />
+            <select
+              value={form.condition_category_id || ''}
+              onChange={(e) => setForm({ ...form, condition_category_id: e.target.value || null })}
+              className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden"
+            >
+              <option value="">{t('form.anyCategory')}</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>{category.parent_name ? `${category.parent_name} / ${category.name}` : category.name}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{t('form.sortOrder')}</label>

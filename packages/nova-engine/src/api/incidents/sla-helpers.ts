@@ -107,6 +107,9 @@ export async function markOlaResponded(
 
 export function endUserIncidentVisibilityCondition(userParamRef: string): string {
   return `(i.caller_id = ${userParamRef} OR EXISTS (
+    SELECT 1 FROM incident_watchers w
+    WHERE w.incident_id = i.id AND w.user_id = ${userParamRef}
+  ) OR EXISTS (
     SELECT 1
     FROM incident_journal j
     WHERE j.incident_id = i.id

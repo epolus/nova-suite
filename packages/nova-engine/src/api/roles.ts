@@ -21,7 +21,21 @@ export function isAdminRole(req: Request): boolean {
 }
 
 export function isFulfillerRole(req: Request): boolean {
-  return hasAnyRole(req, ['admin', 'fulfiller']);
+  return hasAnyRole(req, ['admin', 'fulfiller', 'incident_manager', 'major_incident_manager']);
+}
+
+export function canReadAllIncidents(req: Request): boolean {
+  return hasAnyRole(req, [
+    'admin',
+    'fulfiller',
+    'incident_manager',
+    'major_incident_manager',
+    'incident_read',
+  ]);
+}
+
+export function canWriteIncidents(req: Request): boolean {
+  return isFulfillerRole(req);
 }
 
 /** Alert list and correlation hints. */

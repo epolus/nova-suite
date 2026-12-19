@@ -2,6 +2,7 @@
 import type { PoolClient } from 'pg';
 import { AppError } from '../middleware/errorHandler';
 import { resolveSlaDueAt, startOlaClock } from './sla';
+import { copyCallerDefaults, resolveIncidentAssignment } from './incidents/assignment';
 import {
   enqueueIncidentEscalationStartJob,
   enqueueNotificationDispatchStartJob,
@@ -188,10 +189,6 @@ async function createIncidentFromEmail(
   msg: InboundMessageInput,
   tenantId: string,
 ): Promise<{ id: string; number: string }> {
-  const assignmentGroupId = await resolveDefaultAssignmentGroup(client, mailbox);
-  if (!assignmentGroupId) {
-    throw new AppError(400, 'No assignment group configured for mailbox and no Service Desk group found');
-  }
   const callerId = await resolveCallerUserId(client, msg.from_address);
   const authorId = await resolveJournalAuthorId(client, msg.from_address);
   const impact = 'medium';
@@ -201,6 +198,19 @@ async function createIncidentFromEmail(
     [impact, urgency],
   );
   const priority = priorityResult.rows[0]?.priority || 3;
+  const defaults = await copyCallerDefaults(client, callerId);
+  const routed = await resolveIncidentAssignment(client, {
+    serviceId: mailbox.default_service_id,
+    companyId: defaults.company_id,
+    priority,
+    openedVia: 'email',
+    fallbackToDesk: false,
+  });
+  const assignmentGroupId = routed.assignment_group_id
+    || await resolveDefaultAssignmentGroup(client, mailbox);
+  if (!assignmentGroupId) {
+    throw new AppError(400, 'No assignment group configured for mailbox and no Service Desk group found');
+  }
   const seqResult = await client.query("SELECT nextval('incident_number_seq')");
   const number = `INC${seqResult.rows[0].nextval.toString().padStart(7, '0')}`;
   const sla = await resolveSlaDueAt(client, 'incident', {
@@ -228,14 +238,14 @@ async function createIncidentFromEmail(
        contact_info, service_id, configuration_item_id,
        category, subcategory, sla_due_at, response_due_at, sla_definition_id,
        ola_group_id, ola_response_due_at, ola_resolution_due_at, ola_responded_at,
-       ola_paused_at, ola_paused_ms
+       ola_paused_at, ola_paused_ms, opened_via, company_id
      ) VALUES (
        current_tenant_id(), $1, $2, $3,
        'new', $4, $5, $6,
        NULL, $7, $8,
        $9, $10, NULL,
        NULL, NULL, $11, $12, $13,
-       $14, $15, $16, $17, $18, $19
+       $14, $15, $16, $17, $18, $19, 'email', $20
      ) RETURNING id, number`,
     [
       number, title, description || null,
@@ -244,7 +254,7 @@ async function createIncidentFromEmail(
       msg.from_address || null, mailbox.default_service_id,
       sla.resolutionDueAt, sla.responseDueAt, sla.slaDefinitionId,
       ola.ola_group_id, ola.ola_response_due_at, ola.ola_resolution_due_at, ola.ola_responded_at,
-      ola.ola_paused_at, ola.ola_paused_ms,
+      ola.ola_paused_at, ola.ola_paused_ms, defaults.company_id,
     ],
   );
   const incident = inserted.rows[0] as { id: string; number: string };
@@ -272,6 +282,55 @@ async function createIncidentFromEmail(
     actorUserId: callerId || undefined,
   }).catch(() => {});
   return incident;
+}
+
+async function cloneClosedIncidentFromEmail(
+  client: PoolClient,
+  mailbox: MailboxRow,
+  msg: InboundMessageInput,
+  tenantId: string,
+  original: { id: string; number: string; status: string },
+): Promise<{ id: string; number: string } | null> {
+  const source = await client.query(
+    `SELECT caller_id, assignment_group_id, service_id, configuration_item_id, category_id, company_id, title
+       FROM incidents WHERE id = $1`,
+    [original.id],
+  );
+  if (!source.rows[0]) return null;
+  const created = await createIncidentFromEmail(client, mailbox, {
+    ...msg,
+    subject: `Re: ${original.number} ${source.rows[0].title || msg.subject || ''}`.slice(0, 500),
+  }, tenantId);
+  await client.query(
+    `UPDATE incidents
+        SET parent_incident_id = $2,
+            caller_id = COALESCE($3, caller_id),
+            assignment_group_id = COALESCE($4, assignment_group_id),
+            service_id = COALESCE($5, service_id),
+            configuration_item_id = COALESCE($6, configuration_item_id),
+            category_id = COALESCE($7, category_id),
+            company_id = COALESCE($8, company_id),
+            updated_at = now()
+      WHERE id = $1`,
+    [
+      created.id,
+      original.id,
+      source.rows[0].caller_id,
+      source.rows[0].assignment_group_id,
+      source.rows[0].service_id,
+      source.rows[0].configuration_item_id,
+      source.rows[0].category_id,
+      source.rows[0].company_id,
+    ],
+  );
+  await appendJournal(
+    client,
+    original.id,
+    'work_note',
+    `Closed incident received a reply; cloned as ${created.number}.`,
+    await resolveJournalAuthorId(client, msg.from_address),
+  );
+  return created;
 }
 
 async function markMessage(
@@ -387,6 +446,10 @@ export async function ingestAndProcessInboundEmail(
       rule: InboundEmailRuleRow | null,
     ): Promise<'updated' | 'skipped_closed'> => {
       if (rule?.require_open_incident !== false && !isIncidentOpen(incident.status)) {
+        if (incident.status === 'closed' || incident.status === 'cancelled') {
+          const cloned = await cloneClosedIncidentFromEmail(client, mailbox, msg, tenantId, incident);
+          return cloned ? 'updated' : 'skipped_closed';
+        }
         return 'skipped_closed';
       }
       const authorId = await resolveJournalAuthorId(client, msg.from_address);
@@ -445,7 +508,7 @@ export async function ingestAndProcessInboundEmail(
           lastIncidentNumber = linkedIncident.number;
           lastNotes = outcome === 'skipped_closed'
             ? `Matched rule "${rule.name}" → incident ${linkedIncident.number} is not open`
-            : `Matched rule "${rule.name}" → updated ${linkedIncident.number}`;
+            : `Matched rule "${rule.name}" → ${linkedIncident.status === 'closed' || linkedIncident.status === 'cancelled' ? 'cloned from' : 'updated'} ${linkedIncident.number}`;
           await markMessage(client, emailMessageId, {
             processing_status: lastStatus,
             processing_notes: lastNotes,

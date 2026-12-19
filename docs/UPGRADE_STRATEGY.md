@@ -9,7 +9,7 @@
 
 ## Database Migration Strategy
 
-Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.52`). Those files **do not re-run** on an existing volume.
+Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.53`). Those files **do not re-run** on an existing volume.
 
 Later schema changes for **existing** volumes are numbered SQL files under `infra/postgres/migrations/` (`vNN.NN.NN__slug.sql`). Each file is incremental DDL for databases that already have an older ledger. A wiped volume does not re-apply those files; it already matches `init.sql`.
 
@@ -308,6 +308,16 @@ Apply `infra/postgres/migrations/v00.01.52__msp_tenancy.sql` before rolling out 
 - `tenant_credentials.key_version` starts at `1` and is available for key rotation bookkeeping.
 - Lookup functions resolve a tenant before authentication. Platform functions list, provision, and change tenant status for `platform_admin`.
 - Set `DB_SCHEMA_VERSION=v00.01.52`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.51`, so the previous schema remains acceptable while replicas roll forward.
+
+## Incident management gaps (`v00.01.53`)
+
+Apply `infra/postgres/migrations/v00.01.53__incident_management_gaps.sql` before rolling out incident process-control, initiation channel, parent/child, watch lists, tasks, assignment rules, and related operating-model changes.
+
+- Incidents gain `opened_via`, company, parent/duplicate links, restricted flag, reopen audit, and inactivity/strike fields.
+- SLA definitions can match `condition_category_id`. Services can store a default assignment group.
+- New tables cover watchers, affected CIs, incident tasks, templates, assignment rules, incident settings, and major-incident trigger/comms plans.
+- Roles `incident_read` and `incident_manager` are seeded per tenant. Restricted incidents are hidden from fulfillers who are not assigned or in the assignment group.
+- Set `DB_SCHEMA_VERSION=v00.01.53`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.52`, so the previous schema remains acceptable while replicas roll forward.
 
 Spreadsheet import accepts `.xlsx` and `.csv`. Legacy `.xls` files must be saved as `.xlsx` before upload.
 
