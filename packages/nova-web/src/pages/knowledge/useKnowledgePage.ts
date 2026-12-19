@@ -6,7 +6,11 @@ import {
   type AssignmentGroupItem,
   type KnowledgeArticle,
   type KnowledgeArticleDetail,
+  type KnowledgeBase,
   type KnowledgeCategory,
+  type KnowledgeFeedback,
+  type KnowledgeGap,
+  type KnowledgeUsage,
 } from '../../api/client';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { useAttachmentObjectUrls } from '../../hooks/useAttachmentObjectUrls';
@@ -18,6 +22,11 @@ export const EMPTY_KNOWLEDGE_FORM = {
   content: '',
   category_id: '',
   assignment_group_id: '',
+  owner_group_id: '',
+  knowledge_base_id: '',
+  valid_to: '',
+  template_key: 'standard',
+  is_featured: false,
   status: 'draft' as KnowledgeArticle['status'],
 };
 
@@ -25,12 +34,24 @@ export function useKnowledgePage(
   t: (key: string) => string,
   canManageKnowledge: boolean,
 ) {
-  const isReadOnlyView = !canManageKnowledge;
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [articles, setArticles] = useState<KnowledgeArticle[]>([]);
+  const [total, setTotal] = useState(0);
+  const [directCategoryCounts, setDirectCategoryCounts] = useState<Record<string, number>>({});
+  const [uncategorizedCount, setUncategorizedCount] = useState(0);
   const [categories, setCategories] = useState<KnowledgeCategory[]>([]);
+  const [bases, setBases] = useState<KnowledgeBase[]>([]);
   const [groups, setGroups] = useState<AssignmentGroupItem[]>([]);
+  const [gaps, setGaps] = useState<KnowledgeGap[]>([]);
+  const [usage, setUsage] = useState<KnowledgeUsage | null>(null);
+  const [feedbackQueue, setFeedbackQueue] = useState<KnowledgeFeedback[]>([]);
+  const [selectedBaseId, setSelectedBaseId] = useState('all');
+  const [sort, setSort] = useState('updated');
+  const [offset, setOffset] = useState(0);
+  const pageSize = 50;
+  const canAuthor = canManageKnowledge || bases.some((base) => base.can_contribute);
+  const isReadOnlyView = !canAuthor;
   const [selectedId, setSelectedId] = useState<string | 'new' | null>(null);
   const [selected, setSelected] = useState<KnowledgeArticleDetail | null>(null);
   const [form, setForm] = useState(EMPTY_KNOWLEDGE_FORM);
@@ -90,64 +111,52 @@ export function useKnowledgePage(
     setLoading(true);
     setError('');
     try {
-      const [aRes, cRes] = await Promise.all([
-        knowledge.articles(),
-        knowledge.categories(),
+      const params: Record<string, string> = { limit: String(pageSize), offset: String(offset), sort };
+      if (search.trim()) params.search = search.trim();
+      if (selectedCategoryId === 'uncategorized') params.uncategorized = 'true';
+      else if (selectedCategoryId !== 'all') params.category_id = selectedCategoryId;
+      if (selectedBaseId !== 'all') params.knowledge_base_id = selectedBaseId;
+      if (!isReadOnlyView && statusFilter !== 'all') params.status = statusFilter;
+      if (isReadOnlyView) params.only_published = 'true';
+      const [aRes, cRes, bRes] = await Promise.all([
+        knowledge.articles(params),
+        knowledge.categories(selectedBaseId !== 'all' ? { knowledge_base_id: selectedBaseId } : {}),
+        knowledge.bases(),
       ]);
-      const gRes = canManageKnowledge
+      const canEditAny = canManageKnowledge || bRes.bases.some((base) => base.can_contribute);
+      const gRes = canEditAny
         ? await knowledge.assignmentGroups()
         : { assignment_groups: [] as AssignmentGroupItem[] };
       setArticles(aRes.articles);
+      setTotal(aRes.total ?? aRes.articles.length);
+      setDirectCategoryCounts(aRes.category_counts || {});
+      setUncategorizedCount(aRes.uncategorized_count ?? 0);
       setCategories(cRes.categories.filter((c) => c.is_active));
+      setBases(bRes.bases);
       setGroups(gRes.assignment_groups.filter((g) => g.is_active));
+      if (canManageKnowledge) {
+        const [gapRes, usageRes, feedbackRes] = await Promise.all([
+          knowledge.gaps(),
+          knowledge.usage(),
+          knowledge.feedbackQueue(),
+        ]);
+        setGaps(gapRes.gaps.filter((g) => g.status !== 'closed'));
+        setUsage(usageRes);
+        setFeedbackQueue(feedbackRes.feedback);
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t('loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [canManageKnowledge, t]);
+  }, [canManageKnowledge, isReadOnlyView, offset, search, selectedBaseId, selectedCategoryId, sort, statusFilter, t]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const [aRes, cRes] = await Promise.all([
-          knowledge.articles(),
-          knowledge.categories(),
-        ]);
-        if (cancelled) return;
-        const gRes = canManageKnowledge
-          ? await knowledge.assignmentGroups()
-          : { assignment_groups: [] as AssignmentGroupItem[] };
-        if (cancelled) return;
-        setArticles(aRes.articles);
-        setCategories(cRes.categories.filter((c) => c.is_active));
-        setGroups(gRes.assignment_groups.filter((g) => g.is_active));
-      } catch (err: unknown) {
-        if (!cancelled) setError(err instanceof Error ? err.message : t('loadFailed'));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [canManageKnowledge, t]);
+    const timer = window.setTimeout(() => { void load(); }, search ? 250 : 0);
+    return () => window.clearTimeout(timer);
+  }, [load, search]);
 
-  const filtered = useMemo(() => {
-    const effectiveStatus = isReadOnlyView ? 'published' : statusFilter;
-    return articles.filter((a) => {
-      if (isReadOnlyView && a.status !== 'published') return false;
-      if (selectedCategoryId !== 'all') {
-        if (selectedCategoryId === 'uncategorized' && a.category_id) return false;
-        if (selectedCategoryId !== 'uncategorized' && a.category_id !== selectedCategoryId) return false;
-      }
-      if (!isReadOnlyView && effectiveStatus !== 'all' && a.status !== effectiveStatus) return false;
-      if (search) {
-        const q = search.toLowerCase();
-        return a.number.toLowerCase().includes(q) || a.title.toLowerCase().includes(q);
-      }
-      return true;
-    });
-  }, [articles, selectedCategoryId, statusFilter, search, isReadOnlyView]);
+  const filtered = articles;
 
   const categoryLabelById = useMemo(() => {
     const byId = new Map(categories.map((c) => [c.id, c]));
@@ -170,21 +179,31 @@ export function useKnowledgePage(
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
     let uncategorized = 0;
-    const source = isReadOnlyView ? articles.filter((a) => a.status === 'published') : articles;
-    for (const article of source) {
-      if (!article.category_id) uncategorized += 1;
-      else counts.set(article.category_id, (counts.get(article.category_id) || 0) + 1);
+    const children = new Map<string, string[]>();
+    for (const category of categories) {
+      if (!category.parent_id) continue;
+      const list = children.get(category.parent_id) || [];
+      list.push(category.id);
+      children.set(category.parent_id, list);
+    }
+    const descendants = (id: string): string[] => [id, ...(children.get(id) || []).flatMap(descendants)];
+    uncategorized = uncategorizedCount;
+    for (const category of categories) {
+      const ids = descendants(category.id);
+      counts.set(category.id, ids.reduce((sum, id) => sum + (directCategoryCounts[id] || 0), 0));
     }
     return { counts, uncategorized };
-  }, [articles, isReadOnlyView]);
+  }, [categories, directCategoryCounts, uncategorizedCount]);
 
   const openNew = () => {
     if (isReadOnlyView) return;
     requestArticleSwitch(() => {
+      setSearchParams({}, { replace: true });
       setSelectedId('new');
       setSelected(null);
-      setForm(EMPTY_KNOWLEDGE_FORM);
-      setBaseline(EMPTY_KNOWLEDGE_FORM);
+      const next = { ...EMPTY_KNOWLEDGE_FORM, knowledge_base_id: selectedBaseId !== 'all' ? selectedBaseId : (bases.find((base) => base.name === 'Knowledge')?.id || bases[0]?.id || '') };
+      setForm(next);
+      setBaseline(next);
       setError('');
     });
   };
@@ -194,6 +213,7 @@ export function useKnowledgePage(
     requestArticleSwitch(async () => {
       const seq = ++openSeq.current;
       setError('');
+      setSearchParams({ articleId: id }, { replace: true });
       setSelectedId(id);
       try {
         const detail = await knowledge.article(id);
@@ -204,6 +224,11 @@ export function useKnowledgePage(
           content: detail.content,
           category_id: detail.category_id || '',
           assignment_group_id: detail.assignment_group_id || '',
+          owner_group_id: detail.owner_group_id || '',
+          knowledge_base_id: detail.knowledge_base_id || '',
+          valid_to: detail.valid_to ? String(detail.valid_to).slice(0, 10) : '',
+          template_key: detail.template_key || 'standard',
+          is_featured: Boolean(detail.is_featured),
           status: detail.status,
         };
         setForm(nextForm);
@@ -214,25 +239,29 @@ export function useKnowledgePage(
         setError(err instanceof Error ? err.message : t('loadArticleFailed'));
       }
     });
-  }, [requestArticleSwitch, t]);
+  }, [requestArticleSwitch, setSearchParams, t]);
 
   const articleIdParam = searchParams.get('articleId');
+  const openedArticleParam = useRef<string | null>(null);
   useEffect(() => {
-    if (!articleIdParam || loading) return;
-    if (selectedId === articleIdParam) return;
-    if (!articles.some((a) => a.id === articleIdParam)) return;
-
-    const timer = window.setTimeout(() => {
-      openArticle(articleIdParam).finally(() => {
-        setSearchParams((prev) => {
-          const next = new URLSearchParams(prev);
-          next.delete('articleId');
-          return next;
-        }, { replace: true });
-      });
-    }, 0);
+    if (!articleIdParam) {
+      openedArticleParam.current = null;
+      if (selectedId && selectedId !== 'new') {
+        openSeq.current += 1;
+        setSelectedId(null);
+        setSelected(null);
+        setForm(EMPTY_KNOWLEDGE_FORM);
+        setBaseline(EMPTY_KNOWLEDGE_FORM);
+        setError('');
+      }
+      return;
+    }
+    if (loading) return;
+    if (openedArticleParam.current === articleIdParam) return;
+    openedArticleParam.current = articleIdParam;
+    const timer = window.setTimeout(() => { void openArticle(articleIdParam); }, 0);
     return () => window.clearTimeout(timer);
-  }, [articleIdParam, setSearchParams, loading, selectedId, articles, openArticle]);
+  }, [articleIdParam, loading, openArticle, selectedId]);
 
   const handleSave = useCallback(async (): Promise<boolean> => {
     setSaving(true);
@@ -244,8 +273,14 @@ export function useKnowledgePage(
           content: form.content,
           category_id: form.category_id || null,
           assignment_group_id: form.assignment_group_id || null,
+          owner_group_id: form.owner_group_id || null,
+          knowledge_base_id: form.knowledge_base_id || null,
+          valid_to: form.valid_to || null,
+          template_key: form.template_key,
+          is_featured: form.is_featured,
         });
         await load();
+        setSearchParams({ articleId: created.id }, { replace: true });
         setSelectedId(created.id);
         const detail = await knowledge.article(created.id);
         setSelected(detail);
@@ -254,17 +289,32 @@ export function useKnowledgePage(
           content: detail.content,
           category_id: detail.category_id || '',
           assignment_group_id: detail.assignment_group_id || '',
+          owner_group_id: detail.owner_group_id || '',
+          knowledge_base_id: detail.knowledge_base_id || '',
+          valid_to: detail.valid_to ? String(detail.valid_to).slice(0, 10) : '',
+          template_key: detail.template_key || 'standard',
+          is_featured: Boolean(detail.is_featured),
           status: detail.status,
         };
         setForm(nextForm);
         setBaseline(nextForm);
+      } else if (selected?.status === 'published') {
+        await knowledge.updateArticle(selectedId, {
+          valid_to: form.valid_to || null,
+          is_featured: form.is_featured,
+        });
+        await load();
+        setBaseline(form);
       } else {
         await knowledge.updateArticle(selectedId, {
           title: form.title,
           content: form.content,
           category_id: form.category_id || null,
           assignment_group_id: form.assignment_group_id || null,
-          status: form.status,
+          owner_group_id: form.owner_group_id || null,
+          knowledge_base_id: form.knowledge_base_id || null,
+          valid_to: form.valid_to || null,
+          is_featured: form.is_featured,
         });
         await load();
         setBaseline(form);
@@ -276,7 +326,7 @@ export function useKnowledgePage(
     } finally {
       setSaving(false);
     }
-  }, [form, load, selectedId, t]);
+  }, [form, load, selected, selectedId, t]);
 
   useEffect(() => {
     saveRef.current = handleSave;
@@ -313,6 +363,22 @@ export function useKnowledgePage(
   };
 
   const isPublished = selected?.status === 'published';
+  const canEditSelected = !isReadOnlyView || Boolean(selected?.can_contribute);
+
+  const runLifecycle = async (action: () => Promise<unknown>) => {
+    if (!selectedId || selectedId === 'new') return;
+    setSaving(true);
+    setError('');
+    try {
+      await action();
+      await load();
+      await openArticle(selectedId);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('saveFailed'));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const {
     insertAtLineStart,
@@ -326,19 +392,32 @@ export function useKnowledgePage(
     isReadOnlyView,
     loading,
     articles,
+    total,
     categories,
+    bases,
     groups,
+    gaps,
+    usage,
+    selectedBaseId,
+    setSelectedBaseId: (id: string) => { setSelectedBaseId(id); setOffset(0); },
+    sort,
+    setSort: (value: string) => { setSort(value); setOffset(0); },
+    offset,
+    setOffset,
+    pageSize,
+    feedbackQueue,
+    canEditSelected,
     selectedId,
     selected,
     form,
     setForm,
     saving,
     statusFilter,
-    setStatusFilter,
+    setStatusFilter: (value: StatusFilter) => { setStatusFilter(value); setOffset(0); },
     selectedCategoryId,
-    setSelectedCategoryId,
+    setSelectedCategoryId: (id: string) => { setSelectedCategoryId(id); setOffset(0); },
     search,
-    setSearch,
+    setSearch: (value: string) => { setSearch(value); setOffset(0); },
     error,
     contentRef,
     attachmentUrls,
@@ -359,6 +438,9 @@ export function useKnowledgePage(
     load,
     handleSubmitReview,
     handleDecision,
+    handleRecall: () => runLifecycle(() => knowledge.recall(String(selectedId))),
+    handleRetire: () => runLifecycle(() => knowledge.retire(String(selectedId))),
+    handleRepublish: () => runLifecycle(() => knowledge.republish(String(selectedId))),
     isPublished,
     insertAtLineStart,
     insertAroundSelection,

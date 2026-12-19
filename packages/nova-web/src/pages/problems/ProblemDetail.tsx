@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { attachments as attachmentsApi, knowledge as knowledgeApi, problems as problemsApi } from '@/api/client';
 import type { Attachment, KnownError, ProblemTask } from '@/api/client';
 import { useProblemDetail } from './useProblemDetail';
@@ -14,6 +15,7 @@ import { ProblemDetailBody } from './ProblemDetailBody';
 import { ProblemDetailHeader } from './ProblemDetailHeader';
 
 export default function ProblemDetail() {
+  const navigate = useNavigate();
   const {
     id,
     isNew,
@@ -261,6 +263,12 @@ export default function ProblemDetail() {
     setLinkKbResults([]);
   };
 
+  const createKbFromKnownError = async (ke: KnownError) => {
+    if (!id || isNew) return;
+    const created = await problemsApi.createKnownErrorKnowledge(id, ke.id);
+    navigate(`/knowledge?articleId=${created.id}`);
+  };
+
   const unlinkKbArticle = async (ke: KnownError) => {
     if (!id || isNew) return;
     await problemsApi.unlinkKnownErrorKbArticle(id, ke.id);
@@ -402,6 +410,7 @@ export default function ProblemDetail() {
         clearKbArticle={clearKbArticle}
         linkKbArticle={linkKbArticle}
         unlinkKbArticle={unlinkKbArticle}
+        createKbFromKnownError={createKbFromKnownError}
         linkingKeId={linkingKeId}
         setLinkingKeId={setLinkingKeId}
         linkKbSearch={linkKbSearch}

@@ -37,14 +37,18 @@ export async function assertAttachmentAccess(
   }
 
   if (entityType === 'knowledge_article') {
-    const article = await client.query<{ status: string }>(
-      'SELECT status FROM knowledge_articles WHERE id = $1',
+    const article = await client.query<{ status: string; readable: boolean; contributable: boolean }>(
+      `SELECT status,
+              knowledge_article_readable(id, status, valid_to, knowledge_base_id) AS readable,
+              knowledge_can_contribute(knowledge_base_id) AS contributable
+       FROM knowledge_articles WHERE id = $1`,
       [entityId],
     );
-    const status = article.rows[0]?.status;
-    if (!status) throw NotFound('Record not found');
-    if (hasKnowledgeRole(req)) return;
-    if (mode === 'read' && status === 'published') return;
+    const row = article.rows[0];
+    if (!row?.readable) throw NotFound('Record not found');
+    if (mode === 'write' && !row.contributable && !hasKnowledgeRole(req)) throw NotFound('Record not found');
+    if (mode === 'read') return;
+    if (row.contributable || hasKnowledgeRole(req)) return;
     throw NotFound('Record not found');
   }
 

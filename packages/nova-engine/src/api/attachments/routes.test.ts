@@ -21,9 +21,9 @@ const fakeClient = {
       const visible = state.visibleIncidents.has(params[0] as string);
       return { rows: visible ? [{}] : [], rowCount: visible ? 1 : 0 };
     }
-    if (sql.startsWith('SELECT status FROM knowledge_articles')) {
+    if (sql.includes('FROM knowledge_articles')) {
       return state.articleStatus
-        ? { rows: [{ status: state.articleStatus }], rowCount: 1 }
+        ? { rows: [{ status: state.articleStatus, readable: state.articleStatus === 'published', contributable: false }], rowCount: 1 }
         : { rows: [], rowCount: 0 };
     }
     if (sql.startsWith('SELECT * FROM attachments')) {

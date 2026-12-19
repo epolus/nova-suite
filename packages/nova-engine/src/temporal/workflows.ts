@@ -413,14 +413,21 @@ export async function signalKnowledgeApprovalDecision(
   stepOrder: number,
   decision: 'approved' | 'rejected',
 ): Promise<void> {
-  try {
-    const cl = await getTemporalClient();
-    const handle = cl.workflow.getHandle(`kb-approval-${articleId}`);
-    await handle.signal('kbApprovalDecision', { stepOrder, decision });
-    logger.info({ articleId, stepOrder, decision }, 'Sent KB approval decision signal');
-  } catch (err) {
-    logger.warn({ err, articleId, stepOrder }, 'Could not signal KB approval workflow');
+  const workflowId = `kb-approval-${articleId}`;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      const cl = await getTemporalClient();
+      const handle = cl.workflow.getHandle(workflowId);
+      await handle.signal('kbApprovalDecision', { stepOrder, decision });
+      logger.info({ articleId, stepOrder, decision }, 'Sent KB approval decision signal');
+      return;
+    } catch (err) {
+      lastError = err;
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
   }
+  logger.warn({ err: lastError, articleId, stepOrder }, 'Could not signal KB approval workflow');
 }
 
 export async function startNotificationDispatch(params: {

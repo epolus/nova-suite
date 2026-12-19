@@ -1,17 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { attachments } from '../../api/client';
-import type { KnowledgeArticle } from '../../api/client';
+import type { KnowledgeForm } from './knowledgeSections';
 
-type KnowledgeFormState = {
-  title: string;
-  content: string;
-  category_id: string;
-  assignment_group_id: string;
-  status: KnowledgeArticle['status'];
-};
-
-type FormSetter = Dispatch<SetStateAction<KnowledgeFormState>>;
+type FormSetter = Dispatch<SetStateAction<KnowledgeForm>>;
 
 export function useKnowledgeEditorInsertHandlers(
   contentRef: RefObject<HTMLTextAreaElement | null>,

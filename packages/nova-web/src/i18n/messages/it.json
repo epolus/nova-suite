@@ -51,7 +51,8 @@
       "required": "Necessario",
       "loading": "Caricamento...",
       "noData": "Nessun dato trovato.",
-      "noResults": "Nessun risultato trovato"
+      "noResults": "Nessun risultato trovato",
+      "outdated": "Obsoleto"
     },
     "roles": {
       "admin": "Admin",
@@ -785,7 +786,10 @@
       "workNotesList": "Elenco note di lavoro",
       "duplicateOf": "Duplicato di",
       "addWatcher": "Aggiungi osservatore",
-      "communicateProblem": "Comunica la soluzione del problema"
+      "communicateProblem": "Comunica la soluzione del problema",
+      "noArticleHelped": "Nessun articolo è stato utile",
+      "linkedKnowledge": "Conoscenza collegata",
+      "createdKnowledge": "Articolo di conoscenza creato"
     },
     "requests": {
       "title": "Richieste",
@@ -1170,7 +1174,8 @@
         "inProgress": "In Progress",
         "blocked": "Blocked",
         "completed": "Completed"
-      }
+      },
+      "createKnowledge": "Crea articolo"
     },
     "knowledge": {
       "title": "Conoscenza",
@@ -1232,7 +1237,43 @@
         "image": "Upload image",
         "attach": "Upload attachment",
         "horizontalRule": "Horizontal rule"
-      }
+      },
+      "knowledgeBases": "Basi di conoscenza",
+      "allKnowledgeBases": "Tutte le basi",
+      "knowledgeBase": "Base di conoscenza",
+      "template": "Modello",
+      "templateStandard": "Standard",
+      "templateHowTo": "Come fare",
+      "templateFaq": "FAQ",
+      "templateKcs": "KCS",
+      "ownerGroup": "Gruppo proprietario",
+      "validTo": "Valido fino al",
+      "featured": "In evidenza",
+      "feedback": "Feedback",
+      "resolveFeedback": "Risolvi",
+      "feedbackPlaceholder": "Commento facoltativo",
+      "addComment": "Aggiungi commento",
+      "flagArticle": "Segnala contenuto errato",
+      "author": "Autore",
+      "recall": "Richiama",
+      "republish": "Ripubblica",
+      "usageViews": "Visualizzazioni",
+      "usageHelpful": "Utile",
+      "usageGaps": "Lacune aperte",
+      "usageEmptySearches": "Ricerche vuote (30 g)",
+      "usagePublished": "Pubblicati",
+      "usageDraft": "Bozze",
+      "usageUnviewed": "Pubblicati senza visualizzazioni",
+      "knowledgeGaps": "Lacune di conoscenza",
+      "createFromGap": "Crea articolo",
+      "closeGap": "Chiudi lacuna",
+      "openArticle": "Apri articolo",
+      "feedbackQueue": "Feedback aperto",
+      "sortUpdated": "Aggiornati di recente",
+      "sortViews": "Più visti",
+      "sortRelevance": "Rilevanza",
+      "previousPage": "Precedente",
+      "nextPage": "Successivo"
     },
     "assets": {
       "title": "Assets",
@@ -2899,7 +2940,25 @@
         "saveChanges": "Save Changes",
         "selectWorkflowHint": "Select a workflow or create a new one.",
         "confirmDeleteWorkflow": "Delete this workflow?",
-        "confirmDeleteCategory": "Delete this category?"
+        "confirmDeleteCategory": "Delete this category?",
+        "basesSection": "Basi di conoscenza",
+        "newBase": "+ Nuova",
+        "noBases": "Nessuna base di conoscenza.",
+        "audienceCompany": "Azienda destinataria",
+        "allCompanies": "Tutte le aziende",
+        "readGroup": "Gruppo di lettura",
+        "contributeGroup": "Gruppo di contributo",
+        "none": "Nessuno",
+        "createBase": "Crea base di conoscenza",
+        "saveBase": "Salva base di conoscenza",
+        "selectBaseHint": "Seleziona una base o creane una nuova.",
+        "knowledgeBase": "Base di conoscenza",
+        "allKnowledgeBases": "Tutte le basi",
+        "runbooksSection": "Runbook di servizio",
+        "service": "Servizio",
+        "article": "Articolo",
+        "addRunbook": "Aggiungi runbook",
+        "noRunbooks": "Nessun runbook collegato."
       },
       "notificationConfig": {
         "title": "Notification Workflow Configuration",
@@ -4369,7 +4428,8 @@
         "problem": "Problem",
         "change": "Change",
         "configuration_item": "Configuration item",
-        "asset": "Asset"
+        "asset": "Asset",
+        "knowledge": "Conoscenza"
       },
       "linkTypes": {
         "related": "Related",

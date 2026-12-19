@@ -2,6 +2,7 @@
 import { useTranslations } from 'use-intl';
 import Card from '../../components/Card';
 import { Button } from '../../components/ui/button';
+import { Link } from 'react-router';
 import { majorIncidents as majorIncidentsApi } from '../../api/client';
 
 export function WarRoomSupportCards({
@@ -31,7 +32,9 @@ export function WarRoomSupportCards({
         <ul className="text-sm space-y-1 text-gray-800">
           {suggestedRunbooks.map((rb) => (
             <li key={String(rb.id)}>
-              {String(rb.article_number)} — {String(rb.article_title)}
+              <Link className="text-primary hover:underline" to={`/knowledge?articleId=${String(rb.kb_article_id || rb.id)}`}>
+                {String(rb.article_number)} — {String(rb.article_title)}
+              </Link>
             </li>
           ))}
         </ul>

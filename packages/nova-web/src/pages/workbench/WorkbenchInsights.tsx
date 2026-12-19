@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useIncidentSidebar } from '@/pages/incidents/useIncidentSidebar';
+import { renderMarkdown } from '@/pages/knowledge/knowledgeMarkdown';
 
 type Props = {
   incidentId: string;
@@ -80,9 +81,10 @@ export default function WorkbenchInsights({ incidentId, active, onOpenNumber }: 
               <div className="space-y-2">
                 <p className="font-mono text-xs">{preview.number}</p>
                 <p className="text-sm font-medium">{preview.title}</p>
-                <p className="max-h-44 overflow-y-auto whitespace-pre-wrap text-xs text-muted-foreground">
-                  {preview.content || tIncidents('noContent')}
-                </p>
+                <div
+                  className="max-h-44 overflow-y-auto text-xs text-muted-foreground prose prose-sm max-w-none"
+                  dangerouslySetInnerHTML={{ __html: renderMarkdown(preview.content || tIncidents('noContent')) }}
+                />
               </div>
             )}
           </section>

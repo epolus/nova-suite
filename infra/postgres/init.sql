@@ -1286,7 +1286,9 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.50', 'security_rls_hardening'),
   ('v00.01.51', 'reliability_indexes'),
   ('v00.01.52', 'msp_tenancy'),
-  ('v00.01.53', 'incident_management_gaps');
+  ('v00.01.53', 'incident_management_gaps'),
+  ('v00.01.54', 'knowledge_management_gaps'),
+  ('v00.01.55', 'knowledge_outdated_versions');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -1542,13 +1544,13 @@ CREATE TABLE record_links (
   source_type   text NOT NULL
                 CHECK (source_type IN (
                   'incident', 'request', 'problem', 'change',
-                  'configuration_item', 'asset'
+                  'configuration_item', 'asset', 'knowledge'
                 )),
   source_id     uuid NOT NULL,
   target_type   text NOT NULL
                 CHECK (target_type IN (
                   'incident', 'request', 'problem', 'change',
-                  'configuration_item', 'asset'
+                  'configuration_item', 'asset', 'knowledge'
                 )),
   target_id     uuid NOT NULL,
   link_type     text NOT NULL
@@ -3279,7 +3281,23 @@ INSERT INTO tenant_settings (tenant_id, key, value) VALUES
 -- KNOWLEDGE BASE
 -- ============================================================
 
-CREATE TYPE kb_status AS ENUM ('draft', 'review', 'published', 'retired');
+CREATE TYPE kb_status AS ENUM ('draft', 'review', 'published', 'retired', 'outdated');
+
+CREATE TABLE knowledge_bases (
+  id                    uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id             uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name                  text NOT NULL,
+  description           text,
+  owner_id              uuid REFERENCES users(id) ON DELETE SET NULL,
+  audience_company_id   uuid REFERENCES companies(id) ON DELETE SET NULL,
+  read_group_id         uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
+  contribute_group_id   uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
+  is_active             boolean NOT NULL DEFAULT true,
+  created_at            timestamptz NOT NULL DEFAULT now(),
+  updated_at            timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, name)
+);
+CREATE INDEX idx_knowledge_bases_tenant ON knowledge_bases(tenant_id, is_active);
 CREATE TYPE problem_status_enum AS ENUM (
   'new',
   'investigating',
@@ -3293,13 +3311,13 @@ CREATE TYPE problem_status_enum AS ENUM (
 CREATE TABLE knowledge_categories (
   id            uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
   tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  knowledge_base_id uuid REFERENCES knowledge_bases(id) ON DELETE CASCADE,
   name          text NOT NULL,
   description   text,
   parent_id     uuid REFERENCES knowledge_categories(id) ON DELETE SET NULL,
   is_active     boolean NOT NULL DEFAULT true,
   created_at    timestamptz NOT NULL DEFAULT now(),
-  updated_at    timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, parent_id, name)
+  updated_at    timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE SEQUENCE kb_number_seq START 1000;
@@ -3312,6 +3330,11 @@ CREATE TABLE knowledge_articles (
   content       text NOT NULL,
   category_id   uuid REFERENCES knowledge_categories(id) ON DELETE SET NULL,
   assignment_group_id uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
+  knowledge_base_id uuid REFERENCES knowledge_bases(id) ON DELETE RESTRICT,
+  owner_group_id uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
+  valid_to      date,
+  template_key  text,
+  is_featured   boolean NOT NULL DEFAULT false,
   root_article_id uuid REFERENCES knowledge_articles(id) ON DELETE SET NULL,
   previous_version_id uuid REFERENCES knowledge_articles(id) ON DELETE SET NULL,
   version_no    integer NOT NULL DEFAULT 1,
@@ -3332,9 +3355,14 @@ CREATE INDEX idx_kb_articles_meta_data_gin ON knowledge_articles USING gin (meta
 CREATE INDEX idx_kb_articles_number_trgm ON knowledge_articles USING gin (number gin_trgm_ops);
 CREATE INDEX idx_kb_articles_title_trgm ON knowledge_articles USING gin (title gin_trgm_ops);
 CREATE INDEX idx_kb_articles_content_trgm ON knowledge_articles USING gin (content gin_trgm_ops);
-CREATE UNIQUE INDEX uq_knowledge_categories_root_name
-  ON knowledge_categories(tenant_id, name)
+CREATE UNIQUE INDEX uq_knowledge_categories_base_parent_name
+  ON knowledge_categories(tenant_id, knowledge_base_id, parent_id, name)
+  WHERE parent_id IS NOT NULL;
+CREATE UNIQUE INDEX uq_knowledge_categories_base_root_name
+  ON knowledge_categories(tenant_id, knowledge_base_id, name)
   WHERE parent_id IS NULL;
+CREATE INDEX idx_kb_articles_base ON knowledge_articles(tenant_id, knowledge_base_id, status);
+CREATE INDEX idx_kb_articles_valid_to ON knowledge_articles(tenant_id, valid_to) WHERE valid_to IS NOT NULL;
 
 CREATE TABLE incident_kb_resolutions (
   incident_id   uuid REFERENCES incidents(id) ON DELETE CASCADE,
@@ -3347,6 +3375,7 @@ CREATE TABLE incident_kb_resolutions (
 CREATE TABLE kb_approval_workflows (
   id            uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
   tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  knowledge_base_id uuid REFERENCES knowledge_bases(id) ON DELETE SET NULL,
   name          text NOT NULL,
   category_id   uuid REFERENCES knowledge_categories(id) ON DELETE SET NULL,
   steps         jsonb NOT NULL DEFAULT '[]'::jsonb,
@@ -3381,6 +3410,49 @@ CREATE TABLE kb_article_ratings (
   UNIQUE(article_id, user_id)
 );
 CREATE INDEX idx_kb_article_ratings_article ON kb_article_ratings(article_id);
+
+CREATE TABLE kb_article_feedback (
+  id          uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  article_id  uuid NOT NULL REFERENCES knowledge_articles(id) ON DELETE CASCADE,
+  user_id     uuid REFERENCES users(id) ON DELETE SET NULL,
+  kind        text NOT NULL CHECK (kind IN ('comment', 'flag')),
+  body        text NOT NULL,
+  status      text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz,
+  resolved_by uuid REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX idx_kb_article_feedback_article ON kb_article_feedback(tenant_id, article_id, created_at DESC);
+
+CREATE TABLE knowledge_search_events (
+  id            uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  user_id       uuid REFERENCES users(id) ON DELETE SET NULL,
+  query         text NOT NULL,
+  result_count  integer NOT NULL DEFAULT 0,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE knowledge_gaps (
+  id            uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  source        text NOT NULL CHECK (source IN ('search', 'incident', 'manual')),
+  title         text NOT NULL,
+  description   text,
+  query         text,
+  incident_id   uuid REFERENCES incidents(id) ON DELETE SET NULL,
+  article_id    uuid REFERENCES knowledge_articles(id) ON DELETE SET NULL,
+  status        text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'closed')),
+  created_by    uuid REFERENCES users(id) ON DELETE SET NULL,
+  assigned_to   uuid REFERENCES users(id) ON DELETE SET NULL,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_knowledge_gaps_tenant_status ON knowledge_gaps(tenant_id, status, updated_at DESC);
+CREATE UNIQUE INDEX uq_knowledge_gaps_open_search
+  ON knowledge_gaps(tenant_id, lower(query))
+  WHERE source = 'search' AND status <> 'closed' AND query IS NOT NULL;
 
 CREATE TABLE service_runbook_links (
   id            uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -4084,9 +4156,12 @@ INSERT INTO change_approvals (
   ('a0000000-0000-0000-0000-000000000001', 'ac000000-0000-0000-0000-000000000001', 'manager', 'pending', 'b0000000-0000-0000-0000-000000000001', NULL),
   ('a0000000-0000-0000-0000-000000000001', 'ac000000-0000-0000-0000-000000000001', 'cab', 'pending', NULL, NULL);
 
-INSERT INTO knowledge_categories (tenant_id, name, description) VALUES
-  ('a0000000-0000-0000-0000-000000000001', 'Incidents', 'Known issues, troubleshooting and workarounds'),
-  ('a0000000-0000-0000-0000-000000000001', 'Services', 'Service-specific procedures and FAQs');
+INSERT INTO knowledge_bases (id, tenant_id, name, description) VALUES
+  ('cb000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'Knowledge', 'Default knowledge base');
+
+INSERT INTO knowledge_categories (tenant_id, knowledge_base_id, name, description) VALUES
+  ('a0000000-0000-0000-0000-000000000001', 'cb000000-0000-0000-0000-000000000001', 'Incidents', 'Known issues, troubleshooting and workarounds'),
+  ('a0000000-0000-0000-0000-000000000001', 'cb000000-0000-0000-0000-000000000001', 'Services', 'Service-specific procedures and FAQs');
 
 INSERT INTO incident_categories (id, tenant_id, name, description) VALUES
   ('1c000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'Hardware', 'Hardware and peripherals'),
@@ -4438,7 +4513,7 @@ BEGIN
   ELSIF TG_TABLE_NAME = 'configuration_items' THEN
     NEW.is_active := (NEW.status::text <> 'retired');
   ELSIF TG_TABLE_NAME = 'knowledge_articles' THEN
-    NEW.is_active := (NEW.status::text <> 'retired');
+    NEW.is_active := (NEW.status::text NOT IN ('retired', 'outdated'));
   ELSIF TG_TABLE_NAME = 'problem_tasks' THEN
     NEW.is_active := (NEW.status::text <> 'completed');
   ELSIF TG_TABLE_NAME = 'problems' THEN
@@ -4501,11 +4576,132 @@ CREATE TRIGGER trg_knowledge_prev_version_inactive
   BEFORE INSERT ON knowledge_articles
   FOR EACH ROW EXECUTE FUNCTION deactivate_previous_knowledge_version();
 
+CREATE OR REPLACE FUNCTION ensure_default_knowledge_base()
+RETURNS uuid AS $$
+DECLARE
+  base_id uuid;
+BEGIN
+  SELECT id INTO base_id
+  FROM knowledge_bases
+  WHERE tenant_id = current_tenant_id() AND name = 'Knowledge'
+  LIMIT 1;
+  IF base_id IS NULL THEN
+    INSERT INTO knowledge_bases (tenant_id, name, description)
+    VALUES (current_tenant_id(), 'Knowledge', 'Default knowledge base')
+    RETURNING id INTO base_id;
+  END IF;
+  RETURN base_id;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION assign_default_knowledge_base()
+RETURNS trigger AS $$
+BEGIN
+  IF NEW.knowledge_base_id IS NULL THEN
+    NEW.knowledge_base_id := ensure_default_knowledge_base();
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_knowledge_categories_default_base
+  BEFORE INSERT ON knowledge_categories
+  FOR EACH ROW EXECUTE FUNCTION assign_default_knowledge_base();
+
+CREATE TRIGGER trg_knowledge_articles_default_base
+  BEFORE INSERT ON knowledge_articles
+  FOR EACH ROW EXECUTE FUNCTION assign_default_knowledge_base();
+
+CREATE TRIGGER trg_knowledge_bases_updated_at
+  BEFORE UPDATE ON knowledge_bases
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TRIGGER trg_knowledge_gaps_updated_at
+  BEFORE UPDATE ON knowledge_gaps
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE OR REPLACE FUNCTION knowledge_is_staff() RETURNS boolean AS $$
+  SELECT is_system_worker()
+    OR current_user_has_role(
+      'admin', 'knowledge', 'fulfiller', 'incident_manager',
+      'major_incident_manager', 'problem', 'problem_manager'
+    );
+$$ LANGUAGE sql STABLE;
+
+CREATE OR REPLACE FUNCTION knowledge_base_readable(p_base_id uuid) RETURNS boolean AS $$
+  SELECT CASE
+    WHEN p_base_id IS NULL THEN knowledge_is_staff()
+    WHEN knowledge_is_staff() THEN EXISTS (
+      SELECT 1 FROM knowledge_bases kb
+      WHERE kb.id = p_base_id AND kb.tenant_id = current_tenant_id()
+    )
+    ELSE EXISTS (
+      SELECT 1
+      FROM knowledge_bases kb
+      WHERE kb.id = p_base_id
+        AND kb.tenant_id = current_tenant_id()
+        AND kb.is_active
+        AND (
+          kb.audience_company_id IS NULL
+          OR kb.audience_company_id = (SELECT u.company FROM users u WHERE u.id = current_user_id())
+        )
+        AND (
+          kb.read_group_id IS NULL
+          OR EXISTS (
+            SELECT 1 FROM assignment_group_members m
+            WHERE m.group_id = kb.read_group_id
+              AND m.user_id = current_user_id()
+          )
+        )
+    )
+  END;
+$$ LANGUAGE sql STABLE;
+
+CREATE OR REPLACE FUNCTION knowledge_can_contribute(p_base_id uuid) RETURNS boolean AS $$
+  SELECT is_system_worker()
+    OR current_user_has_role('admin', 'knowledge')
+    OR EXISTS (
+      SELECT 1
+      FROM knowledge_bases kb
+      JOIN assignment_group_members m ON m.group_id = kb.contribute_group_id
+      WHERE kb.id = p_base_id
+        AND kb.tenant_id = current_tenant_id()
+        AND m.user_id = current_user_id()
+    );
+$$ LANGUAGE sql STABLE;
+
+CREATE OR REPLACE FUNCTION knowledge_article_readable(
+  p_article_id uuid,
+  p_status kb_status,
+  p_valid_to date,
+  p_base_id uuid
+) RETURNS boolean AS $$
+  SELECT CASE
+    WHEN knowledge_can_contribute(p_base_id) THEN true
+    WHEN EXISTS (
+      SELECT 1 FROM knowledge_articles ka
+      WHERE ka.id = p_article_id AND ka.author_id = current_user_id()
+    ) THEN true
+    WHEN EXISTS (
+      SELECT 1
+      FROM kb_article_approvals ap
+      JOIN assignment_group_members m ON m.group_id = ap.assignment_group_id
+      WHERE ap.article_id = p_article_id
+        AND ap.status = 'pending'
+        AND m.user_id = current_user_id()
+    ) THEN true
+    WHEN p_status::text NOT IN ('published', 'outdated') THEN false
+    WHEN p_valid_to IS NOT NULL AND p_valid_to < CURRENT_DATE THEN false
+    WHEN knowledge_is_staff() THEN true
+    ELSE knowledge_base_readable(p_base_id)
+  END;
+$$ LANGUAGE sql STABLE;
+
 -- Backfill active flags for deterministic reporting
 UPDATE changes SET is_active = (status::text <> 'closed');
 UPDATE incidents SET is_active = (status::text <> 'closed');
 UPDATE configuration_items SET is_active = (status::text <> 'retired');
-UPDATE knowledge_articles SET is_active = (status::text <> 'retired');
+UPDATE knowledge_articles SET is_active = (status::text NOT IN ('retired', 'outdated'));
 UPDATE problem_tasks SET is_active = (status::text <> 'completed');
 UPDATE problems SET is_active = (status::text NOT IN ('resolved', 'closed'));
 UPDATE request_tasks SET is_active = (status::text <> 'completed');

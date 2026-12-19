@@ -7,6 +7,7 @@ export function RatingsWidget({ articleId }: { articleId: string }) {
   const t = useTranslations('pages.knowledge');
   const [rating, setRating] = useState<KbArticleRatingSummary | null>(null);
   const [busy, setBusy] = useState(false);
+  const [comment, setComment] = useState('');
 
   useEffect(() => {
     knowledge.ratings(articleId).then(setRating).catch(() => null);
@@ -17,8 +18,9 @@ export function RatingsWidget({ articleId }: { articleId: string }) {
     setBusy(true);
     try {
       const next = rating?.my_rating === r ? null : r;
-      const updated = await knowledge.rate(articleId, next);
+      const updated = await knowledge.rate(articleId, next, next === -1 ? comment : undefined);
       setRating(updated);
+      setComment('');
     } finally {
       setBusy(false);
     }
@@ -57,6 +59,12 @@ export function RatingsWidget({ articleId }: { articleId: string }) {
         </svg>
         {rating.thumbs_down}
       </button>
+      <input
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        placeholder={t('feedbackPlaceholder')}
+        className="flex-1 min-w-[140px] px-2 py-1 border border-gray-200 rounded-md text-xs"
+      />
     </div>
   );
 }

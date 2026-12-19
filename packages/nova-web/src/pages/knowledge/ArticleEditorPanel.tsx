@@ -4,17 +4,19 @@ import { useTranslations } from 'use-intl';
 import {
   knowledge,
   type AssignmentGroupItem,
-  type KnowledgeArticle,
   type KnowledgeArticleDetail,
+  type KnowledgeBase,
   type KnowledgeCategory,
 } from '../../api/client';
 import Card from '../../components/Card';
 import Badge from '../../components/Badge';
 import { Button } from '../../components/ui/button';
-import { formatDateTime } from '../../utils/dateTime';
-import { useFieldLabel, useStatusLabel } from '@/i18n/hooks';
+import { formatDate, formatDateTime } from '../../utils/dateTime';
+import UserDateInput from '../../components/UserDateInput';
+import { useFieldLabel } from '@/i18n/hooks';
 import { renderMarkdown } from './knowledgeMarkdown';
 import { RatingsWidget } from './RatingsWidget';
+import { FeedbackBlock } from './FeedbackBlock';
 import type { KnowledgeForm } from './knowledgeSections';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden bg-white';
@@ -28,6 +30,7 @@ export function ArticleEditorPanel({
   setForm,
   isReadOnlyView,
   isPublished,
+  canEditSelected,
   saving,
   error,
   categories,
@@ -41,6 +44,10 @@ export function ArticleEditorPanel({
   handleSave,
   handleSubmitReview,
   handleDecision,
+  handleRecall,
+  handleRetire,
+  handleRepublish,
+  bases,
   insertAtLineStart,
   insertAroundSelection,
   insertLink,
@@ -53,6 +60,7 @@ export function ArticleEditorPanel({
   setForm: Dispatch<SetStateAction<KnowledgeForm>>;
   isReadOnlyView: boolean;
   isPublished: boolean;
+  canEditSelected: boolean;
   saving: boolean;
   error: string;
   categories: KnowledgeCategory[];
@@ -66,6 +74,10 @@ export function ArticleEditorPanel({
   handleSave: () => void;
   handleSubmitReview: () => void;
   handleDecision: (approvalId: string, decision: 'approved' | 'rejected') => void;
+  handleRecall: () => void;
+  handleRetire: () => void;
+  handleRepublish: () => void;
+  bases: KnowledgeBase[];
   insertAtLineStart: (prefix: string) => void;
   insertAroundSelection: (before: string, after?: string) => void;
   insertLink: () => void;
@@ -75,7 +87,8 @@ export function ArticleEditorPanel({
   const t = useTranslations('pages.knowledge');
   const tActions = useTranslations('common.actions');
   const fieldLabel = useFieldLabel();
-  const statusLabel = useStatusLabel();
+  const locked = selectedId !== 'new' && selected?.status !== 'draft';
+  const currentStep = selected?.approvals?.filter((ap) => ap.status === 'pending').sort((a, b) => a.step_order - b.step_order)[0]?.step_order;
 
   if (!selectedId) {
     return (
@@ -122,12 +135,11 @@ export function ArticleEditorPanel({
               </h2>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              {!isReadOnlyView && selectedId !== 'new' && isPublished && (
+              {canEditSelected && selectedId !== 'new' && (isPublished || selected?.status === 'outdated') && (
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={async () => {
-                    if (isReadOnlyView) return;
                     if (!selectedId || selectedId === 'new') return;
                     const created = await knowledge.newVersion(selectedId);
                     await load();
@@ -137,23 +149,29 @@ export function ArticleEditorPanel({
                   {t('newVersion')}
                 </Button>
               )}
-              {selectedId !== 'new' && !isPublished && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleSubmitReview}
-                  disabled={saving}
-                >
+              {canEditSelected && selectedId !== 'new' && selected?.status === 'draft' && (
+                <Button variant="outline" size="sm" onClick={handleSubmitReview} disabled={saving}>
                   {t('submitForReview')}
                 </Button>
               )}
-              <Button
-                size="sm"
-                onClick={handleSave}
-                disabled={saving || isPublished || !form.title || !form.content}
-              >
-                {saving ? tActions('saving') : selectedId === 'new' ? tActions('create') : isPublished ? t('readOnly') : tActions('save')}
-              </Button>
+              {canEditSelected && selected?.status === 'review' && (
+                <Button variant="outline" size="sm" onClick={handleRecall} disabled={saving}>{t('recall')}</Button>
+              )}
+              {canEditSelected && isPublished && (
+                <Button variant="outline" size="sm" onClick={handleRetire} disabled={saving}>{t('retire')}</Button>
+              )}
+              {canEditSelected && selected?.status === 'retired' && (
+                <Button variant="outline" size="sm" onClick={handleRepublish} disabled={saving}>{t('republish')}</Button>
+              )}
+              {canEditSelected && (
+                <Button
+                  size="sm"
+                  onClick={handleSave}
+                  disabled={saving || (selectedId !== 'new' && selected?.status !== 'draft' && selected?.status !== 'published') || !form.title || !form.content}
+                >
+                  {saving ? tActions('saving') : selectedId === 'new' ? tActions('create') : selected?.status !== 'draft' && selected?.status !== 'published' ? t('readOnly') : tActions('save')}
+                </Button>
+              )}
             </div>
           </div>
 
@@ -174,16 +192,49 @@ export function ArticleEditorPanel({
                   onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
                   placeholder={t('titlePlaceholder')}
                   className={inputCls}
-                  readOnly={isPublished}
+                  readOnly={locked || isReadOnlyView}
                 />
               </div>
+              <div>
+                <label className={labelCls}>{t('knowledgeBase')}</label>
+                <select
+                  value={form.knowledge_base_id}
+                  onChange={(e) => setForm((p) => ({ ...p, knowledge_base_id: e.target.value }))}
+                  className={inputCls}
+                  disabled={locked || isReadOnlyView}
+                >
+                  {bases.map((base) => <option key={base.id} value={base.id}>{base.name}</option>)}
+                </select>
+              </div>
+              {selectedId === 'new' && (
+                <div>
+                  <label className={labelCls}>{t('template')}</label>
+                  <select
+                    value={form.template_key}
+                    onChange={(e) => {
+                      const key = e.target.value;
+                      setForm((p) => ({ ...p, template_key: key }));
+                      void knowledge.templates().then((res) => {
+                        const tpl = res.templates.find((item) => item.key === key);
+                        if (tpl) setForm((p) => ({ ...p, template_key: key, content: p.content || tpl.content }));
+                      });
+                    }}
+                    className={inputCls}
+                  >
+                    <option value="standard">{t('templateStandard')}</option>
+                    <option value="how_to">{t('templateHowTo')}</option>
+                    <option value="faq">{t('templateFaq')}</option>
+                    <option value="kcs">{t('templateKcs')}</option>
+                  </select>
+                </div>
+              )}
               <div>
                 <label className={labelCls}>{fieldLabel('category')}</label>
                 <select
                   value={form.category_id}
                   onChange={(e) => setForm((p) => ({ ...p, category_id: e.target.value }))}
                   className={inputCls}
-                  disabled={isPublished}
+                  disabled={locked || isReadOnlyView}
                 >
                   <option value="">{t('noCategory')}</option>
                   {categories.map((c) => (
@@ -197,7 +248,7 @@ export function ArticleEditorPanel({
                   value={form.assignment_group_id}
                   onChange={(e) => setForm((p) => ({ ...p, assignment_group_id: e.target.value }))}
                   className={inputCls}
-                  disabled={isPublished}
+                  disabled={locked || isReadOnlyView}
                 >
                   <option value="">{t('noAssignmentGroup')}</option>
                   {groups.map((g) => (
@@ -205,20 +256,37 @@ export function ArticleEditorPanel({
                   ))}
                 </select>
               </div>
-              {!isPublished && selectedId !== 'new' && (
-                <div>
-                  <label className={labelCls}>{fieldLabel('status')}</label>
-                  <select
-                    value={form.status}
-                    onChange={(e) => setForm((p) => ({ ...p, status: e.target.value as KnowledgeArticle['status'] }))}
-                    className={inputCls}
-                  >
-                    <option value="draft">{statusLabel('draft')}</option>
-                    <option value="review">{statusLabel('review')}</option>
-                    <option value="published">{statusLabel('published')}</option>
-                    <option value="retired">{statusLabel('retired')}</option>
-                  </select>
-                </div>
+              <div>
+                <label className={labelCls}>{t('ownerGroup')}</label>
+                <select
+                  value={form.owner_group_id}
+                  onChange={(e) => setForm((p) => ({ ...p, owner_group_id: e.target.value }))}
+                  className={inputCls}
+                  disabled={locked || isReadOnlyView}
+                >
+                  <option value="">{t('none')}</option>
+                  {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>{t('validTo')}</label>
+                <UserDateInput
+                  value={form.valid_to}
+                  onChange={(value) => setForm((p) => ({ ...p, valid_to: value }))}
+                  className={`${inputCls} pr-10`}
+                  ariaLabel={t('validTo')}
+                  disabled={(locked && !isPublished) || isReadOnlyView}
+                />
+              </div>
+              {canEditSelected && (
+                <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={form.is_featured}
+                    onChange={(e) => setForm((p) => ({ ...p, is_featured: e.target.checked }))}
+                  />
+                  {t('featured')}
+                </label>
               )}
             </div>
           </div>
@@ -227,12 +295,12 @@ export function ArticleEditorPanel({
           <div>
             <h3 className="font-semibold text-gray-900 mb-4">{t('content')}</h3>
 
-            {isPublished ? (
+            {locked || isReadOnlyView ? (
               <div className="space-y-4">
                 <div className="w-full min-h-[260px] px-4 py-4 border border-gray-200 rounded-lg text-sm prose max-w-none bg-gray-50/40">
                   <div dangerouslySetInnerHTML={{ __html: renderMarkdown(form.content || '', attachmentUrls) }} />
                 </div>
-                {selected && <RatingsWidget articleId={selected.id} />}
+                {selected && isPublished && <RatingsWidget articleId={selected.id} />}
               </div>
             ) : (
               <>
@@ -316,7 +384,9 @@ export function ArticleEditorPanel({
                     <span className="text-xs text-gray-400">{t('step', { order: ap.step_order })}</span>
                     <span className="text-sm font-medium text-gray-800">{ap.assignment_group_name}</span>
                     <Badge value={ap.status} />
-                    {ap.status === 'pending' && (
+                    {ap.notes && <span className="text-xs text-gray-500">{ap.notes}</span>}
+                    {ap.decided_by_name && <span className="text-xs text-gray-400">{ap.decided_by_name}</span>}
+                    {ap.status === 'pending' && ap.step_order === currentStep && (
                       <div className="ml-auto flex items-center gap-2">
                         <Button size="sm" onClick={() => handleDecision(ap.id, 'approved')} className="bg-green-600 hover:bg-green-700">
                           {tActions('approve')}
@@ -339,8 +409,15 @@ export function ArticleEditorPanel({
               <span>{t('metadataViews')} <span className="text-gray-600">{selected.view_count}</span></span>
               <span>{t('metadataGroup')} <span className="text-gray-600">{selected.assignment_group_name || t('none')}</span></span>
               <span>{t('metadataUpdated')} <span className="text-gray-600">{formatDateTime(selected.updated_at)}</span></span>
+              <span>{t('author')}: <span className="text-gray-600">{selected.author_name || t('none')}</span></span>
+              <span>{t('ownerGroup')}: <span className="text-gray-600">{selected.owner_group_name || t('none')}</span></span>
+              <span>{t('validTo')}: <span className="text-gray-600">{selected.valid_to ? formatDate(String(selected.valid_to).slice(0, 10)) : t('none')}</span></span>
             </div>
           )}
+
+          {selected && (isPublished || selected.feedback?.length) ? (
+            <FeedbackBlock articleId={selected.id} feedback={selected.feedback || []} onChanged={() => openArticle(selected.id)} canResolve={canEditSelected} />
+          ) : null}
         </div>
       </Card>
     </div>

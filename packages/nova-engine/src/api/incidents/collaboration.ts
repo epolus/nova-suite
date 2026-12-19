@@ -310,17 +310,21 @@ export async function createKnowledgeFromIncident(client: PoolClient, actor: Inc
   const seq = await client.query(`SELECT nextval('kb_number_seq') AS n`);
   const number = `KB${String(seq.rows[0].n).padStart(7, '0')}`;
   const content = [
-    `# ${incident.title}`,
+    '## Issue',
     '',
-    String(incident.description ?? ''),
+    String(incident.description ?? incident.title),
+    '',
+    '## Environment',
+    '',
+    '## Cause',
     '',
     '## Resolution',
     String(incident.resolution_notes ?? ''),
   ].join('\n');
   const created = await client.query(
     `INSERT INTO knowledge_articles
-       (tenant_id, number, title, content, version_no, status, author_id)
-     VALUES (current_tenant_id(), $1, $2, $3, 1, 'draft', $4)
+       (tenant_id, number, title, content, template_key, version_no, status, author_id)
+     VALUES (current_tenant_id(), $1, $2, $3, 'kcs', 1, 'draft', $4)
      RETURNING *`,
     [number, incident.title, content, actor.id],
   );
