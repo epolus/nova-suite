@@ -357,7 +357,8 @@
       "releases": "Releases",
       "reports": "Reports",
       "cmdb": "CMDB",
-      "catalogDesigner": "Catalog Designer"
+      "catalogDesigner": "Catalog Designer",
+      "changeTasks": "Change Tasks"
     },
     "ess": {
       "home": "Home",
@@ -4110,7 +4111,8 @@
       "unassigned": "Unassigned",
       "tabs": {
         "incidents": "Incidents",
-        "requestTasks": "Request Tasks"
+        "requestTasks": "Request Tasks",
+        "changeTasks": "Change Tasks"
       },
       "filters": {
         "allOpen": "All Open"
@@ -4425,6 +4427,46 @@
         "api": "API",
         "import": "Import"
       }
+    },
+    "changeTasks": {
+      "title": "Change Tasks",
+      "description": "Open change tasks assigned to you or your groups.",
+      "searchPlaceholder": "Search by task, change number, or title...",
+      "empty": "No change tasks match this view.",
+      "emptySearch": "No change tasks matching \"{query}\"",
+      "loadFailed": "Failed to load change tasks",
+      "unassigned": "Unassigned",
+      "assignToMe": "Assign to me",
+      "scopes": {
+        "assigned_to_me": "Mine",
+        "my_groups": "My groups",
+        "all": "All"
+      },
+      "filters": {
+        "active": "Active",
+        "all": "All"
+      },
+      "columns": {
+        "number": "Number",
+        "task": "Task",
+        "phase": "Phase",
+        "status": "Status",
+        "change": "Change",
+        "changeTitle": "Change title",
+        "group": "Group",
+        "assignedTo": "Assigned to",
+        "updated": "Updated"
+      },
+      "detailTitle": "Change Task",
+      "detailDescription": "Task detail",
+      "taskNotFound": "Change task not found",
+      "taskNumber": "Task {number}",
+      "backToChangeTasks": "Back to Change Tasks",
+      "openChange": "Open Change",
+      "changeContext": "Change",
+      "changeStatus": "Change status",
+      "taskDetails": "Task details",
+      "completed": "Completed"
     }
   },
   "components": {
@@ -5052,6 +5094,10 @@
         "adminAiSettings": {
           "title": "AI Settings",
           "subtitle": "Admin · System"
+        },
+        "changeTasks": {
+          "title": "Change Tasks",
+          "subtitle": "Tasks on your changes"
         }
       }
     }

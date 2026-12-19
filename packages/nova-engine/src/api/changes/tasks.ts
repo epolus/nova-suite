@@ -2,6 +2,7 @@
 // Change tasks: phase work items stamped from standard templates or added by hand.
 import type { PoolClient } from 'pg';
 import { AppError, NotFound } from '../../middleware/errorHandler';
+import { paginationMeta, sqlSortDirection } from '../../domain/list-query';
 import { canWorkOnChange } from './permissions';
 import type { ChangeActor, ChangeTransitionAction } from './types';
 
@@ -461,4 +462,138 @@ export async function deleteTemplateTask(client: PoolClient, templateId: string,
     [templateId, taskId],
   );
   if (deleted.rows.length === 0) throw NotFound('Task template not found');
+}
+
+const CHANGE_TASK_STATUSES = new Set(['pending', 'open', 'in_progress', 'closed', 'cancelled']);
+
+const CHANGE_TASK_QUEUE_SORT: Record<string, string> = {
+  number: 't.number',
+  title: 't.title',
+  phase: 't.phase',
+  status: 't.status',
+  change_number: 'c.number',
+  change_title: 'c.title',
+  assignment_group_name: 'g.name',
+  assigned_to_name: 'u.display_name',
+  created_at: 't.created_at',
+  updated_at: 't.updated_at',
+};
+
+/** Cross-change task queue. RLS on the parent change still limits visibility. */
+export async function listChangeTaskQueue(
+  client: PoolClient,
+  userId: string,
+  query: Record<string, unknown>,
+  page: number,
+  limit: number,
+) {
+  const conditions: string[] = ['t.tenant_id = current_tenant_id()'];
+  const params: unknown[] = [];
+  let idx = 1;
+
+  const status = typeof query.status === 'string' ? query.status : '';
+  if (status && status !== 'all') {
+    if (!CHANGE_TASK_STATUSES.has(status)) throw new AppError(400, 'Invalid task status');
+    conditions.push(`t.status = $${idx++}`);
+    params.push(status);
+  } else if (status !== 'all') {
+    conditions.push(`t.status IN ('open', 'in_progress')`);
+  }
+
+  const phase = typeof query.phase === 'string' ? query.phase : '';
+  if (phase) {
+    if (!isChangeTaskPhase(phase)) throw new AppError(400, 'Invalid phase');
+    conditions.push(`t.phase = $${idx++}`);
+    params.push(phase);
+  }
+
+  if (query.assigned_to_me === 'true') {
+    conditions.push(`(
+      t.assigned_to = $${idx}
+      OR (
+        t.assigned_to IS NULL
+        AND COALESCE(t.assignment_group_id, c.assignment_group_id) IN (
+          SELECT group_id FROM assignment_group_members WHERE user_id = $${idx}
+        )
+      )
+      OR (
+        t.assigned_to IS NULL
+        AND t.assignment_group_id IS NULL
+        AND c.assigned_to = $${idx}
+      )
+    )`);
+    params.push(userId);
+    idx += 1;
+  }
+
+  if (query.my_groups === 'true') {
+    conditions.push(`COALESCE(t.assignment_group_id, c.assignment_group_id) IN (
+      SELECT group_id FROM assignment_group_members WHERE user_id = $${idx}
+    )`);
+    params.push(userId);
+    idx += 1;
+  }
+
+  if (typeof query.search === 'string' && query.search.trim()) {
+    conditions.push(`(
+      t.number ILIKE $${idx}
+      OR t.title ILIKE $${idx}
+      OR c.number ILIKE $${idx}
+      OR c.title ILIKE $${idx}
+    )`);
+    params.push(`%${query.search.trim()}%`);
+    idx += 1;
+  }
+
+  const where = `WHERE ${conditions.join(' AND ')}`;
+  const from = `FROM change_tasks t
+    JOIN changes c ON c.id = t.change_id
+    LEFT JOIN users u ON u.id = t.assigned_to
+    LEFT JOIN assignment_groups g ON g.id = COALESCE(t.assignment_group_id, c.assignment_group_id)`;
+
+  const countRes = await client.query(`SELECT count(*)::int AS total ${from} ${where}`, params);
+  const total = Number(countRes.rows[0]?.total || 0);
+  const sortCol = typeof query.sort_by === 'string' && CHANGE_TASK_QUEUE_SORT[query.sort_by]
+    ? CHANGE_TASK_QUEUE_SORT[query.sort_by]
+    : 't.updated_at';
+  const sortDir = typeof query.sort_by === 'string' ? sqlSortDirection(query.sort_dir) : 'DESC';
+  const offset = (page - 1) * limit;
+  params.push(limit, offset);
+  const rows = await client.query(
+    `SELECT t.*,
+            c.number AS change_number,
+            c.title AS change_title,
+            c.status AS change_status,
+            c.stage AS change_stage,
+            u.display_name AS assigned_to_name,
+            g.name AS assignment_group_name
+       ${from}
+       ${where}
+       ORDER BY ${sortCol} ${sortDir}, t.created_at DESC
+       LIMIT $${idx} OFFSET $${idx + 1}`,
+    params,
+  );
+  return { tasks: rows.rows, pagination: paginationMeta(page, limit, total) };
+}
+
+/** One change task with its parent change. RLS on the change still limits visibility. */
+export async function getChangeTask(client: PoolClient, taskId: string) {
+  const rows = await client.query(
+    `SELECT t.*,
+            c.number AS change_number,
+            c.title AS change_title,
+            c.status AS change_status,
+            c.stage AS change_stage,
+            u.display_name AS assigned_to_name,
+            g.name AS assignment_group_name
+       FROM change_tasks t
+       JOIN changes c ON c.id = t.change_id
+       LEFT JOIN users u ON u.id = t.assigned_to
+       LEFT JOIN assignment_groups g ON g.id = COALESCE(t.assignment_group_id, c.assignment_group_id)
+      WHERE t.tenant_id = current_tenant_id()
+        AND t.id = $1`,
+    [taskId],
+  );
+  if (rows.rows.length === 0) throw NotFound('Change task not found');
+  return rows.rows[0];
 }

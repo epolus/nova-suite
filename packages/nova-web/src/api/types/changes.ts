@@ -150,6 +150,13 @@ export interface ChangeTask {
   updated_at: string;
 }
 
+export interface ChangeTaskListItem extends ChangeTask {
+  change_number: string;
+  change_title: string;
+  change_status: Change['status'];
+  change_stage: Change['stage'];
+}
+
 export interface StandardChangeTaskTemplate {
   id: string;
   standard_change_id: string;

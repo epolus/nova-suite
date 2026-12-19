@@ -357,7 +357,8 @@
       "reports": "Report",
       "cmdb": "CMDB",
       "catalogDesigner": "Progettista di cataloghi",
-      "knownErrors": "Known Errors"
+      "knownErrors": "Known Errors",
+      "changeTasks": "Attività di change"
     },
     "ess": {
       "home": "Home",
@@ -4110,7 +4111,8 @@
       "unassigned": "Unassigned",
       "tabs": {
         "incidents": "Incidents",
-        "requestTasks": "Request Tasks"
+        "requestTasks": "Request Tasks",
+        "changeTasks": "Attività di change"
       },
       "filters": {
         "allOpen": "All Open"
@@ -4425,6 +4427,46 @@
         "api": "API",
         "import": "Import"
       }
+    },
+    "changeTasks": {
+      "title": "Attività di change",
+      "description": "Attività di change aperte assegnate a te o ai tuoi gruppi.",
+      "searchPlaceholder": "Cerca per attività, numero o titolo del change...",
+      "empty": "Nessuna attività di change corrisponde a questa vista.",
+      "emptySearch": "Nessuna attività di change corrispondente a \"{query}\"",
+      "loadFailed": "Impossibile caricare le attività di change",
+      "unassigned": "Non assegnato",
+      "assignToMe": "Assegna a me",
+      "scopes": {
+        "assigned_to_me": "Mie",
+        "my_groups": "I miei gruppi",
+        "all": "Tutte"
+      },
+      "filters": {
+        "active": "Attive",
+        "all": "Tutte"
+      },
+      "columns": {
+        "number": "Numero",
+        "task": "Attività",
+        "phase": "Fase",
+        "status": "Stato",
+        "change": "Change",
+        "changeTitle": "Titolo del change",
+        "group": "Gruppo",
+        "assignedTo": "Assegnato a",
+        "updated": "Aggiornato"
+      },
+      "detailTitle": "Attività di change",
+      "detailDescription": "Dettaglio attività",
+      "taskNotFound": "Attività di change non trovata",
+      "taskNumber": "Attività {number}",
+      "backToChangeTasks": "Torna alle attività di change",
+      "openChange": "Apri change",
+      "changeContext": "Change",
+      "changeStatus": "Stato del change",
+      "taskDetails": "Dettagli attività",
+      "completed": "Completata"
     }
   },
   "components": {
@@ -5052,6 +5094,10 @@
         "knownErrors": {
           "title": "Known Errors",
           "subtitle": "Known error database"
+        },
+        "changeTasks": {
+          "title": "Attività di change",
+          "subtitle": "Attività sui tuoi change"
         }
       }
     }

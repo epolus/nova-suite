@@ -45,6 +45,8 @@ import {
   createChangeTask,
   createTemplateTask,
   deleteTemplateTask,
+  getChangeTask,
+  listChangeTaskQueue,
   listChangeTasks,
   listTemplateTaskTemplates,
   updateChangeTask,
@@ -393,6 +395,38 @@ router.get('/stats', async (req: Request, res: Response, next: NextFunction) => 
     const client = getRequestClient(req);
     const stats = await getChangeStats(client);
     res.json(stats);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get(
+  '/tasks',
+  validateQuery(paginationSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const client = getRequestClient(req);
+      const page = Number(req.query.page) || 1;
+      const limit = Number(req.query.limit) || 20;
+      const result = await listChangeTaskQueue(
+        client,
+        req.user!.id,
+        req.query as Record<string, unknown>,
+        page,
+        limit,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.get('/tasks/:taskId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const task = await getChangeTask(client, String(req.params.taskId));
+    res.json(task);
   } catch (err) {
     next(err);
   }

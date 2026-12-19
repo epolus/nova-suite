@@ -28,6 +28,7 @@ import type {
   ChangeRiskQuestion,
   ChangeStats,
   ChangeTask,
+  ChangeTaskListItem,
   ChangeType,
   Pagination,
   StandardChangeTaskTemplate,
@@ -71,6 +72,11 @@ export const changes = {
     }),
   deleteTemplateTask: (templateId: string, taskId: string) =>
     request<{ success: boolean }>(`/changes/standard-templates/${templateId}/task-templates/${taskId}`, { method: 'DELETE' }),
+  taskQueue: (params: Record<string, string> = {}, page = 1, limit = 20) => {
+    const qs = new URLSearchParams({ page: String(page), limit: String(limit), ...params });
+    return request<{ tasks: ChangeTaskListItem[]; pagination: Pagination }>(`/changes/tasks?${qs}`);
+  },
+  task: (taskId: string) => request<ChangeTaskListItem>(`/changes/tasks/${taskId}`),
   createTask: (changeId: string, data: Partial<ChangeTask>) =>
     request<ChangeTask>(`/changes/${changeId}/tasks`, { method: 'POST', body: JSON.stringify(data) }),
   updateTask: (changeId: string, taskId: string, data: Partial<ChangeTask>) =>

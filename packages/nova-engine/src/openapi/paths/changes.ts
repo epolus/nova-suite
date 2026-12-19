@@ -172,6 +172,15 @@ export function registerChangePaths(registry: OpenAPIRegistry): void {
     404: { description: 'Not found' },
   }, { params: uuidParam });
 
+  registerOp(registry, 'get', '/changes/tasks', 'Changes', 'List change tasks across changes', {
+    200: { description: 'Change task queue' },
+  }, { query: paginationSchema });
+
+  registerOp(registry, 'get', '/changes/tasks/{taskId}', 'Changes', 'Get a change task', {
+    200: { description: 'Change task' },
+    404: { description: 'Not found' },
+  }, { params: z.object({ taskId: uuidSchema }) });
+
   registerOp(registry, 'get', '/changes/{id}/tasks', 'Changes', 'List change tasks', {
     200: { description: 'Change tasks' },
   }, { params: uuidParam });

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslations } from 'use-intl';
 import Card from '../../components/Card';
 import Badge from '../../components/Badge';
@@ -73,7 +74,12 @@ export function ChangeTasksPanel({
                     <div key={task.id} className="rounded-lg bg-gray-50 p-3 space-y-2">
                       <div className="flex items-start gap-3">
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm text-gray-900">{task.number} · {task.title}</p>
+                          <p className="text-sm text-gray-900">
+                            <Link to={`/change-tasks/${task.id}`} className="font-medium text-primary hover:text-primary/80">
+                              {task.number}
+                            </Link>
+                            {' · '}{task.title}
+                          </p>
                           {task.description && <p className="text-xs text-gray-500 mt-0.5">{task.description}</p>}
                           <p className="text-xs text-gray-500 mt-0.5">
                             {task.assignment_group_name || t('unassignedTask')}

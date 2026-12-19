@@ -357,7 +357,8 @@
       "reports": "Berichte",
       "cmdb": "CMDB",
       "catalogDesigner": "Katalogdesigner",
-      "knownErrors": "Known Errors"
+      "knownErrors": "Known Errors",
+      "changeTasks": "Change-Aufgaben"
     },
     "ess": {
       "home": "Startseite",
@@ -4110,7 +4111,8 @@
       "unassigned": "Unassigned",
       "tabs": {
         "incidents": "Incidents",
-        "requestTasks": "Request Tasks"
+        "requestTasks": "Request Tasks",
+        "changeTasks": "Change-Aufgaben"
       },
       "filters": {
         "allOpen": "All Open"
@@ -4425,6 +4427,46 @@
         "api": "API",
         "import": "Import"
       }
+    },
+    "changeTasks": {
+      "title": "Change-Aufgaben",
+      "description": "Offene Change-Aufgaben, die Ihnen oder Ihren Gruppen zugewiesen sind.",
+      "searchPlaceholder": "Nach Aufgabe, Change-Nummer oder Titel suchen...",
+      "empty": "Keine Change-Aufgaben entsprechen dieser Ansicht.",
+      "emptySearch": "Keine Change-Aufgaben zu \"{query}\"",
+      "loadFailed": "Change-Aufgaben konnten nicht geladen werden",
+      "unassigned": "Nicht zugewiesen",
+      "assignToMe": "Mir zuweisen",
+      "scopes": {
+        "assigned_to_me": "Meine",
+        "my_groups": "Meine Gruppen",
+        "all": "Alle"
+      },
+      "filters": {
+        "active": "Aktiv",
+        "all": "Alle"
+      },
+      "columns": {
+        "number": "Nummer",
+        "task": "Aufgabe",
+        "phase": "Phase",
+        "status": "Status",
+        "change": "Change",
+        "changeTitle": "Change-Titel",
+        "group": "Gruppe",
+        "assignedTo": "Zugewiesen an",
+        "updated": "Aktualisiert"
+      },
+      "detailTitle": "Change-Aufgabe",
+      "detailDescription": "Aufgabendetail",
+      "taskNotFound": "Change-Aufgabe nicht gefunden",
+      "taskNumber": "Aufgabe {number}",
+      "backToChangeTasks": "Zurück zu Change-Aufgaben",
+      "openChange": "Change öffnen",
+      "changeContext": "Change",
+      "changeStatus": "Change-Status",
+      "taskDetails": "Aufgabendetails",
+      "completed": "Abgeschlossen"
     }
   },
   "components": {
@@ -5052,6 +5094,10 @@
         "knownErrors": {
           "title": "Known Errors",
           "subtitle": "Known error database"
+        },
+        "changeTasks": {
+          "title": "Change-Aufgaben",
+          "subtitle": "Aufgaben an Ihren Changes"
         }
       }
     }

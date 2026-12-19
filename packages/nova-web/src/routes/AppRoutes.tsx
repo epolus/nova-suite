@@ -79,6 +79,8 @@ export default function AppRoutes() {
           <Route path="/problems/:id" element={<Lazy><Pages.ProblemDetail /></Lazy>} />
           <Route path="/known-errors" element={<Lazy><Pages.KnownErrorsPage /></Lazy>} />
           <Route path="/changes" element={<Lazy><Pages.ChangesPage /></Lazy>} />
+          <Route path="/change-tasks" element={<Lazy><Pages.ChangeTasksPage /></Lazy>} />
+          <Route path="/change-tasks/:taskId" element={<Lazy><Pages.ChangeTaskDetailPage /></Lazy>} />
           <Route path="/changes/new" element={<Lazy><Pages.ChangeDetailPage /></Lazy>} />
           <Route path="/changes/calendar" element={<Lazy><Pages.ChangeCalendarPage /></Lazy>} />
           <Route path="/assets" element={<Lazy><Pages.AssetsPage /></Lazy>} />
