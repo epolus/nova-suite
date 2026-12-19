@@ -1292,7 +1292,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.55', 'knowledge_outdated_versions'),
   ('v00.01.56', 'problem_status_cancelled'),
   ('v00.01.57', 'problem_management_gaps'),
-  ('v00.01.58', 'change_phase_tasks');
+  ('v00.01.58', 'change_phase_tasks'),
+  ('v00.01.59', 'ai_triage_category_id');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
