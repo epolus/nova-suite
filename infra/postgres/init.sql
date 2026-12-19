@@ -1084,6 +1084,7 @@ CREATE TABLE incident_ai_suggestions (
   incident_id         uuid NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
   tenant_id           uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   suggested_category  text,
+  suggested_category_id uuid REFERENCES incident_categories(id) ON DELETE SET NULL,
   suggested_impact    text CHECK (suggested_impact IS NULL OR suggested_impact IN ('low', 'medium', 'high')),
   suggested_urgency   text CHECK (suggested_urgency IS NULL OR suggested_urgency IN ('low', 'medium', 'high')),
   suggested_tags      text[] NOT NULL DEFAULT '{}',
@@ -1291,7 +1292,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.55', 'knowledge_outdated_versions'),
   ('v00.01.56', 'problem_status_cancelled'),
   ('v00.01.57', 'problem_management_gaps'),
-  ('v00.01.58', 'change_phase_tasks');
+  ('v00.01.58', 'change_phase_tasks'),
+  ('v00.01.59', 'ai_triage_category_id');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT

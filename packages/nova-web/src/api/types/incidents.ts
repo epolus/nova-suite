@@ -151,6 +151,7 @@ export interface IncidentAiSuggestion {
   incident_id: string;
   tenant_id: string;
   suggested_category: string | null;
+  suggested_category_id?: string | null;
   suggested_impact: string | null;
   suggested_urgency: string | null;
   suggested_tags: string[];
