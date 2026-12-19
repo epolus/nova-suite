@@ -80,6 +80,8 @@ export const majorIncidentListQuerySchema = paginationSchema.extend({
   sort_by: z.enum(['declared_major_at', 'title', 'status', 'priority', 'number']).optional(),
   sort_dir: z.enum(['asc', 'desc']).optional(),
   priority_lte: z.coerce.number().int().min(1).max(2).optional(),
+  participant_me: z.enum(['true', 'false']).optional(),
+  my_groups: z.enum(['true', 'false']).optional(),
 });
 
 export type CreateMajorIncidentInput = z.input<typeof createMajorIncidentSchema>;

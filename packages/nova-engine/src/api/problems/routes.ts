@@ -38,6 +38,7 @@ import {
   isProblemEnabledGroup,
   listProblemAssignmentGroups,
 } from './permissions';
+import { listProblemTaskQueue } from './task-queue';
 import {
   DEFAULT_RECURRENCE_THRESHOLD,
   DEFAULT_TITLE_SIMILARITY,
@@ -311,6 +312,18 @@ router.get(
       if (req.query.status) {
         conditions.push(`p.status = $${idx++}`);
         params.push(req.query.status);
+      } else if (req.query.assigned_to_me === 'true' || req.query.my_groups === 'true' || req.query.open === 'true') {
+        conditions.push(`p.status NOT IN ('resolved', 'closed', 'cancelled')`);
+      }
+      if (req.query.assigned_to_me === 'true') {
+        conditions.push(`p.assigned_to = $${idx++}`);
+        params.push(req.user!.id);
+      }
+      if (req.query.my_groups === 'true') {
+        conditions.push(
+          `p.assignment_group_id IN (SELECT group_id FROM assignment_group_members WHERE user_id = $${idx++})`,
+        );
+        params.push(req.user!.id);
       }
       if (req.query.priority) {
         conditions.push(`p.priority = $${idx++}`);
@@ -354,6 +367,7 @@ router.get(
         assigned_to_name: 'u.display_name',
         created_at: 'p.created_at',
         updated_at: 'p.updated_at',
+        sla_due_at: 'p.sla_due_at',
       };
       const sortCol = allowedSortCols[String(req.query.sort_by || '')];
       const sortDir = sqlSortDirection(req.query.sort_dir);
@@ -469,6 +483,28 @@ router.get('/nav', async (req: Request, res: Response, next: NextFunction) => {
     next(err);
   }
 });
+
+router.get(
+  '/tasks',
+  validateQuery(paginationSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const client = getRequestClient(req);
+      const page = Number(req.query.page) || 1;
+      const limit = Number(req.query.limit) || 20;
+      const result = await listProblemTaskQueue(
+        client,
+        req.user!.id,
+        req.query as Record<string, unknown>,
+        page,
+        limit,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 router.get('/known-errors', async (req: Request, res: Response, next: NextFunction) => {
   try {

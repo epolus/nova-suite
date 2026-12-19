@@ -35,6 +35,7 @@ const CHANGE_SORT_COLS: Record<string, string> = {
   risk_level: 'c.risk_level',
   priority: 'c.priority',
   scheduled_start: 'c.scheduled_start',
+  sla_due_at: 'c.sla_due_at',
   updated_at: 'c.updated_at',
   created_at: 'c.created_at',
 };
@@ -75,6 +76,26 @@ export function buildChangeListFilters(
     idx++;
   }
   if (query.status) { conditions.push(`c.status = $${idx++}::change_status_enum`); params.push(query.status); }
+  else if (query.status_not_in) {
+    const excluded = String(query.status_not_in).split(',').map((s) => s.trim()).filter(Boolean);
+    if (excluded.length > 0) {
+      const placeholders = excluded.map(() => `$${idx++}::change_status_enum`);
+      conditions.push(`c.status NOT IN (${placeholders.join(', ')})`);
+      params.push(...excluded);
+    }
+  } else if (query.assigned_to_me === 'true' || query.my_groups === 'true' || query.open === 'true') {
+    conditions.push(`c.status NOT IN ('closed'::change_status_enum, 'cancelled'::change_status_enum, 'rejected'::change_status_enum)`);
+  }
+  if (query.assigned_to_me === 'true') {
+    conditions.push(`c.assigned_to = $${idx++}`);
+    params.push(user.id);
+  }
+  if (query.my_groups === 'true') {
+    conditions.push(
+      `c.assignment_group_id IN (SELECT group_id FROM assignment_group_members WHERE user_id = $${idx++})`,
+    );
+    params.push(user.id);
+  }
   if (query.stage) { conditions.push(`c.stage = $${idx++}::change_stage_enum`); params.push(query.stage); }
   if (query.risk_level) { conditions.push(`c.risk_level = $${idx++}::change_risk_enum`); params.push(query.risk_level); }
   if (query.change_type_id) { conditions.push(`c.change_type_id = $${idx++}`); params.push(query.change_type_id); }

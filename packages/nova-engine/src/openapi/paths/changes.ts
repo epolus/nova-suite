@@ -118,7 +118,16 @@ export function registerChangePaths(registry: OpenAPIRegistry): void {
 
   registerOp(registry, 'get', '/changes', 'Changes', 'List changes', {
     200: { description: 'Paginated changes' },
-  }, { query: paginationSchema });
+  }, { query: paginationSchema.merge(z.object({
+    assigned_to_me: z.enum(['true', 'false']).optional(),
+    my_groups: z.enum(['true', 'false']).optional(),
+    open: z.enum(['true', 'false']).optional(),
+    status: z.string().optional(),
+    status_not_in: z.string().optional(),
+    search: z.string().optional(),
+    sort_by: z.string().optional(),
+    sort_dir: z.enum(['asc', 'desc']).optional(),
+  }).partial()).loose() });
 
   registerOp(registry, 'get', '/changes/stats', 'Changes', 'Change dashboard stats', {
     200: { description: 'Stats' },
@@ -174,7 +183,14 @@ export function registerChangePaths(registry: OpenAPIRegistry): void {
 
   registerOp(registry, 'get', '/changes/tasks', 'Changes', 'List change tasks across changes', {
     200: { description: 'Change task queue' },
-  }, { query: paginationSchema });
+  }, { query: paginationSchema.merge(z.object({
+    assigned_to_me: z.enum(['true', 'false']).optional(),
+    my_groups: z.enum(['true', 'false']).optional(),
+    status: z.string().optional(),
+    search: z.string().optional(),
+    sort_by: z.string().optional(),
+    sort_dir: z.enum(['asc', 'desc']).optional(),
+  }).partial()).loose() });
 
   registerOp(registry, 'get', '/changes/tasks/{taskId}', 'Changes', 'Get a change task', {
     200: { description: 'Change task' },

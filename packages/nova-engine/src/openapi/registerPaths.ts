@@ -62,6 +62,7 @@ import { registerEmailTemplatePaths } from './paths/emailTemplates';
 import { registerWebhookPaths } from './paths/webhooks';
 import { registerAdminPaths } from './paths/admin';
 import { registerWorkbenchPaths } from './paths/workbench';
+import { registerTodoPaths } from './paths/todo';
 
 const uuidParam = z.object({ id: uuidSchema });
 
@@ -691,4 +692,5 @@ export function registerApiPaths(registry: OpenAPIRegistry): void {
   registerWebhookPaths(registry);
   registerAdminPaths(registry);
   registerWorkbenchPaths(registry);
+  registerTodoPaths(registry);
 }

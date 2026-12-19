@@ -84,7 +84,7 @@ export function AssignedToMeStatWidget(_props: DashboardWidgetProps) {
       value={value}
       accent="emerald"
       icon={<DashboardIcons.queue className="size-5" />}
-      link="/incidents?assigned_to_me=true"
+      link="/my-todo"
       hint={t('assignedHint')}
     />
   );

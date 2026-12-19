@@ -5,6 +5,7 @@
 
 import { Router, Request, Response, NextFunction } from 'express';
 import { authenticate, setTenantRLS, releaseTenantClient, getRequestClient } from '../../middleware/auth';
+import { countPendingApprovals } from './pending';
 
 const router = Router();
 router.use(authenticate, setTenantRLS, releaseTenantClient);
@@ -13,67 +14,10 @@ router.use(authenticate, setTenantRLS, releaseTenantClient);
 router.get('/pending-count', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
-    const result = await client.query(`
-      SELECT (
-        -- Change approvals directly assigned to user
-        (SELECT COUNT(*) FROM change_approvals
-         WHERE tenant_id = current_tenant_id()
-           AND approver_user_id = current_user_id()
-           AND status = 'pending')
-        +
-        -- Change approvals via group membership
-        (SELECT COUNT(*) FROM change_approvals ca
-         JOIN assignment_group_members agm
-           ON agm.group_id = ca.approver_group_id
-          AND agm.tenant_id = current_tenant_id()
-          AND agm.user_id = current_user_id()
-         WHERE ca.tenant_id = current_tenant_id()
-           AND ca.status = 'pending'
-           AND ca.approver_user_id IS NULL)
-        +
-        -- KB article approvals via group membership
-        (SELECT COUNT(*) FROM kb_article_approvals kaa
-         JOIN assignment_group_members agm
-           ON agm.group_id = kaa.assignment_group_id
-          AND agm.tenant_id = current_tenant_id()
-          AND agm.user_id = current_user_id()
-         WHERE kaa.tenant_id = current_tenant_id()
-           AND kaa.status = 'pending')
-        +
-        -- Request approval tasks assigned to the user (e.g. group_manager mode)
-        (SELECT COUNT(*) FROM request_tasks rt
-         WHERE rt.tenant_id = current_tenant_id()
-           AND rt.task_type = 'approval'
-           AND rt.status = 'in_progress'
-           AND rt.assigned_to = current_user_id())
-        +
-        -- Request approval tasks (manager approval; subject = COALESCE(requested_for, requester_id))
-        (SELECT COUNT(*) FROM request_tasks rt
-         JOIN requests r ON r.id = rt.request_id
-                       AND r.tenant_id = current_tenant_id()
-         JOIN users subject_u ON subject_u.id = COALESCE(r.requested_for, r.requester_id)
-         WHERE rt.tenant_id = current_tenant_id()
-           AND rt.task_type = 'approval'
-           AND rt.status = 'in_progress'
-           AND rt.assigned_to IS NULL
-           AND rt.assigned_group_id IS NULL
-           AND subject_u.manager_id = current_user_id()
-           AND COALESCE(r.requested_for, r.requester_id) <> current_user_id())
-        +
-        -- Request approval tasks (group approval)
-        (SELECT COUNT(*) FROM request_tasks rt
-         JOIN assignment_group_members agm
-           ON agm.group_id = rt.assigned_group_id
-          AND agm.tenant_id = current_tenant_id()
-          AND agm.user_id = current_user_id()
-         WHERE rt.tenant_id = current_tenant_id()
-           AND rt.task_type = 'approval'
-           AND rt.status = 'in_progress'
-           AND rt.assigned_group_id IS NOT NULL
-           AND (rt.assigned_to IS NULL OR rt.assigned_to = current_user_id()))
-      )::int AS count
-    `);
-    res.json({ count: Number(result.rows[0]?.count ?? 0) });
+    const count = await countPendingApprovals(client, {
+      groupOnly: req.query.scope === 'group',
+    });
+    res.json({ count });
   } catch (err) {
     next(err);
   }
@@ -83,8 +27,9 @@ router.get('/pending-count', async (req: Request, res: Response, next: NextFunct
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
+    const groupOnly = req.query.scope === 'group';
     const result = await client.query(`
-      -- Change approvals (direct)
+      ${groupOnly ? '' : `-- Change approvals (direct)
       SELECT
         'change'::text        AS type,
         ca.id::text           AS approval_id,
@@ -100,7 +45,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         AND ca.approver_user_id = current_user_id()
         AND ca.status = 'pending'
 
-      UNION ALL
+      UNION ALL`}
 
       -- Change approvals (via group)
       SELECT
@@ -142,8 +87,13 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
        AND agm.user_id = current_user_id()
       WHERE kaa.tenant_id = current_tenant_id()
         AND kaa.status = 'pending'
+        AND kaa.step_order = (
+          SELECT MIN(step_order) FROM kb_article_approvals pending
+          WHERE pending.article_id = kaa.article_id
+            AND pending.status = 'pending'
+        )
 
-      UNION ALL
+      ${groupOnly ? '' : `UNION ALL
 
       -- Request approval tasks assigned to the user (e.g. group_manager mode)
       SELECT
@@ -185,7 +135,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         AND rt.assigned_to IS NULL
         AND rt.assigned_group_id IS NULL
         AND subject_u.manager_id = current_user_id()
-        AND COALESCE(r.requested_for, r.requester_id) <> current_user_id()
+        AND COALESCE(r.requested_for, r.requester_id) <> current_user_id()`}
 
       UNION ALL
 

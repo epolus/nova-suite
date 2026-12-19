@@ -47,6 +47,7 @@ export const openApiSpec: OpenAPIObject = generator.generateDocument({
     { name: 'Notifications', description: 'In-app notification inbox' },
     { name: 'Search', description: 'Global fuzzy search' },
     { name: 'Approvals', description: 'Pending approvals for the current user' },
+    { name: 'Todo', description: 'Personal and group work-queue summaries' },
     { name: 'Settings', description: 'Tenant branding, theme, and cache metrics' },
     { name: 'Attachments', description: 'Entity file attachments' },
     { name: 'Work logs', description: 'Time worked against ITSM entities' },

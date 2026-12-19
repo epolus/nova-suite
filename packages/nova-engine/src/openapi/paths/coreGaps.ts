@@ -128,7 +128,15 @@ export function registerCoreGaps(registry: OpenAPIRegistry): void {
 
   registerOp(registry, 'get', '/requests/tasks', 'Requests', 'List fulfillment tasks across requests', {
     200: { description: 'Paginated tasks' },
-  }, { query: paginationSchema });
+  }, { query: paginationSchema.merge(z.object({
+    assigned_to_me: z.enum(['true', 'false']).optional(),
+    my_groups: z.enum(['true', 'false']).optional(),
+    exclude_approvals: z.enum(['true', 'false']).optional(),
+    status: z.string().optional(),
+    search: z.string().optional(),
+    sort_by: z.string().optional(),
+    sort_dir: z.enum(['asc', 'desc']).optional(),
+  }).partial()).loose() });
 
   registerOp(registry, 'get', '/requests/tasks/{taskId}', 'Requests', 'Get a request task', {
     200: { description: 'Task details' },

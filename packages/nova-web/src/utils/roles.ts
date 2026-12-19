@@ -85,6 +85,14 @@ export function hasChangeRole(roles: RoleList): boolean {
   return hasAnyRole(roles, ['admin', 'fulfiller', 'change_manager']);
 }
 
+export function hasProblemRole(roles: RoleList): boolean {
+  return hasAnyRole(roles, ['admin', 'fulfiller', 'problem', 'problem_manager']);
+}
+
+export function canReadReleases(roles: RoleList): boolean {
+  return hasAnyRole(roles, ['admin', 'fulfiller', 'change_manager', 'incident_manager', 'major_incident_manager']);
+}
+
 export function hasKnowledgeRole(roles: RoleList): boolean {
   return hasAnyRole(roles, ['admin', 'knowledge']);
 }

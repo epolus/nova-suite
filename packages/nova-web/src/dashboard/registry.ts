@@ -118,7 +118,7 @@ const WIDGET_DEFINITIONS: DashboardWidgetDefinition[] = [
     minW: 4, maxW: 12, minH: 4, maxH: 12,
     defaultSize: { w: 6, h: 6 },
     requiredRoles: ['admin', 'fulfiller'],
-    viewAllLink: '/incidents?assigned_to_me=true',
+    viewAllLink: '/my-todo',
     component: lazy(() => import('./widgets/MyQueueWidget')),
   },
   {

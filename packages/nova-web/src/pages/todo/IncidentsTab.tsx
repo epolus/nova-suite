@@ -22,7 +22,7 @@ import IncidentBulkBar from '../incidents/IncidentBulkBar';
 import { TODO_INCIDENT_STATUS_OPTIONS } from './todoListConfig';
 import type { TodoScopeConfig } from './todoConfig';
 
-export function IncidentsTab({ config }: { config: TodoScopeConfig }) {
+export function IncidentsTab({ config, onChanged }: { config: TodoScopeConfig; onChanged?: () => void }) {
   const tTodo = useTranslations('pages.todo');
   const tList = useTranslations('common.list');
   const tTable = useTranslations('common.table');
@@ -63,7 +63,7 @@ export function IncidentsTab({ config }: { config: TodoScopeConfig }) {
   });
 
   const navigate = useNavigate();
-  const { exporting, exportCsv } = useCsvExport('my-groups-incidents');
+  const { exporting, exportCsv } = useCsvExport(config.scope === 'me' ? 'my-todo-incidents' : 'my-groups-incidents');
 
   const statusFilter = params.filters.status || '';
   const emptyMessage = config.scope === 'me' ? tTodo('emptyMe') : tTodo('emptyGroup');
@@ -75,19 +75,19 @@ export function IncidentsTab({ config }: { config: TodoScopeConfig }) {
     if (params.sort) {
       lp.sort_by = params.sort === 'sla' ? 'sla_due_at' : params.sort;
       lp.sort_dir = params.dir;
+    } else {
+      lp.sort_by = 'sla_due_at';
+      lp.sort_dir = 'asc';
+    }
+    for (const [col, val] of Object.entries(params.columnFilters)) {
+      if (val) lp[`cf.${col}`] = val;
     }
     return lp;
-  }, [config.incidentFilter, statusFilter, params.search, params.sort, params.dir]);
+  }, [config.incidentFilter, statusFilter, params.search, params.sort, params.dir, params.columnFilters]);
 
-  const apiParams = useMemo(() => {
-    const p = getListParams();
-    for (const [col, val] of Object.entries(params.columnFilters)) {
-      if (val) p[`cf.${col}`] = val;
-    }
-    return p;
-  }, [getListParams, params.columnFilters]);
+  const apiParams = useMemo(() => getListParams(), [getListParams]);
 
-  const { data: listResult, isLoading: loading, isFetching } = useIncidentsList(apiParams, params.page);
+  const { data: listResult, isLoading: loading, isFetching, isError, refetch } = useIncidentsList(apiParams, params.page);
   const data: Incident[] = listResult?.incidents ?? [];
   const pagination = listResult?.pagination ?? null;
   const selectionKey = `${params.page}|${isFetching}|${JSON.stringify(apiParams)}`;
@@ -145,9 +145,14 @@ export function IncidentsTab({ config }: { config: TodoScopeConfig }) {
         </div>
       </div>
 
-      {isAgent && <IncidentBulkBar selectedIds={selectedIds} onClear={() => setSelectedIds([])} />}
+      {isAgent && <IncidentBulkBar selectedIds={selectedIds} onClear={() => { setSelectedIds([]); onChanged?.(); }} />}
 
-      {loading ? (
+      {isError ? (
+        <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+          {tTodo('loadFailed')}
+          <button type="button" className="ml-3 underline" onClick={() => void refetch()}>{tTodo('retry')}</button>
+        </div>
+      ) : loading ? (
         <Spinner />
       ) : (
         <DataTable

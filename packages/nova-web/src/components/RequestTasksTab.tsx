@@ -12,6 +12,7 @@ import DataTable, { type DataColumnDef } from './DataTable';
 import { useListParams } from '../hooks/useListParams';
 import { formatDate, formatDateTime } from '../utils/dateTime';
 import RequestTaskCancelDialog from './RequestTaskCancelDialog';
+import { useStatusLabel } from '../i18n/hooks';
 
 const STATUS_OPTIONS = ['', 'pending', 'in_progress', 'completed', 'skipped', 'cancelled', 'rejected'];
 
@@ -27,26 +28,31 @@ const TYPE_COLORS: Record<string, string> = {
 };
 
 interface Props {
-  filterKey: 'assigned_to_me' | 'my_groups' | 'assigned_to_me_in_my_groups';
+  filterKey?: 'assigned_to_me' | 'my_groups' | 'assigned_to_me_in_my_groups';
+  filter?: Record<string, string>;
+  storageKey?: string;
+  onChanged?: () => void;
 }
 
-export default function RequestTasksTab({ filterKey }: Props) {
+export default function RequestTasksTab({ filterKey, filter, storageKey = 'request_tasks', onChanged }: Props) {
   const t = useTranslations('components.requestTasksTab');
   const tRequests = useTranslations('pages.requests');
   const tActions = useTranslations('common.actions');
   const tTable = useTranslations('common.table');
+  const statusLabel = useStatusLabel();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { params, setSearch, setSort, setCols, setPage, setFilter } = useListParams({
     defaultCols: DEFAULT_COLS,
     filterKeys: ['status'],
     prefix: 'rt_',
-    storageKey: 'request_tasks',
+    storageKey,
   });
 
   const [data, setData] = useState<RequestTaskListItem[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [cancelTask, setCancelTask] = useState<RequestTaskListItem | null>(null);
   const [cancelReason, setCancelReason] = useState('');
@@ -54,7 +60,7 @@ export default function RequestTasksTab({ filterKey }: Props) {
   const [refreshNonce, setRefreshNonce] = useState(0);
 
   const statusFilter = params.filters.status || '';
-  const fetchKey = `${filterKey}|${params.page}|${statusFilter}|${params.search}|${params.sort}|${params.dir}|${refreshNonce}`;
+  const fetchKey = `${filterKey}|${JSON.stringify(filter)}|${params.page}|${statusFilter}|${params.search}|${params.sort}|${params.dir}|${refreshNonce}`;
   const [prevFetchKey, setPrevFetchKey] = useState(fetchKey);
   if (fetchKey !== prevFetchKey) {
     setPrevFetchKey(fetchKey);
@@ -63,9 +69,13 @@ export default function RequestTasksTab({ filterKey }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    const apiParams: Record<string, string> = filterKey === 'assigned_to_me_in_my_groups'
-      ? { assigned_to_me: 'true', my_groups: 'true' }
-      : { [filterKey]: 'true' };
+    const apiParams: Record<string, string> = filter
+      ? { ...filter }
+      : filterKey === 'assigned_to_me_in_my_groups'
+        ? { assigned_to_me: 'true', my_groups: 'true' }
+        : filterKey
+          ? { [filterKey]: 'true' }
+          : {};
     if (statusFilter) apiParams.status = statusFilter;
     if (params.search) apiParams.search = params.search;
     if (params.sort) {
@@ -76,10 +86,15 @@ export default function RequestTasksTab({ filterKey }: Props) {
       if (cancelled) return;
       setData(res.tasks);
       setPagination(res.pagination);
+      setError('');
+      setLoading(false);
+    }).catch((err: unknown) => {
+      if (cancelled) return;
+      setError(err instanceof Error ? err.message : tRequests('loadTaskFailed'));
       setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [fetchKey, filterKey, params.page, statusFilter, params.search, params.sort, params.dir]);
+  }, [fetchKey, filterKey, filter, params.page, statusFilter, params.search, params.sort, params.dir, tRequests]);
 
   const fetchTasks = useCallback(() => {
     setRefreshNonce((n) => n + 1);
@@ -93,24 +108,26 @@ export default function RequestTasksTab({ filterKey }: Props) {
       setCancelTask(null);
       setCancelReason('');
       fetchTasks();
+      onChanged?.();
     } catch (err) {
       setCancelError(err instanceof Error ? err.message : tRequests('loadTaskFailed'));
     } finally {
       setActionLoadingId(null);
     }
-  }, [fetchTasks, tRequests]);
+  }, [fetchTasks, onChanged, tRequests]);
 
   const handleAssign = useCallback(async (task: RequestTaskListItem) => {
     setActionLoadingId(task.id);
     try {
       await requestsApi.assignTask(task.request_id, task.id);
       fetchTasks();
+      onChanged?.();
     } catch (err) {
       console.error(err);
     } finally {
       setActionLoadingId(null);
     }
-  }, [fetchTasks]);
+  }, [fetchTasks, onChanged]);
 
   const columns = useMemo((): DataColumnDef<RequestTaskListItem>[] => [
     {
@@ -311,12 +328,15 @@ export default function RequestTasksTab({ filterKey }: Props) {
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >
-              {s === '' ? t('active') : s.replace(/_/g, ' ')}
+              {s === '' ? t('active') : statusLabel(s)}
             </button>
           ))}
         </div>
       </div>
 
+      {error && (
+        <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
+      )}
       {loading ? (
         <Spinner />
       ) : (

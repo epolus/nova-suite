@@ -4100,22 +4100,54 @@
       }
     },
     "todo": {
-      "title": "My Todo",
-      "groupsTitle": "My Groups",
-      "description": "Work items assigned to you that need attention.",
-      "groupsDescription": "Work items assigned to your assignment groups.",
-      "searchPlaceholder": "Search by number, title, description...",
-      "emptySearch": "No incidents matching \"{query}\"",
-      "emptyMe": "No open incidents assigned to you.",
-      "emptyGroup": "No open incidents in your groups.",
-      "unassigned": "Unassigned",
+      "title": "Ma Todo",
+      "groupsTitle": "Mes groupes",
+      "description": "Éléments de travail qui vous sont assignés et nécessitent une action.",
+      "groupsDescription": "Éléments de travail assignés à vos groupes d'affectation.",
+      "searchPlaceholder": "Rechercher par numéro, titre, description...",
+      "emptySearch": "Aucun incident correspondant à \"{query}\"",
+      "emptySearchGeneric": "Aucun élément correspondant à \"{query}\"",
+      "emptyMe": "Aucun incident ouvert ne vous est assigné.",
+      "emptyGroup": "Aucun incident ouvert dans vos groupes.",
+      "emptyChangesMe": "Aucun changement ouvert ne vous est assigné.",
+      "emptyChangesGroup": "Aucun changement ouvert dans vos groupes.",
+      "emptyApprovalsMe": "Aucune approbation ne vous attend.",
+      "emptyApprovalsGroup": "Aucune approbation de groupe en attente.",
+      "emptyProblemsMe": "Aucun problème ouvert ne vous est assigné.",
+      "emptyProblemsGroup": "Aucun problème ouvert dans vos groupes.",
+      "emptyProblemTasksMe": "Aucune tâche de problème ouverte ne vous est assignée.",
+      "emptyProblemTasksGroup": "Aucune tâche de problème ouverte dans vos groupes.",
+      "emptyMajorMe": "Aucun incident majeur ouvert dont vous êtes participant.",
+      "emptyMajorGroup": "Aucun incident majeur ouvert assigné à vos groupes.",
+      "emptyImprovements": "Aucune amélioration ouverte dont vous êtes responsable.",
+      "emptyReleases": "Aucune release ouverte dont vous êtes responsable.",
+      "allCaughtUp": "Tout est à jour",
+      "allCaughtUpHint": "Rien dans votre file n'exige d'attention pour le moment.",
+      "loadFailed": "Impossible de charger cette file.",
+      "retry": "Réessayer",
+      "waitingSince": "En attente depuis {date}",
+      "unassigned": "Non assigné",
       "tabs": {
         "incidents": "Incidents",
-        "requestTasks": "Request Tasks",
-        "changeTasks": "Tâches de changement"
+        "requestTasks": "Tâches de demande",
+        "changes": "Changements",
+        "changeTasks": "Tâches de changement",
+        "approvals": "Approbations",
+        "problems": "Problèmes",
+        "problemTasks": "Tâches de problème",
+        "majorIncidents": "Incidents majeurs",
+        "improvements": "Améliorations",
+        "releases": "Releases"
+      },
+      "columns": {
+        "sla": "SLA",
+        "due": "Échéance",
+        "scheduled": "Planifié",
+        "problem": "Problème",
+        "declared": "Déclaré"
       },
       "filters": {
-        "allOpen": "All Open"
+        "allOpen": "Tous ouverts"
       }
     },
     "reports": {
@@ -4877,7 +4909,7 @@
         },
         "myGroups": {
           "title": "My Groups",
-          "subtitle": "Incidents from my groups"
+          "subtitle": "Travail dans mes groupes"
         },
         "catalog": {
           "title": "Service Catalog",
