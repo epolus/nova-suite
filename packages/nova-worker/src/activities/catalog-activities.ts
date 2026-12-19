@@ -7,6 +7,7 @@ import {
 } from '@nova-suite/shared';
 import { withTenantContext } from '../db';
 import { dispatchConfiguredNotifications } from './notification-activities';
+import { loadUserLocale, renderLocalizedSystemNotice } from './notification-locale';
 
 export interface TaskDefinition {
   id: string | null;
@@ -287,6 +288,7 @@ export async function activateTaskGroup(
       const taskType = row.task_type as string | null;
       if (!assignedTo || taskType !== 'approval') continue;
       const taskName = (row.name as string | null) || 'Approval';
+      const locale = await loadUserLocale(client, assignedTo);
       await client.query(
         `INSERT INTO notifications (
            tenant_id, user_id, type, title, body, entity_type, entity_id
@@ -294,8 +296,8 @@ export async function activateTaskGroup(
         [
           tenantId,
           assignedTo,
-          `${requestNumber}: approval required`,
-          `Please review task "${taskName}".`,
+          renderLocalizedSystemNotice('catalog.approval_required', locale, { number: requestNumber }),
+          renderLocalizedSystemNotice('catalog.approval_required_body', locale, { task: taskName }),
           requestId,
         ],
       );

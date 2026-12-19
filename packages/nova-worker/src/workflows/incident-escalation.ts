@@ -1,8 +1,22 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { continueAsNew, proxyActivities, sleep, defineSignal, setHandler, condition, workflowInfo } from '@temporalio/workflow';
+import { continueAsNew, proxyActivities, sleep, defineSignal, setHandler, condition, workflowInfo, patched } from '@temporalio/workflow';
 
 import type * as activities from '../activities';
 import { warningAtMs } from './sla-warning';
+import { WORKFLOW_PATCHES } from './patches';
+
+type LocalizedNotificationMessage = string | {
+  key: string;
+  vars?: Record<string, string>;
+  extra?: LocalizedNotificationMessage;
+};
+
+function localizedNotice(
+  localized: LocalizedNotificationMessage,
+  english: string,
+): LocalizedNotificationMessage {
+  return patched(WORKFLOW_PATCHES.incidentEscalationLocalizedNotices) ? localized : english;
+}
 
 const {
   getIncident,
@@ -159,7 +173,10 @@ export async function incidentEscalation(input: EscalationInput): Promise<string
       await sendNotification(
         input.incidentId,
         input.tenantId,
-        `URGENT: ${postBreachCheck.number} remains unresolved 30 minutes after resolution SLA breach.`,
+        localizedNotice(
+          { key: 'sla.post_breach_unresolved', vars: { number: postBreachCheck.number } },
+          `URGENT: ${postBreachCheck.number} remains unresolved 30 minutes after resolution SLA breach.`,
+        ),
       );
     }
     return 'breached';
@@ -184,7 +201,14 @@ async function handleWarning(
   if (!claimed) return;
 
   const label = kind === 'response' ? 'Response' : 'Resolution';
-  const message = `${label} SLA warning: ${incident.number} "${incident.title}" is approaching its ${kind} due time.`;
+  const english = `${label} SLA warning: ${incident.number} "${incident.title}" is approaching its ${kind} due time.`;
+  const message = localizedNotice(
+    {
+      key: kind === 'response' ? 'sla.response_warning' : 'sla.resolution_warning',
+      vars: { number: incident.number, title: incident.title },
+    },
+    english,
+  );
 
   if (incident.slaDefinitionId) {
     await applySlaActions(input.incidentId, input.tenantId, incident.onWarning, message, 'warn');
@@ -197,7 +221,10 @@ async function handleWarning(
       await sendNotification(
         input.incidentId,
         input.tenantId,
-        `Resolution SLA warning: ${incident.number} auto-assigned.`,
+        localizedNotice(
+          { key: 'sla.resolution_warning_auto_assigned', vars: { number: incident.number } },
+          `Resolution SLA warning: ${incident.number} auto-assigned.`,
+        ),
       );
     }
   }
@@ -229,7 +256,11 @@ async function handleBreach(
   if (!claimed) return;
 
   if (kind === 'response') {
-    const message = `Response SLA BREACHED: ${incident.number} "${incident.title}".`;
+    const english = `Response SLA BREACHED: ${incident.number} "${incident.title}".`;
+    const message = localizedNotice(
+      { key: 'sla.response_breach', vars: { number: incident.number, title: incident.title } },
+      english,
+    );
     if (incident.slaDefinitionId) {
       await applyConfiguredBreach(input, incident, message);
       return;
@@ -238,7 +269,11 @@ async function handleBreach(
     return;
   }
 
-  const message = `Resolution SLA BREACHED: ${incident.number} "${incident.title}".`;
+  const englishBreach = `Resolution SLA BREACHED: ${incident.number} "${incident.title}".`;
+  const message = localizedNotice(
+    { key: 'sla.resolution_breach', vars: { number: incident.number, title: incident.title } },
+    englishBreach,
+  );
   if (incident.slaDefinitionId) {
     await applyConfiguredBreach(input, incident, message);
     return;
@@ -253,14 +288,16 @@ async function handleBreach(
   await sendNotification(
     input.incidentId,
     input.tenantId,
-    `${message} Priority escalated to P${escalatedTo}.`,
+    typeof message === 'string'
+      ? `${message} Priority escalated to P${escalatedTo}.`
+      : { ...message, extra: { key: 'sla.priority_escalated', vars: { priority: String(escalatedTo) } } },
   );
 }
 
 async function applyConfiguredBreach(
   input: EscalationInput,
   incident: NonNullable<Awaited<ReturnType<typeof getIncident>>>,
-  message: string,
+  message: LocalizedNotificationMessage,
 ): Promise<void> {
   const actions = incident.onBreach;
   let text = message;
@@ -270,7 +307,9 @@ async function applyConfiguredBreach(
     const escalatedTo = Math.max(1, priority - 1);
     if (escalatedTo < priority) {
       await escalateIncident(input.incidentId, input.tenantId, escalatedTo);
-      text = `${message} Priority escalated to P${escalatedTo}.`;
+      text = typeof message === 'string'
+        ? `${message} Priority escalated to P${escalatedTo}.`
+        : { ...message, extra: { key: 'sla.priority_escalated', vars: { priority: String(escalatedTo) } } };
     }
   }
   await applySlaActions(input.incidentId, input.tenantId, actions, text, 'breach');

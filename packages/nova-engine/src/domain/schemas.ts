@@ -270,8 +270,23 @@ export const configPackageNotificationRuleSchema = z.object({
   templates: z.array(configPackageNotificationRuleTemplateSchema).min(1),
   title_template: z.string().min(1).optional(),
   body_template: z.string().nullable().optional(),
+  email_footer_mode: z.enum(['tenant_default', 'none', 'specific']).default('tenant_default'),
+  email_footer_name: z.string().min(1).max(255).nullable().optional(),
   is_active: z.boolean().default(true),
   sort_order: z.number().int().default(100),
+});
+
+export const configPackageNotificationFooterTemplateSchema = z.object({
+  locale: z.string().regex(/^[a-z]{2}(?:-[a-z]{2})?$/),
+  body_text: z.string().nullable().optional(),
+  body_html: z.string().nullable().optional(),
+});
+
+export const configPackageNotificationFooterSchema = z.object({
+  name: z.string().min(1).max(255),
+  is_default: z.boolean().default(false),
+  is_active: z.boolean().default(true),
+  templates: z.array(configPackageNotificationFooterTemplateSchema).min(1),
 });
 
 export const configPackageDataSourceSchema = z.object({
@@ -315,7 +330,8 @@ export const configPackageBundleSchema = z.object({
     }).default({ categories: [], fulfillment_models: [], service_items: [] }),
     notifications: z.object({
       rules: z.array(configPackageNotificationRuleSchema).default([]),
-    }).default({ rules: [] }),
+      footers: z.array(configPackageNotificationFooterSchema).default([]),
+    }).default({ rules: [], footers: [] }),
     data_sources: z.object({
       sources: z.array(configPackageDataSourceSchema).default([]),
     }).default({ sources: [] }),
@@ -324,7 +340,7 @@ export const configPackageBundleSchema = z.object({
     }).default({ definitions: [] }),
   }).default({
     catalog: { categories: [], fulfillment_models: [], service_items: [] },
-    notifications: { rules: [] },
+    notifications: { rules: [], footers: [] },
     data_sources: { sources: [] },
     workflows: { definitions: [] },
   }),

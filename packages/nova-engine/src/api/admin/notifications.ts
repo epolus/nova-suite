@@ -3,9 +3,12 @@
 
 import { Router, Request, Response, NextFunction } from 'express';
 import { db } from '../../data/db';
+import { getRequestClient } from '../../middleware/auth';
 import { AppError } from '../../middleware/errorHandler';
 import { startNotificationDispatch } from '../../temporal/workflows';
 import { assertPublicHttpUrl, postChatWebhook, UnsafeHttpUrlError } from '@nova-suite/shared/node';
+import type { EmailFooterMode } from '@nova-suite/shared';
+import { normalizeFooterMode, normalizeFooterTemplates, type NotificationFooterTemplateInput } from '../../notifications/footer-admin';
 
 const router = Router();
 
@@ -44,6 +47,50 @@ function blankToNull(raw: unknown): string | null {
   if (raw == null) return null;
   const value = String(raw).trim();
   return value || null;
+}
+
+async function assertFooterSelection(
+  tenantId: string,
+  mode: EmailFooterMode,
+  footerId: string | null,
+): Promise<string | null> {
+  if (mode !== 'specific') return null;
+  if (!footerId) throw new AppError(400, 'email_footer_id is required when email_footer_mode is specific');
+  const footer = await db.getOne<{ id: string }>(
+    'SELECT id FROM notification_email_footers WHERE id = $1 AND tenant_id = $2',
+    [footerId, tenantId],
+  );
+  if (!footer) throw new AppError(400, 'email footer not found');
+  return footer.id;
+}
+
+async function upsertFooterTemplates(
+  tenantId: string,
+  footerId: string,
+  templates: NotificationFooterTemplateInput[],
+): Promise<void> {
+  await db.query(
+    `DELETE FROM notification_email_footer_templates
+     WHERE tenant_id = $1 AND footer_id = $2`,
+    [tenantId, footerId],
+  );
+  for (const template of templates) {
+    await db.query(
+      `INSERT INTO notification_email_footer_templates (
+        tenant_id, footer_id, locale, body_text, body_html
+      ) VALUES ($1, $2, $3, $4, $5)`,
+      [tenantId, footerId, template.locale, template.body_text, template.body_html],
+    );
+  }
+}
+
+async function clearOtherDefaultFooters(tenantId: string, footerId: string): Promise<void> {
+  await db.query(
+    `UPDATE notification_email_footers
+     SET is_default = false, updated_at = now()
+     WHERE tenant_id = $1 AND id <> $2 AND is_default = true`,
+    [tenantId, footerId],
+  );
 }
 
 const WEBHOOK_PUBLIC_COLUMNS = `id, channel, name, webhook_url, reply_channel_id,
@@ -174,6 +221,7 @@ router.post('/notification-rules', async (req: Request, res: Response, next: Nex
     const {
       name, description, entity_type, trigger_key, recipient_type,
       recipient_user_id, recipient_group_id, title_template, body_template, sort_order, channels, templates,
+      email_footer_mode, email_footer_id,
     } = req.body;
 
     if (!name) throw new AppError(400, 'name is required');
@@ -191,13 +239,16 @@ router.post('/notification-rules', async (req: Request, res: Response, next: Nex
     const normalizedTemplates = normalizeNotificationTemplates(templates, title_template, body_template);
     if (normalizedChannels.includes('email')) ensureEmailTemplateBodies(normalizedTemplates);
     const defaultTemplate = normalizedTemplates.find((template) => template.locale === 'en') || normalizedTemplates[0];
+    const footerMode = normalizeFooterMode(email_footer_mode);
+    const footerId = await assertFooterSelection(tenantId, footerMode, email_footer_id || null);
 
     const row = await db.getOne<{ id: string }>(
       `INSERT INTO notification_rules (
         tenant_id, name, description, entity_type, trigger_key, recipient_type,
-        recipient_user_id, recipient_group_id, channels, title_template, body_template, sort_order
+        recipient_user_id, recipient_group_id, channels, title_template, body_template, sort_order,
+        email_footer_mode, email_footer_id
       ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9::text[], $10, $11, $12
+        $1, $2, $3, $4, $5, $6, $7, $8, $9::text[], $10, $11, $12, $13, $14
       ) RETURNING id`,
       [
         tenantId,
@@ -212,6 +263,8 @@ router.post('/notification-rules', async (req: Request, res: Response, next: Nex
         defaultTemplate.title_template,
         defaultTemplate.body_template,
         sort_order ?? 100,
+        footerMode,
+        footerId,
       ],
     );
     await upsertNotificationRuleTemplates(tenantId, row!.id, normalizedTemplates);
@@ -227,6 +280,7 @@ router.patch('/notification-rules/:id', async (req: Request, res: Response, next
       name, description, entity_type, trigger_key, recipient_type,
       recipient_user_id, recipient_group_id, title_template, body_template,
       is_active, sort_order, channels, templates,
+      email_footer_mode, email_footer_id,
     } = req.body;
 
     const sets: string[] = [];
@@ -247,6 +301,30 @@ router.patch('/notification-rules/:id', async (req: Request, res: Response, next
     }
     if (is_active !== undefined) { sets.push(`is_active = $${i++}`); vals.push(is_active); }
     if (sort_order !== undefined) { sets.push(`sort_order = $${i++}`); vals.push(sort_order); }
+    if (email_footer_mode !== undefined || email_footer_id !== undefined) {
+      const footerMode = normalizeFooterMode(
+        email_footer_mode !== undefined
+          ? email_footer_mode
+          : (await db.getOne<{ email_footer_mode: string }>(
+            'SELECT email_footer_mode FROM notification_rules WHERE id = $1 AND tenant_id = $2',
+            [ruleId, tenantId],
+          ))?.email_footer_mode,
+      );
+      const footerId = await assertFooterSelection(
+        tenantId,
+        footerMode,
+        email_footer_id !== undefined ? (email_footer_id || null) : (
+          await db.getOne<{ email_footer_id: string | null }>(
+            'SELECT email_footer_id FROM notification_rules WHERE id = $1 AND tenant_id = $2',
+            [ruleId, tenantId],
+          )
+        )?.email_footer_id || null,
+      );
+      sets.push(`email_footer_mode = $${i++}`);
+      vals.push(footerMode);
+      sets.push(`email_footer_id = $${i++}`);
+      vals.push(footerId);
+    }
 
     let normalizedTemplates: NotificationRuleTemplateInput[] | null = null;
     if (templates !== undefined || title_template !== undefined || body_template !== undefined) {
@@ -521,6 +599,134 @@ router.post('/notification-webhooks/:id/test', async (req: Request, res: Respons
       throw new AppError(502, result.error || 'Webhook test failed');
     }
     res.json({ success: true, status: result.status });
+  } catch (err) { next(err); }
+});
+
+// ════════════════════════════════════════════
+// NOTIFICATION EMAIL FOOTERS
+// ════════════════════════════════════════════
+
+router.get('/notification-email-footers', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenantId = req.user!.tenant_id;
+    const rows = await db.getMany(
+      `SELECT f.id, f.name, f.is_default, f.is_active, f.created_at, f.updated_at,
+              COALESCE(
+                (
+                  SELECT json_agg(
+                    json_build_object(
+                      'locale', t.locale,
+                      'body_text', t.body_text,
+                      'body_html', t.body_html
+                    )
+                    ORDER BY t.locale
+                  )
+                  FROM notification_email_footer_templates t
+                  WHERE t.tenant_id = f.tenant_id
+                    AND t.footer_id = f.id
+                ),
+                '[]'::json
+              ) AS templates
+       FROM notification_email_footers f
+       WHERE f.tenant_id = $1
+       ORDER BY f.is_default DESC, f.name`,
+      [tenantId],
+    );
+    res.json({ notification_email_footers: rows });
+  } catch (err) { next(err); }
+});
+
+router.post('/notification-email-footers', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenantId = req.user!.tenant_id;
+    const name = String(req.body?.name || '').trim();
+    if (!name) throw new AppError(400, 'name is required');
+    const templates = normalizeFooterTemplates(req.body?.templates);
+    const isDefault = Boolean(req.body?.is_default);
+    const isActive = req.body?.is_active === undefined ? true : Boolean(req.body.is_active);
+    const row = await db.withTransaction(getRequestClient(req), async () => {
+      if (isDefault) {
+        await db.query(
+          `UPDATE notification_email_footers
+           SET is_default = false, updated_at = now()
+           WHERE tenant_id = $1 AND is_default = true`,
+          [tenantId],
+        );
+      }
+      const created = await db.getOne<{ id: string }>(
+        `INSERT INTO notification_email_footers (tenant_id, name, is_default, is_active)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id`,
+        [tenantId, name, isDefault, isActive],
+      );
+      await upsertFooterTemplates(tenantId, created!.id, templates);
+      return created;
+    });
+    res.status(201).json(row);
+  } catch (err) { next(err); }
+});
+
+router.patch('/notification-email-footers/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenantId = req.user!.tenant_id;
+    const footerId = String(req.params.id);
+    const existing = await db.getOne<{ id: string }>(
+      'SELECT id FROM notification_email_footers WHERE id = $1 AND tenant_id = $2',
+      [footerId, tenantId],
+    );
+    if (!existing) throw new AppError(404, 'Email footer not found');
+
+    const sets: string[] = [];
+    const vals: unknown[] = [];
+    let i = 1;
+    if (req.body?.name !== undefined) {
+      const name = String(req.body.name || '').trim();
+      if (!name) throw new AppError(400, 'name is required');
+      sets.push(`name = $${i++}`);
+      vals.push(name);
+    }
+    if (req.body?.is_active !== undefined) {
+      sets.push(`is_active = $${i++}`);
+      vals.push(Boolean(req.body.is_active));
+    }
+    if (req.body?.is_default !== undefined) {
+      sets.push(`is_default = $${i++}`);
+      vals.push(Boolean(req.body.is_default));
+    }
+    await db.withTransaction(getRequestClient(req), async () => {
+      if (req.body?.is_default === true) await clearOtherDefaultFooters(tenantId, footerId);
+      if (sets.length > 0) {
+        vals.push(footerId, tenantId);
+        await db.query(
+          `UPDATE notification_email_footers
+           SET ${sets.join(', ')}
+           WHERE id = $${i++} AND tenant_id = $${i}`,
+          vals,
+        );
+      }
+      if (req.body?.templates !== undefined) {
+        await upsertFooterTemplates(tenantId, footerId, normalizeFooterTemplates(req.body.templates));
+      }
+    });
+    res.json({ success: true });
+  } catch (err) { next(err); }
+});
+
+router.delete('/notification-email-footers/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenantId = req.user!.tenant_id;
+    const footerId = String(req.params.id);
+    await db.query(
+      `UPDATE notification_rules
+       SET email_footer_mode = 'tenant_default', email_footer_id = NULL, updated_at = now()
+       WHERE tenant_id = $1 AND email_footer_id = $2`,
+      [tenantId, footerId],
+    );
+    await db.query(
+      'DELETE FROM notification_email_footers WHERE id = $1 AND tenant_id = $2',
+      [footerId, tenantId],
+    );
+    res.json({ success: true });
   } catch (err) { next(err); }
 });
 

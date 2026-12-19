@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import type { AdminCreateUserInput, AdminUpdateUserInput } from '@nova-suite/shared/schemas';
 import { request } from '../http';
-import type { AdminUser, AssignmentGroupItem, AuditEvent, BusinessCalendar, BusinessHourRow, CompanyItem, ConfigDeploymentRun, ConfigPackageApplyResponse, ConfigPackageBundle, ConfigPackageExportResponse, ConfigPackageValidateResponse, CostCenterItem, CreateAssignmentGroupPayload, CustomFieldDefinition, CustomFieldEntityType, CustomFieldOption, DepartmentItem, HolidayRow, IncidentCategory, IncidentResolutionCode, LocationItem, NotificationEmailDelivery, NotificationEmailDeliverySummary, NotificationRule, NotificationWebhook, ProcessItem, RoleItem, RuntimeHealth, ServiceAdminItem, SlaDefinition, SystemMetrics, UpdateAssignmentGroupPayload, WorkflowDefinition } from '../types';
+import type { AdminUser, AssignmentGroupItem, AuditEvent, BusinessCalendar, BusinessHourRow, CompanyItem, ConfigDeploymentRun, ConfigPackageApplyResponse, ConfigPackageBundle, ConfigPackageExportResponse, ConfigPackageValidateResponse, CostCenterItem, CreateAssignmentGroupPayload, CustomFieldDefinition, CustomFieldEntityType, CustomFieldOption, DepartmentItem, HolidayRow, IncidentCategory, IncidentResolutionCode, LocationItem, NotificationEmailDelivery, NotificationEmailDeliverySummary, NotificationEmailFooter, NotificationRule, NotificationWebhook, ProcessItem, RoleItem, RuntimeHealth, ServiceAdminItem, SlaDefinition, SystemMetrics, UpdateAssignmentGroupPayload, WorkflowDefinition } from '../types';
 import type { AutomationDryRunRequestContext, AutomationDryRunResult } from '../types/automationDryRun';
 
 export const admin = {
@@ -136,6 +136,14 @@ export const admin = {
       method: 'POST',
       body: JSON.stringify({}),
     }),
+  notificationEmailFooters: () =>
+    request<{ notification_email_footers: NotificationEmailFooter[] }>('/admin/notification-email-footers'),
+  createNotificationEmailFooter: (data: Partial<NotificationEmailFooter> & { templates: NotificationEmailFooter['templates'] }) =>
+    request<{ id: string }>('/admin/notification-email-footers', { method: 'POST', body: JSON.stringify(data) }),
+  updateNotificationEmailFooter: (id: string, data: Partial<NotificationEmailFooter>) =>
+    request<{ success: boolean }>(`/admin/notification-email-footers/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteNotificationEmailFooter: (id: string) =>
+    request<{ success: boolean }>(`/admin/notification-email-footers/${id}`, { method: 'DELETE' }),
   notificationEmailDeliveries: (params: { status?: string; trigger_key?: string; recipient?: string; limit?: number } = {}) => {
     const qs = new URLSearchParams();
     if (params.status) qs.set('status', params.status);

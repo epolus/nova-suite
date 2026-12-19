@@ -9,7 +9,7 @@
 
 ## Database Migration Strategy
 
-Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.59`). Those files **do not re-run** on an existing volume.
+Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.61`). Those files **do not re-run** on an existing volume.
 
 Later schema changes for **existing** volumes are numbered SQL files under `infra/postgres/migrations/` (`vNN.NN.NN__slug.sql`). Each file is incremental DDL for databases that already have an older ledger. A wiped volume does not re-apply those files; it already matches `init.sql`.
 
@@ -351,6 +351,22 @@ Apply `infra/postgres/migrations/v00.01.59__ai_triage_category_id.sql` before ro
 
 - `incident_ai_suggestions.suggested_category_id` stores the matching `incident_categories` row.
 - Set `DB_SCHEMA_VERSION=v00.01.59`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
+
+## Localized notifications and email footers (`v00.01.60`)
+
+Apply `infra/postgres/migrations/v00.01.60__notification_locale_and_email_footers.sql` before using localized default templates or selectable email footers.
+
+- Adds `notification_email_footers` and per-locale footer templates, plus `notification_rules.email_footer_mode` / `email_footer_id`.
+- Backfills `de`, `de-ch`, `fr`, and `it` templates for demo rules whose English text is still the original seed.
+- Seeds a default `IT Service Desk` footer for tenants that have none.
+- Set `DB_SCHEMA_VERSION=v00.01.60`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
+
+## Notification locale preference read (`v00.01.61`)
+
+Apply `infra/postgres/migrations/v00.01.61__notification_locale_preference_read.sql` so notification dispatch can read each recipient's `ui:locale` preference.
+
+- Adds a select policy on `user_preferences` for the system worker and for admin, fulfiller, and system roles, limited to `scope = 'ui:locale'`.
+- Set `DB_SCHEMA_VERSION=v00.01.61`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
 
 Spreadsheet import accepts `.xlsx` and `.csv`. Legacy `.xls` files must be saved as `.xlsx` before upload.
 

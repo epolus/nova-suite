@@ -12,6 +12,7 @@ import {
   markOlaResponded,
 } from './sla-helpers';
 import { incidentLockedByAcceptedMajorIncident } from '../../domain/incidents/mi-lock';
+import { loadUserLocales, renderLocalizedSystemNotice } from '../../notifications/recipient-locale';
 import {
   FORBIDDEN_INSUFFICIENT,
   type IncidentActor,
@@ -108,11 +109,19 @@ export async function addJournalEntry(
         WHERE incident_id = $1 AND list_type = $2 AND user_id <> $3`,
       [incidentId, listType, actor.id],
     );
+    const watcherIds = watchers.rows.map((row: { user_id: string }) => row.user_id);
+    const watcherLocales = await loadUserLocales(client, watcherIds);
     for (const row of watchers.rows) {
+      const locale = watcherLocales.get(row.user_id) || 'en';
       await client.query(
         `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
              VALUES (current_tenant_id(), $1, 'watch', $2, $3, 'incident', $4)`,
-        [row.user_id, `${incident.rows[0].number}: journal update`, content.slice(0, 500), incidentId],
+        [
+          row.user_id,
+          renderLocalizedSystemNotice('watch.journal_update', locale, { number: String(incident.rows[0].number) }),
+          content.slice(0, 500),
+          incidentId,
+        ],
       );
     }
   }
@@ -168,24 +177,45 @@ export async function addJournalEntry(
 
     const assignedTo = incident.rows[0].assigned_to as string | null;
     const assignmentGroupId = incident.rows[0].assignment_group_id as string | null;
-    const notifyTitle = `${incident.rows[0].number}: caller responded`;
-    const notifyBody = `${incident.rows[0].title}: customer added an update. Status moved to in_progress.`;
+    const noticeVars = {
+      number: String(incident.rows[0].number),
+      title: String(incident.rows[0].title),
+    };
 
     if (assignedTo && assignedTo !== actor.id) {
+      const locales = await loadUserLocales(client, [assignedTo]);
+      const locale = locales.get(assignedTo) || 'en';
       await client.query(
         `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
              VALUES (current_tenant_id(), $1, 'assignment', $2, $3, 'incident', $4)`,
-        [assignedTo, notifyTitle, notifyBody, incidentId],
+        [
+          assignedTo,
+          renderLocalizedSystemNotice('caller.responded', locale, noticeVars),
+          renderLocalizedSystemNotice('caller.responded_body', locale, noticeVars),
+          incidentId,
+        ],
       );
     } else if (assignmentGroupId) {
-      await client.query(
-        `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
-             SELECT current_tenant_id(), agm.user_id, 'assignment', $2, $3, 'incident', $4
-             FROM assignment_group_members agm
-             WHERE agm.group_id = $1
-               AND agm.user_id <> $5`,
-        [assignmentGroupId, notifyTitle, notifyBody, incidentId, actor.id],
+      const members = await client.query<{ user_id: string }>(
+        `SELECT user_id FROM assignment_group_members
+          WHERE group_id = $1 AND user_id <> $2`,
+        [assignmentGroupId, actor.id],
       );
+      const memberIds = members.rows.map((row) => row.user_id);
+      const locales = await loadUserLocales(client, memberIds);
+      for (const userId of memberIds) {
+        const locale = locales.get(userId) || 'en';
+        await client.query(
+          `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
+               VALUES (current_tenant_id(), $1, 'assignment', $2, $3, 'incident', $4)`,
+          [
+            userId,
+            renderLocalizedSystemNotice('caller.responded', locale, noticeVars),
+            renderLocalizedSystemNotice('caller.responded_body', locale, noticeVars),
+            incidentId,
+          ],
+        );
+      }
     }
   }
 
@@ -199,12 +229,15 @@ export async function addJournalEntry(
         [name],
       );
       if (mentionedUser.rows.length > 0 && mentionedUser.rows[0].id !== actor.id) {
+        const mentionedId = mentionedUser.rows[0].id as string;
+        const locales = await loadUserLocales(client, [mentionedId]);
+        const locale = locales.get(mentionedId) || 'en';
         await client.query(
           `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
                VALUES (current_tenant_id(), $1, 'mention', $2, $3, 'incident', $4)`,
           [
-            mentionedUser.rows[0].id,
-            `You were mentioned in a journal entry`,
+            mentionedId,
+            renderLocalizedSystemNotice('mention.journal', locale),
             `${incident.rows[0].number}: ${incident.rows[0].title}`,
             incidentId,
           ],

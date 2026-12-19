@@ -1,8 +1,17 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { log } from '@temporalio/activity';
+import type { SystemNotificationMessage } from '@nova-suite/shared';
 import { withTenantContext } from '../db';
 import { getIncidentJournalAuthorHint, insertWorkflowJournalEntry } from './workflow-journal';
 import { dispatchTenantWebhookNotifications } from './webhook-dispatcher';
+import {
+  loadTenantDefaultLocale,
+  loadUserLocales,
+  renderLocalizedMessage,
+  renderLocalizedSystemNotice,
+} from './notification-locale';
+
+export type LocalizedNotificationMessage = SystemNotificationMessage;
 
 export interface IncidentInfo {
   id: string;
@@ -206,14 +215,16 @@ async function sendNotificationWithClient(
   client: import('pg').PoolClient,
   incidentId: string,
   tenantId: string,
-  message: string,
+  message: LocalizedNotificationMessage,
 ): Promise<{ number: string; title: string } | null> {
   const preferredAuthorId = await getIncidentJournalAuthorHint(client, incidentId);
+  const tenantLocale = await loadTenantDefaultLocale(client);
+  const rendered = renderLocalizedMessage(message, tenantLocale);
   await insertWorkflowJournalEntry(client, {
     tenantId,
     incidentId,
     entryType: 'work_note',
-    content: `[Notification] ${message}`,
+    content: `[Notification] ${rendered}`,
     preferredAuthorId,
   });
 
@@ -232,7 +243,7 @@ export async function applySlaActions(
   incidentId: string,
   tenantId: string,
   actions: string[],
-  message: string,
+  message: LocalizedNotificationMessage,
   phase: 'warn' | 'breach',
 ): Promise<void> {
   const wanted = new Set(actions);
@@ -307,13 +318,20 @@ export async function applySlaActions(
       recipients.add(String(incident.caller_id));
     }
 
-    const title = `Incident ${incident.number}`;
     const notifType = phase === 'breach' ? 'sla_breach' : 'sla_warning';
+    const locales = await loadUserLocales(client, Array.from(recipients));
     for (const userId of recipients) {
+      const locale = locales.get(userId) || 'en';
       await client.query(
         `INSERT INTO notifications (tenant_id, user_id, type, title, body, entity_type, entity_id)
          VALUES (current_tenant_id(), $1, $2, $3, $4, 'incident', $5)`,
-        [userId, notifType, title, message, incidentId],
+        [
+          userId,
+          notifType,
+          renderLocalizedSystemNotice('sla.in_app_title', locale, { number: String(incident.number) }),
+          renderLocalizedMessage(message, locale),
+          incidentId,
+        ],
       );
     }
     return notifIncident;
@@ -328,11 +346,15 @@ async function dispatchWebhookAfterSendNotification(
   tenantId: string,
   incidentId: string,
   incident: { number: string; title: string } | null,
-  message: string,
+  message: LocalizedNotificationMessage,
 ): Promise<void> {
-  const title = incident ? `Incident ${incident.number}` : 'Nova Suite notification';
-  const text = incident ? `${message}\n${incident.title}` : message;
   await withTenantContext(tenantId, async (client) => {
+    const tenantLocale = await loadTenantDefaultLocale(client);
+    const rendered = renderLocalizedMessage(message, tenantLocale);
+    const title = incident
+      ? renderLocalizedSystemNotice('chat.incident_title', tenantLocale, { number: incident.number })
+      : renderLocalizedSystemNotice('chat.nova_notification', tenantLocale);
+    const text = incident ? `${rendered}\n${incident.title}` : rendered;
     const webhookResults = await dispatchTenantWebhookNotifications(
       client,
       ['slack', 'teams'],
@@ -350,7 +372,7 @@ async function dispatchWebhookAfterSendNotification(
 export async function sendNotification(
   incidentId: string,
   tenantId: string,
-  message: string,
+  message: LocalizedNotificationMessage,
 ): Promise<void> {
   log.info('Sending notification', { incidentId, message });
   const incident = await withTenantContext(tenantId, (client) =>

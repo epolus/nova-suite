@@ -2,19 +2,33 @@
 import { useTranslations } from 'use-intl';
 import type { NotificationRule } from '../../../api/client';
 import Card from '../../../components/Card';
+import { getTemplatesFromRule, isTemplateLocale, templateForLocale, type TemplateLocale } from './constants';
+
+function isLanguageCode(value: string): value is TemplateLocale {
+  return isTemplateLocale(value);
+}
 
 interface NotificationListProps {
   rules: NotificationRule[];
+  recipientLanguage: TemplateLocale;
   onTest: (rule: NotificationRule) => void;
   onEdit: (rule: NotificationRule) => void;
   onToggleActive: (rule: NotificationRule) => void;
   onDelete: (rule: NotificationRule) => void;
 }
 
-export default function NotificationList({ rules, onTest, onEdit, onToggleActive, onDelete }: NotificationListProps) {
+export default function NotificationList({
+  rules,
+  recipientLanguage,
+  onTest,
+  onEdit,
+  onToggleActive,
+  onDelete,
+}: NotificationListProps) {
   const t = useTranslations('pages.admin.notificationConfig');
   const tActions = useTranslations('common.actions');
   const tStates = useTranslations('common.states');
+  const tLang = useTranslations('common.language');
 
   return (
     <div className="space-y-3">
@@ -40,15 +54,41 @@ export default function NotificationList({ rules, onTest, onEdit, onToggleActive
                   {!rule.is_active && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">{tStates('inactive')}</span>}
                 </div>
                 {rule.description && <p className="text-sm text-gray-500 mt-1">{rule.description}</p>}
-                <p className="text-xs text-gray-600 mt-2">
-                  {t('titleLabel')} <span className="font-medium">{rule.title_template}</span>
-                </p>
-                {rule.body_template && (
-                  <p className="text-xs text-gray-500 mt-1">{t('bodyLabel')} {rule.body_template}</p>
-                )}
+                {(() => {
+                  const resolved = templateForLocale(getTemplatesFromRule(rule), recipientLanguage);
+                  return (
+                    <>
+                      <p className="text-xs text-gray-600 mt-2">
+                        {t('titleLabel')} <span className="font-medium">{resolved.template.title_template}</span>
+                      </p>
+                      {resolved.template.body_template && (
+                        <p className="text-xs text-gray-500 mt-1">{t('bodyLabel')} {resolved.template.body_template}</p>
+                      )}
+                      {resolved.fallback && (
+                        <p className="text-xs text-amber-700 mt-1">
+                          {t('languageFallback', {
+                            language: tLang(recipientLanguage),
+                            fallback: tLang(isLanguageCode(resolved.template.locale) ? resolved.template.locale : 'en'),
+                          })}
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
                 {rule.templates && rule.templates.length > 0 && (
                   <p className="text-xs text-gray-500 mt-1">
-                    {t('localesLabel')} {rule.templates.map((template) => template.locale).join(', ')}
+                    {t('localesLabel')} {rule.templates.map((template) => (
+                      isLanguageCode(template.locale) ? tLang(template.locale) : template.locale
+                    )).join(', ')}
+                  </p>
+                )}
+                {(rule.channels || []).includes('email') && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    {t('emailFooter')}: {rule.email_footer_mode === 'none'
+                      ? t('footerNone')
+                      : rule.email_footer_mode === 'specific'
+                        ? t('footerSpecific')
+                        : t('footerTenantDefault')}
                   </p>
                 )}
                 {(rule.recipient_user_name || rule.recipient_group_name) && (

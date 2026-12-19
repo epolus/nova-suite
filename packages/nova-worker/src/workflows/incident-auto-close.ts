@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { proxyActivities, sleep } from '@temporalio/workflow';
+import { patched, proxyActivities, sleep } from '@temporalio/workflow';
 import type * as activities from '../activities';
+import { WORKFLOW_PATCHES } from './patches';
 
 const {
   getIncident,
@@ -35,7 +36,12 @@ export async function incidentAutoClose(input: IncidentAutoCloseInput): Promise<
   await sendNotification(
     input.incidentId,
     input.tenantId,
-    `Incident ${incident.number} was automatically closed after ${autoCloseAfterDays} days in resolved status.`,
+    patched(WORKFLOW_PATCHES.incidentAutoCloseLocalizedNotice)
+      ? {
+        key: 'sla.auto_closed',
+        vars: { number: incident.number, days: String(autoCloseAfterDays) },
+      }
+      : `Incident ${incident.number} was automatically closed after ${autoCloseAfterDays} days in resolved status.`,
   );
   return 'closed';
 }

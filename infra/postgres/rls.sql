@@ -134,6 +134,8 @@ ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notification_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notification_rule_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notification_email_deliveries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notification_email_footers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notification_email_footer_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tenant_notification_webhooks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chat_threads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chat_inbound_receipts ENABLE ROW LEVEL SECURITY;
@@ -182,6 +184,19 @@ CREATE POLICY tenant_isolation_user_preferences ON user_preferences
   FOR ALL USING (
     tenant_id = current_tenant_id()
     AND user_id = current_user_id()
+  );
+
+-- Notification dispatch resolves ui:locale for other recipients in the tenant.
+CREATE POLICY user_preferences_locale_dispatch_read ON user_preferences
+  FOR SELECT
+  USING (
+    tenant_id = current_tenant_id()
+    AND scope = 'ui:locale'
+    AND (
+      user_id = current_user_id()
+      OR is_system_worker()
+      OR current_user_has_role('admin', 'fulfiller', 'system')
+    )
   );
 
 -- ─── User Dashboards ───
@@ -892,6 +907,27 @@ CREATE POLICY tenant_isolation_chat_inbound_receipts ON chat_inbound_receipts
     AND current_user_has_role('admin', 'fulfiller', 'system')
   );
 
+-- ─── Notification Email Footers ───
+CREATE POLICY tenant_isolation_notification_email_footers ON notification_email_footers
+  FOR ALL USING (
+    tenant_id = current_tenant_id()
+    AND current_user_has_role('admin', 'fulfiller', 'system')
+  )
+  WITH CHECK (
+    tenant_id = current_tenant_id()
+    AND current_user_has_role('admin', 'fulfiller', 'system')
+  );
+
+CREATE POLICY tenant_isolation_notification_email_footer_templates ON notification_email_footer_templates
+  FOR ALL USING (
+    tenant_id = current_tenant_id()
+    AND current_user_has_role('admin', 'fulfiller', 'system')
+  )
+  WITH CHECK (
+    tenant_id = current_tenant_id()
+    AND current_user_has_role('admin', 'fulfiller', 'system')
+  );
+
 -- ─── Tenant Notification Webhooks (Slack / Teams) ───
 CREATE POLICY tenant_isolation_tenant_notification_webhooks ON tenant_notification_webhooks
   FOR ALL USING (
@@ -1032,6 +1068,8 @@ ALTER TABLE notifications FORCE ROW LEVEL SECURITY;
 ALTER TABLE notification_rules FORCE ROW LEVEL SECURITY;
 ALTER TABLE notification_rule_templates FORCE ROW LEVEL SECURITY;
 ALTER TABLE notification_email_deliveries FORCE ROW LEVEL SECURITY;
+ALTER TABLE notification_email_footers FORCE ROW LEVEL SECURITY;
+ALTER TABLE notification_email_footer_templates FORCE ROW LEVEL SECURITY;
 ALTER TABLE tenant_notification_webhooks FORCE ROW LEVEL SECURITY;
 ALTER TABLE chat_threads FORCE ROW LEVEL SECURITY;
 ALTER TABLE chat_inbound_receipts FORCE ROW LEVEL SECURITY;

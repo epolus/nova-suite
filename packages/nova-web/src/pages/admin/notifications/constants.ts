@@ -69,8 +69,28 @@ export type NotificationRuleForm = {
   recipient_group_id: string | null;
   channels: Array<'in_app' | 'email' | 'slack' | 'teams'>;
   templates: NotificationRuleTemplate[];
+  email_footer_mode: 'tenant_default' | 'none' | 'specific';
+  email_footer_id: string | null;
   sort_order: number;
 };
+
+export function isTemplateLocale(value: string): value is TemplateLocale {
+  return (TEMPLATE_LOCALES as readonly string[]).includes(value);
+}
+
+export function templateForLocale(
+  templates: NotificationRuleTemplate[],
+  locale: string,
+): { template: NotificationRuleTemplate; fallback: boolean } {
+  const exact = templates.find((template) => template.locale === locale);
+  if (exact) return { template: exact, fallback: false };
+  const base = locale.split('-')[0] || '';
+  const baseMatch = base ? templates.find((template) => template.locale === base) : undefined;
+  if (baseMatch) return { template: baseMatch, fallback: true };
+  const english = templates.find((template) => template.locale === 'en');
+  if (english) return { template: english, fallback: locale !== 'en' };
+  return { template: templates[0]!, fallback: true };
+}
 
 export function getTemplatesFromRule(rule: NotificationRule): NotificationRuleTemplate[] {
   if (Array.isArray(rule.templates) && rule.templates.length > 0) {
