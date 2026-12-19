@@ -100,11 +100,6 @@ export const incidents = {
     request(`/incidents/${id}/watchers`, { method: 'POST', body: JSON.stringify({ user_id, list_type }) }),
   removeWatcher: (id: string, user_id: string, list_type: 'watch' | 'work_notes' = 'watch') =>
     request(`/incidents/${id}/watchers/${user_id}?list_type=${encodeURIComponent(list_type)}`, { method: 'DELETE' }),
-  tasks: (id: string) => request<{ tasks: Array<{ id: string; number: string; title: string; status: string }> }>(`/incidents/${id}/tasks`),
-  createTask: (id: string, data: { title: string; assignment_group_id?: string }) =>
-    request(`/incidents/${id}/tasks`, { method: 'POST', body: JSON.stringify(data) }),
-  updateTask: (id: string, taskId: string, data: Record<string, unknown>) =>
-    request(`/incidents/${id}/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify(data) }),
   children: (id: string) => request<{ incidents: Incident[] }>(`/incidents/${id}/children`),
   sameCaller: (id: string) => request<{ incidents: Incident[] }>(`/incidents/${id}/same-caller`),
   copy: (id: string, asChild = false) =>

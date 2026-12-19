@@ -766,9 +766,6 @@
       "createChange": "Créer un changement",
       "createKnowledge": "Créer un article",
       "watchList": "Liste de suivi",
-      "incidentTasks": "Tâches d'incident",
-      "taskTitle": "Titre de la tâche",
-      "addTask": "Ajouter une tâche",
       "childIncidents": "Incidents enfants",
       "sameCaller": "Même demandeur",
       "emails": "E-mails",
@@ -787,9 +784,7 @@
       "closeIncident": "Clôturer l’incident",
       "workNotesList": "Liste des notes de travail",
       "duplicateOf": "Doublon de",
-      "selectUser": "Sélectionner un utilisateur",
       "addWatcher": "Ajouter un observateur",
-      "completeTask": "Terminer",
       "communicateProblem": "Communiquer le correctif du problème"
     },
     "requests": {

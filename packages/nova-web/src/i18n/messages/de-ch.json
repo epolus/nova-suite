@@ -766,9 +766,6 @@
       "createChange": "Change erstellen",
       "createKnowledge": "Knowledge erstellen",
       "watchList": "Beobachtungsliste",
-      "incidentTasks": "Vorfallaufgaben",
-      "taskTitle": "Aufgabentitel",
-      "addTask": "Aufgabe hinzufügen",
       "childIncidents": "Untervorfälle",
       "sameCaller": "Gleicher Anrufer",
       "emails": "E-Mails",
@@ -787,9 +784,7 @@
       "closeIncident": "Vorfall schliessen",
       "workNotesList": "Arbeitsnotizen-Liste",
       "duplicateOf": "Duplikat von",
-      "selectUser": "Benutzer wählen",
       "addWatcher": "Beobachter hinzufügen",
-      "completeTask": "Abschliessen",
       "communicateProblem": "Problembehebung kommunizieren"
     },
     "requests": {

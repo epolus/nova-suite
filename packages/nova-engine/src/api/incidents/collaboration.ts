@@ -195,7 +195,7 @@ export async function listSameCaller(client: PoolClient, incidentId: string) {
        FROM incidents
       WHERE caller_id = $1 AND id <> $2
       ORDER BY created_at DESC
-      LIMIT 20`,
+      LIMIT 15`,
     [incident.caller_id, incidentId],
   );
   return result.rows;

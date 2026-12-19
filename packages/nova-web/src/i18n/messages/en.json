@@ -766,9 +766,6 @@
       "createChange": "Create change",
       "createKnowledge": "Create knowledge",
       "watchList": "Watch list",
-      "incidentTasks": "Incident tasks",
-      "taskTitle": "Task title",
-      "addTask": "Add task",
       "childIncidents": "Child incidents",
       "sameCaller": "Same caller",
       "emails": "Emails",
@@ -787,9 +784,7 @@
       "closeIncident": "Close incident",
       "workNotesList": "Work notes list",
       "duplicateOf": "Duplicate of",
-      "selectUser": "Select user",
       "addWatcher": "Add watcher",
-      "completeTask": "Complete",
       "communicateProblem": "Communicate problem fix"
     },
     "requests": {
