@@ -15,6 +15,8 @@ import {
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { useAttachmentObjectUrls } from '../../hooks/useAttachmentObjectUrls';
 import { useKnowledgeEditorInsertHandlers } from './knowledgeEditorInsert';
+import { formFromArticle } from './knowledgeArticleForm';
+import { knowledgeCategoryCounts, knowledgeCategoryLabels } from './knowledgeCategoryTree';
 import type { StatusFilter } from './knowledgeSections';
 
 export const EMPTY_KNOWLEDGE_FORM = {
@@ -158,42 +160,11 @@ export function useKnowledgePage(
 
   const filtered = articles;
 
-  const categoryLabelById = useMemo(() => {
-    const byId = new Map(categories.map((c) => [c.id, c]));
-    const cache = new Map<string, string>();
-    const labelFor = (id: string): string => {
-      if (cache.has(id)) return cache.get(id)!;
-      const current = byId.get(id);
-      if (!current) return id;
-      const label = current.parent_id && byId.has(current.parent_id)
-        ? `${labelFor(current.parent_id)} / ${current.name}`
-        : current.name;
-      cache.set(id, label);
-      return label;
-    };
-    const map = new Map<string, string>();
-    categories.forEach((c) => map.set(c.id, labelFor(c.id)));
-    return map;
-  }, [categories]);
-
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    let uncategorized = 0;
-    const children = new Map<string, string[]>();
-    for (const category of categories) {
-      if (!category.parent_id) continue;
-      const list = children.get(category.parent_id) || [];
-      list.push(category.id);
-      children.set(category.parent_id, list);
-    }
-    const descendants = (id: string): string[] => [id, ...(children.get(id) || []).flatMap(descendants)];
-    uncategorized = uncategorizedCount;
-    for (const category of categories) {
-      const ids = descendants(category.id);
-      counts.set(category.id, ids.reduce((sum, id) => sum + (directCategoryCounts[id] || 0), 0));
-    }
-    return { counts, uncategorized };
-  }, [categories, directCategoryCounts, uncategorizedCount]);
+  const categoryLabelById = useMemo(() => knowledgeCategoryLabels(categories), [categories]);
+  const categoryCounts = useMemo(
+    () => knowledgeCategoryCounts(categories, directCategoryCounts, uncategorizedCount),
+    [categories, directCategoryCounts, uncategorizedCount],
+  );
 
   const openNew = () => {
     if (isReadOnlyView) return;
@@ -219,18 +190,7 @@ export function useKnowledgePage(
         const detail = await knowledge.article(id);
         if (seq !== openSeq.current) return;
         setSelected(detail);
-        const nextForm = {
-          title: detail.title,
-          content: detail.content,
-          category_id: detail.category_id || '',
-          assignment_group_id: detail.assignment_group_id || '',
-          owner_group_id: detail.owner_group_id || '',
-          knowledge_base_id: detail.knowledge_base_id || '',
-          valid_to: detail.valid_to ? String(detail.valid_to).slice(0, 10) : '',
-          template_key: detail.template_key || 'standard',
-          is_featured: Boolean(detail.is_featured),
-          status: detail.status,
-        };
+        const nextForm = formFromArticle(detail);
         setForm(nextForm);
         setBaseline(nextForm);
       } catch (err: unknown) {
@@ -242,18 +202,18 @@ export function useKnowledgePage(
   }, [requestArticleSwitch, setSearchParams, t]);
 
   const articleIdParam = searchParams.get('articleId');
+  if (!articleIdParam && selectedId && selectedId !== 'new') {
+    setSelectedId(null);
+    setSelected(null);
+    setForm(EMPTY_KNOWLEDGE_FORM);
+    setBaseline(EMPTY_KNOWLEDGE_FORM);
+    setError('');
+  }
   const openedArticleParam = useRef<string | null>(null);
   useEffect(() => {
     if (!articleIdParam) {
       openedArticleParam.current = null;
-      if (selectedId && selectedId !== 'new') {
-        openSeq.current += 1;
-        setSelectedId(null);
-        setSelected(null);
-        setForm(EMPTY_KNOWLEDGE_FORM);
-        setBaseline(EMPTY_KNOWLEDGE_FORM);
-        setError('');
-      }
+      openSeq.current += 1;
       return;
     }
     if (loading) return;
@@ -261,7 +221,7 @@ export function useKnowledgePage(
     openedArticleParam.current = articleIdParam;
     const timer = window.setTimeout(() => { void openArticle(articleIdParam); }, 0);
     return () => window.clearTimeout(timer);
-  }, [articleIdParam, loading, openArticle, selectedId]);
+  }, [articleIdParam, loading, openArticle]);
 
   const handleSave = useCallback(async (): Promise<boolean> => {
     setSaving(true);
@@ -284,18 +244,7 @@ export function useKnowledgePage(
         setSelectedId(created.id);
         const detail = await knowledge.article(created.id);
         setSelected(detail);
-        const nextForm = {
-          title: detail.title,
-          content: detail.content,
-          category_id: detail.category_id || '',
-          assignment_group_id: detail.assignment_group_id || '',
-          owner_group_id: detail.owner_group_id || '',
-          knowledge_base_id: detail.knowledge_base_id || '',
-          valid_to: detail.valid_to ? String(detail.valid_to).slice(0, 10) : '',
-          template_key: detail.template_key || 'standard',
-          is_featured: Boolean(detail.is_featured),
-          status: detail.status,
-        };
+        const nextForm = formFromArticle(detail);
         setForm(nextForm);
         setBaseline(nextForm);
       } else if (selected?.status === 'published') {
@@ -326,7 +275,7 @@ export function useKnowledgePage(
     } finally {
       setSaving(false);
     }
-  }, [form, load, selected, selectedId, t]);
+  }, [form, load, selected, selectedId, setSearchParams, t]);
 
   useEffect(() => {
     saveRef.current = handleSave;
