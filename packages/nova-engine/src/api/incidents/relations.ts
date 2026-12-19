@@ -8,6 +8,10 @@ import { AppError, NotFound } from '../../middleware/errorHandler';
 import { suggestActiveKnownErrors } from '../../domain/known-errors';
 import { correlateAlerts } from '../../ai/rca-correlation';
 import { storedAlertAdapter } from '../../domain/event-correlation';
+import { loadActiveIncidentCategories } from '../../ai/triage';
+import { resolveCatalogCategory } from '../../ai/triage-classify';
+import { resolveCategoryAssignment } from '../../domain/incident-classification';
+import { resolveSlaDueAt } from '../../domain/sla';
 import { endUserIncidentVisibilityCondition } from './sla-helpers';
 import {
   FORBIDDEN_INSUFFICIENT,
@@ -349,12 +353,22 @@ export async function linkMajorIncident(
 
 // ─── AI suggestions ───
 
+async function resolveAcceptedCategoryId(
+  client: PoolClient,
+  suggestion: { suggested_category: string | null; suggested_category_id: string | null },
+): Promise<string | null> {
+  if (suggestion.suggested_category_id) return suggestion.suggested_category_id;
+
+  const categories = await loadActiveIncidentCategories(client);
+  return resolveCatalogCategory(suggestion.suggested_category, categories)?.id ?? null;
+}
+
 export async function listAiSuggestions(client: PoolClient, incidentId: string): Promise<unknown[]> {
   const incident = await client.query(`SELECT id FROM incidents WHERE id = $1`, [incidentId]);
   if (incident.rows.length === 0) throw NotFound('Incident not found');
 
   const result = await client.query(
-    `SELECT id, incident_id, tenant_id, suggested_category, suggested_impact, suggested_urgency,
+    `SELECT id, incident_id, tenant_id, suggested_category, suggested_category_id, suggested_impact, suggested_urgency,
                 suggested_tags, sentiment, confidence, raw_json, status, created_at
          FROM incident_ai_suggestions
          WHERE incident_id = $1 AND tenant_id = current_tenant_id()
@@ -379,6 +393,7 @@ export async function acceptAiSuggestion(
   const suggestion = sug.rows[0] as {
     status: string;
     suggested_category: string | null;
+    suggested_category_id: string | null;
     suggested_impact: string | null;
     suggested_urgency: string | null;
     suggested_tags: string[] | null;
@@ -387,18 +402,34 @@ export async function acceptAiSuggestion(
     throw new AppError(400, `Suggestion is already ${suggestion.status}`);
   }
 
+  const existing = await client.query(
+    `SELECT impact, urgency, priority, category, category_id, service_id, status, created_at, sla_paused_ms
+     FROM incidents WHERE id = $1`,
+    [incidentId],
+  );
+  const current = existing.rows[0] as Record<string, unknown> | undefined;
+  if (!current) throw NotFound('Incident not found');
+
   const updates: Record<string, unknown> = {};
-  if (suggestion.suggested_category) updates.category = suggestion.suggested_category;
+  const categoryId = await resolveAcceptedCategoryId(client, suggestion);
+  if (categoryId) {
+    const assignment = await resolveCategoryAssignment(
+      client,
+      categoryId,
+      typeof current.category_id === 'string' ? current.category_id : null,
+    );
+    if (assignment && assignment.category_id) {
+      updates.category_id = assignment.category_id;
+      updates.category = assignment.category;
+      updates.subcategory = assignment.subcategory;
+    }
+  }
   if (suggestion.suggested_impact) updates.impact = suggestion.suggested_impact;
   if (suggestion.suggested_urgency) updates.urgency = suggestion.suggested_urgency;
 
   if (suggestion.suggested_impact || suggestion.suggested_urgency) {
-    const existing = await client.query(
-      `SELECT impact, urgency FROM incidents WHERE id = $1`,
-      [incidentId],
-    );
-    const impact = suggestion.suggested_impact || existing.rows[0]?.impact;
-    const urgency = suggestion.suggested_urgency || existing.rows[0]?.urgency;
+    const impact = suggestion.suggested_impact || current.impact;
+    const urgency = suggestion.suggested_urgency || current.urgency;
     const priorityResult = await client.query(
       'SELECT calculate_priority($1, $2) AS priority',
       [impact, urgency],
@@ -407,6 +438,27 @@ export async function acceptAiSuggestion(
   }
 
   if (Object.keys(updates).length > 0) {
+    const status = String(current.status ?? '');
+    if (!['resolved', 'closed', 'cancelled'].includes(status)) {
+      const createdAt = current.created_at ? new Date(String(current.created_at)) : new Date();
+      const sla = await resolveSlaDueAt(client, 'incident', {
+        priority: Number(updates.priority ?? current.priority),
+        impact: String(updates.impact ?? current.impact ?? 'medium'),
+        urgency: String(updates.urgency ?? current.urgency ?? 'medium'),
+        category: (updates.category ?? current.category ?? null) as string | null,
+        categoryId: (updates.category_id ?? current.category_id ?? null) as string | null,
+        serviceId: (current.service_id ?? null) as string | null,
+      }, createdAt);
+      const pausedMs = Number(current.sla_paused_ms ?? 0);
+      const extend = (iso: string | null): string | null => {
+        if (!iso) return null;
+        return new Date(new Date(iso).getTime() + (Number.isFinite(pausedMs) ? pausedMs : 0)).toISOString();
+      };
+      updates.response_due_at = extend(sla.responseDueAt);
+      updates.sla_due_at = extend(sla.resolutionDueAt);
+      updates.sla_definition_id = sla.slaDefinitionId;
+    }
+
     const setClauses = Object.keys(updates).map((k, i) => `${k} = $${i + 2}`);
     await client.query(
       `UPDATE incidents SET ${setClauses.join(', ')} WHERE id = $1`,

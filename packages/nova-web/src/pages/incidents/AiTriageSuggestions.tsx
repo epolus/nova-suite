@@ -140,11 +140,6 @@ export function AiTriageSuggestions({ incidentId, readonly, onApplied }: Props) 
                 <span>{t('aiTriageConfidence')}: <strong>{Math.round(Number(s.confidence) * 100)}%</strong></span>
               )}
             </div>
-            {s.suggested_tags?.length > 0 && (
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {t('aiTriageTags')}: {s.suggested_tags.join(', ')}
-              </p>
-            )}
             {!readonly && (
               <div className="mt-3 flex gap-2">
                 <button

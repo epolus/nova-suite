@@ -1084,6 +1084,7 @@ CREATE TABLE incident_ai_suggestions (
   incident_id         uuid NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
   tenant_id           uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   suggested_category  text,
+  suggested_category_id uuid REFERENCES incident_categories(id) ON DELETE SET NULL,
   suggested_impact    text CHECK (suggested_impact IS NULL OR suggested_impact IN ('low', 'medium', 'high')),
   suggested_urgency   text CHECK (suggested_urgency IS NULL OR suggested_urgency IN ('low', 'medium', 'high')),
   suggested_tags      text[] NOT NULL DEFAULT '{}',
