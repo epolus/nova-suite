@@ -17,6 +17,15 @@ import { refreshChangeConflicts } from './conflicts';
 import { enqueueNotificationDispatchStartJob } from '../../temporal/workflow-start-queue';
 import { resolveWaitingIncidents, writeProblemJournal } from '../problems/workflow';
 import type { ChangeActor, ChangeTransitionAction } from './types';
+import {
+  assertTasksAllowAction,
+  autoActionAfterPhase,
+  cancelOpenChangeTasks,
+  changeWorkPhase,
+  countOpenTasks,
+  countPhaseTasks,
+  openTasksForCurrentPhase,
+} from './tasks';
 
 export async function refreshStandardChangeOutcome(
   client: PoolClient,
@@ -267,6 +276,7 @@ export async function transitionChange(
   if (action === 'mark_implemented') {
     await assertRequiredChecklistsComplete(client, 'change', String(change.id));
   }
+  await assertTasksAllowAction(client, String(change.id), action, String(change.status || ''));
   if (action === 'approve') {
     if (!change.scheduled_start || !change.scheduled_end) {
       throw new AppError(400, 'scheduled_start and scheduled_end are required before approval');
@@ -409,6 +419,11 @@ export async function transitionChange(
          AND id = $1`,
     [changeId],
   );
+  if (action === 'cancel') {
+    await cancelOpenChangeTasks(client, changeId);
+  } else {
+    await openTasksForCurrentPhase(client, updated.rows[0] || {});
+  }
   await writeChangeAuditDiff(
     client,
     changeId,
@@ -428,6 +443,37 @@ export async function transitionChange(
     await refreshStandardChangeOutcome(client, String(updated.rows[0].standard_change_id));
   }
   return updated.rows[0];
+}
+
+/** After the last task of the current phase closes, advance when existing guards pass. */
+export async function advanceChangeIfPhaseComplete(
+  client: PoolClient,
+  actor: ChangeActor,
+  changeId: string,
+): Promise<Record<string, unknown> | null> {
+  const changeRes = await client.query(
+    `SELECT * FROM changes WHERE tenant_id = current_tenant_id() AND id = $1`,
+    [changeId],
+  );
+  let change = changeRes.rows[0] as Record<string, unknown> | undefined;
+  if (!change) return null;
+  for (let step = 0; step < 4; step += 1) {
+    const phase = changeWorkPhase(String(change.status || ''), String(change.stage || ''));
+    if (!phase) return change;
+    if (await countPhaseTasks(client, changeId, phase) === 0) return change;
+    if (await countOpenTasks(client, changeId, phase) > 0) return change;
+    const action = autoActionAfterPhase(change);
+    if (!action) return change;
+    const previousStatus = String(change.status || '');
+    try {
+      const advanced = await transitionChange(client, actor, changeId, { action });
+      if (!advanced || String(advanced.status || '') === previousStatus) return change;
+      change = advanced as Record<string, unknown>;
+    } catch {
+      return change;
+    }
+  }
+  return change;
 }
 
 // ─── POST /api/changes/:id/approvals/:approvalId/decision ───
@@ -526,6 +572,11 @@ export async function decideApproval(
              AND id = $1`,
         [changeId],
       );
+      const approved = await client.query(
+        `SELECT * FROM changes WHERE tenant_id = current_tenant_id() AND id = $1`,
+        [changeId],
+      );
+      if (approved.rows[0]) await openTasksForCurrentPhase(client, approved.rows[0]);
     }
   }
   const afterChange = await client.query(

@@ -357,7 +357,8 @@
       "reports": "Rapports",
       "cmdb": "CMDB",
       "catalogDesigner": "Concepteur de catalogue",
-      "knownErrors": "Known Errors"
+      "knownErrors": "Known Errors",
+      "changeTasks": "Tâches de changement"
     },
     "ess": {
       "home": "Accueil",
@@ -1082,7 +1083,37 @@
         "startReview": "Start Review",
         "close": "Close",
         "cancel": "Cancel"
-      }
+      },
+      "processProgress": "Avancement du processus",
+      "processStep": "Étape {current} sur {total}",
+      "processTasks": "{closed}/{total} tâches clôturées",
+      "processCancelled": "Annulé",
+      "processRejected": "Rejeté",
+      "stages": {
+        "request": "Demande",
+        "assessment": "Évaluation",
+        "approval": "Approbation",
+        "planning": "Planification",
+        "implementation": "Mise en œuvre",
+        "review": "Revue"
+      },
+      "changeTasks": "Tâches de changement",
+      "taskPhases": {
+        "assessment": "Évaluation",
+        "planning": "Planification",
+        "implementation": "Mise en œuvre",
+        "review": "Revue"
+      },
+      "taskTitle": "Titre de la tâche",
+      "taskDescription": "Description",
+      "addTask": "Ajouter une tâche",
+      "unassignedTask": "Non assigné",
+      "startTask": "Démarrer",
+      "closeNotes": "Notes de clôture",
+      "closeTask": "Clôturer la tâche",
+      "taskPendingPhase": "Cette tâche s'ouvre lorsque le changement atteint sa phase.",
+      "noChangeTasks": "Aucune tâche de changement.",
+      "taskSaveFailed": "Échec de l'enregistrement de la tâche"
     },
     "problems": {
       "title": "Problèmes",
@@ -2967,7 +2998,24 @@
         "riskWeightLabel": "Poids {weight}",
         "sortOrderLabel": "Ordre {order}",
         "addRiskQuestion": "Ajouter une question",
-        "deactivate": "Désactiver"
+        "deactivate": "Désactiver",
+        "editTemplate": "Modifier",
+        "saveTemplate": "Enregistrer le modèle",
+        "cancelEdit": "Annuler",
+        "taskTemplateCount": "{count, plural, one {# tâche de phase} other {# tâches de phase}}",
+        "taskPhases": {
+          "assessment": "Évaluation",
+          "planning": "Planification",
+          "implementation": "Mise en œuvre",
+          "review": "Revue"
+        },
+        "taskTitlePlaceholder": "Titre de la tâche",
+        "addTaskTemplate": "Ajouter une tâche de phase",
+        "moveTaskUp": "Monter",
+        "removeTask": "Retirer",
+        "moveTaskDown": "Descendre",
+        "anyAssignmentGroup": "N'importe quel groupe d'affectation",
+        "taskDescriptionPlaceholder": "Description de la tâche"
       },
       "knowledgeWorkflows": {
         "title": "Knowledge Approval Workflows",
@@ -4063,7 +4111,8 @@
       "unassigned": "Unassigned",
       "tabs": {
         "incidents": "Incidents",
-        "requestTasks": "Request Tasks"
+        "requestTasks": "Request Tasks",
+        "changeTasks": "Tâches de changement"
       },
       "filters": {
         "allOpen": "All Open"
@@ -4378,6 +4427,46 @@
         "api": "API",
         "import": "Import"
       }
+    },
+    "changeTasks": {
+      "title": "Tâches de changement",
+      "description": "Tâches de changement ouvertes qui vous sont assignées ou assignées à vos groupes.",
+      "searchPlaceholder": "Rechercher par tâche, numéro ou titre de changement...",
+      "empty": "Aucune tâche de changement ne correspond à cette vue.",
+      "emptySearch": "Aucune tâche de changement correspondant à « {query} »",
+      "loadFailed": "Impossible de charger les tâches de changement",
+      "unassigned": "Non assigné",
+      "assignToMe": "M'assigner",
+      "scopes": {
+        "assigned_to_me": "Les miennes",
+        "my_groups": "Mes groupes",
+        "all": "Toutes"
+      },
+      "filters": {
+        "active": "Actives",
+        "all": "Toutes"
+      },
+      "columns": {
+        "number": "Numéro",
+        "task": "Tâche",
+        "phase": "Phase",
+        "status": "Statut",
+        "change": "Changement",
+        "changeTitle": "Titre du changement",
+        "group": "Groupe",
+        "assignedTo": "Assigné à",
+        "updated": "Mis à jour"
+      },
+      "detailTitle": "Tâche de changement",
+      "detailDescription": "Détail de la tâche",
+      "taskNotFound": "Tâche de changement introuvable",
+      "taskNumber": "Tâche {number}",
+      "backToChangeTasks": "Retour aux tâches de changement",
+      "openChange": "Ouvrir le changement",
+      "changeContext": "Changement",
+      "changeStatus": "Statut du changement",
+      "taskDetails": "Détails de la tâche",
+      "completed": "Terminée"
     }
   },
   "components": {
@@ -5005,6 +5094,10 @@
         "knownErrors": {
           "title": "Known Errors",
           "subtitle": "Known error database"
+        },
+        "changeTasks": {
+          "title": "Tâches de changement",
+          "subtitle": "Tâches de vos changements"
         }
       }
     }

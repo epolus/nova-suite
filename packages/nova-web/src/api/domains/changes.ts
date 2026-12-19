@@ -27,8 +27,11 @@ import type {
   ChangeRiskAnswer,
   ChangeRiskQuestion,
   ChangeStats,
+  ChangeTask,
+  ChangeTaskListItem,
   ChangeType,
   Pagination,
+  StandardChangeTaskTemplate,
   StandardChangeTemplate,
 } from '../types';
 
@@ -57,6 +60,30 @@ export const changes = {
     request<StandardChangeTemplate>('/changes/standard-templates', { method: 'POST', body: JSON.stringify(data) }),
   updateStandardTemplate: (id: string, data: Partial<StandardChangeTemplate>) =>
     request<StandardChangeTemplate>(`/changes/standard-templates/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  createTemplateTask: (templateId: string, data: Partial<StandardChangeTaskTemplate>) =>
+    request<StandardChangeTaskTemplate>(`/changes/standard-templates/${templateId}/task-templates`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateTemplateTask: (templateId: string, taskId: string, data: Partial<StandardChangeTaskTemplate>) =>
+    request<StandardChangeTaskTemplate>(`/changes/standard-templates/${templateId}/task-templates/${taskId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteTemplateTask: (templateId: string, taskId: string) =>
+    request<{ success: boolean }>(`/changes/standard-templates/${templateId}/task-templates/${taskId}`, { method: 'DELETE' }),
+  taskQueue: (params: Record<string, string> = {}, page = 1, limit = 20) => {
+    const qs = new URLSearchParams({ page: String(page), limit: String(limit), ...params });
+    return request<{ tasks: ChangeTaskListItem[]; pagination: Pagination }>(`/changes/tasks?${qs}`);
+  },
+  task: (taskId: string) => request<ChangeTaskListItem>(`/changes/tasks/${taskId}`),
+  createTask: (changeId: string, data: Partial<ChangeTask>) =>
+    request<ChangeTask>(`/changes/${changeId}/tasks`, { method: 'POST', body: JSON.stringify(data) }),
+  updateTask: (changeId: string, taskId: string, data: Partial<ChangeTask>) =>
+    request<{ task: ChangeTask; change: Change | null }>(`/changes/${changeId}/tasks/${taskId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
   cabMeetings: () => request<{ meetings: CabMeeting[] }>('/changes/cab-meetings'),
   createCabMeeting: (data: CreateCabMeetingInput) =>
     request<CabMeeting>('/changes/cab-meetings', { method: 'POST', body: JSON.stringify(data) }),

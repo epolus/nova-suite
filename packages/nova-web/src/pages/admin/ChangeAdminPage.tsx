@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { changes } from '../../api/client';
-import type { CabMeeting, ChangeBlackout, ChangeRiskQuestion, ChangeType, StandardChangeTemplate } from '../../api/client';
+import type { AssignmentGroupItem, CabMeeting, ChangeBlackout, ChangeRiskQuestion, ChangeTaskPhase, ChangeType, StandardChangeTaskTemplate, StandardChangeTemplate } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
 import UserDateTimeInput from '../../components/UserDateTimeInput';
@@ -12,6 +12,7 @@ export default function ChangeAdminPage() {
   const tPage = useTranslations('pages.admin.changeAdmin');
   const [types, setTypes] = useState<ChangeType[]>([]);
   const [templates, setTemplates] = useState<StandardChangeTemplate[]>([]);
+  const [groups, setGroups] = useState<AssignmentGroupItem[]>([]);
   const [meetings, setMeetings] = useState<CabMeeting[]>([]);
   const [blackouts, setBlackouts] = useState<ChangeBlackout[]>([]);
   const [riskQuestions, setRiskQuestions] = useState<ChangeRiskQuestion[]>([]);
@@ -21,6 +22,9 @@ export default function ChangeAdminPage() {
   const [newMeeting, setNewMeeting] = useState({ title: '', scheduled_at: '' });
   const [newBlackout, setNewBlackout] = useState({ name: '', start_date: '', end_date: '', reason: '' });
   const [newQuestion, setNewQuestion] = useState({ prompt: '', weight: '1', sort_order: '0' });
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
+  const [editTemplate, setEditTemplate] = useState({ name: '', category: '', implementation_plan_template: '', backout_plan_template: '', test_plan_template: '', pre_assessed_risk: 'low' as StandardChangeTemplate['pre_assessed_risk'] });
+  const [newTask, setNewTask] = useState({ phase: 'planning' as ChangeTaskPhase, title: '', description: '', assignment_group_id: '' });
 
   const load = useCallback(() => {
     Promise.all([
@@ -29,14 +33,16 @@ export default function ChangeAdminPage() {
       changes.cabMeetings(),
       changes.blackouts(),
       changes.riskQuestions(true),
+      changes.assignmentGroups(),
     ])
-      .then(([typesRes, s, m, b, q]) => {
+      .then(([typesRes, s, m, b, q, g]) => {
         setLoadError('');
         setTypes(typesRes.change_types);
         setTemplates(s.templates);
         setMeetings(m.meetings);
         setBlackouts(b.blackouts);
         setRiskQuestions(q.questions);
+        setGroups(g.assignment_groups);
         setNewTemplate((p) => ({ ...p, change_type_id: p.change_type_id || typesRes.change_types[0]?.id || '' }));
       })
       .catch((err: unknown) => {
@@ -47,6 +53,27 @@ export default function ChangeAdminPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const moveTemplateTask = async (
+    templateId: string,
+    phaseTasks: StandardChangeTaskTemplate[],
+    index: number,
+    direction: -1 | 1,
+  ) => {
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= phaseTasks.length) return;
+    const ordered = phaseTasks.slice();
+    const moved = ordered[index];
+    if (!moved) return;
+    ordered.splice(index, 1);
+    ordered.splice(nextIndex, 0, moved);
+    await Promise.all(ordered.map((task, sortOrder) => (
+      task.sort_order === sortOrder
+        ? Promise.resolve()
+        : changes.updateTemplateTask(templateId, task.id, { sort_order: sortOrder })
+    )));
+    load();
+  };
 
   return (
     <>
@@ -85,16 +112,117 @@ export default function ChangeAdminPage() {
 
         <Card>
           <h3 className="text-sm font-semibold text-gray-900 mb-3">{tPage('standardTemplates')}</h3>
-          <div className="space-y-2 mb-4 max-h-64 overflow-y-auto">
+          <div className="space-y-2 mb-4 max-h-[36rem] overflow-y-auto">
             {templates.map((t) => (
               <div key={t.id} className="p-2 border rounded-lg">
-                <p className="text-sm font-medium">{t.name}</p>
-                <p className="text-xs text-gray-500">{t.change_type_name} • {t.category || tPage('uncategorized')}</p>
-                <p className="text-xs text-gray-500">
-                  {t.success_rate == null
-                    ? tPage('noClosedOutcomes')
-                    : tPage('successRate', { rate: Number(t.success_rate).toFixed(2), count: Number(t.usage_count) })}
-                </p>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium">{t.name}</p>
+                    <p className="text-xs text-gray-500">{t.change_type_name} • {t.category || tPage('uncategorized')}</p>
+                    <p className="text-xs text-gray-500">
+                      {t.success_rate == null
+                        ? tPage('noClosedOutcomes')
+                        : tPage('successRate', { rate: Number(t.success_rate).toFixed(2), count: Number(t.usage_count) })}
+                    </p>
+                    <p className="text-xs text-gray-500">{tPage('taskTemplateCount', { count: t.task_templates?.length || 0 })}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="text-xs text-primary"
+                    onClick={() => {
+                      setEditingTemplateId(t.id);
+                      setEditTemplate({
+                        name: t.name,
+                        category: t.category || '',
+                        implementation_plan_template: t.implementation_plan_template || '',
+                        backout_plan_template: t.backout_plan_template || '',
+                        test_plan_template: t.test_plan_template || '',
+                        pre_assessed_risk: t.pre_assessed_risk,
+                      });
+                    }}
+                  >
+                    {tPage('editTemplate')}
+                  </button>
+                </div>
+                {editingTemplateId === t.id && (
+                  <div className="mt-3 space-y-2 border-t pt-3">
+                    <input value={editTemplate.name} onChange={(e) => setEditTemplate((p) => ({ ...p, name: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                    <input value={editTemplate.category} onChange={(e) => setEditTemplate((p) => ({ ...p, category: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder={tPage('categoryPlaceholder')} />
+                    <textarea value={editTemplate.implementation_plan_template} onChange={(e) => setEditTemplate((p) => ({ ...p, implementation_plan_template: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" rows={2} placeholder={tPage('implementationTemplate')} />
+                    <textarea value={editTemplate.backout_plan_template} onChange={(e) => setEditTemplate((p) => ({ ...p, backout_plan_template: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" rows={2} placeholder={tPage('backoutTemplate')} />
+                    <textarea value={editTemplate.test_plan_template} onChange={(e) => setEditTemplate((p) => ({ ...p, test_plan_template: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" rows={2} placeholder={tPage('testPlanTemplate')} />
+                    <select value={editTemplate.pre_assessed_risk} onChange={(e) => setEditTemplate((p) => ({ ...p, pre_assessed_risk: e.target.value as StandardChangeTemplate['pre_assessed_risk'] }))} className="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+                      {['low', 'medium', 'high', 'very_high'].map((risk) => <option key={risk} value={risk}>{risk}</option>)}
+                    </select>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className="px-3 py-2 bg-primary text-primary-foreground rounded-lg text-sm"
+                        onClick={() => changes.updateStandardTemplate(t.id, editTemplate).then(() => { setEditingTemplateId(null); load(); })}
+                      >
+                        {tPage('saveTemplate')}
+                      </button>
+                      <button type="button" className="px-3 py-2 border rounded-lg text-sm" onClick={() => setEditingTemplateId(null)}>{tPage('cancelEdit')}</button>
+                    </div>
+                    <div className="space-y-3">
+                      {(['assessment', 'planning', 'implementation', 'review'] as const).map((phase) => {
+                        const phaseTasks = (t.task_templates || [])
+                          .filter((task) => task.phase === phase)
+                          .slice()
+                          .sort((a, b) => a.sort_order - b.sort_order || a.title.localeCompare(b.title));
+                        if (phaseTasks.length === 0) return null;
+                        return (
+                          <div key={phase} className="space-y-1">
+                            <p className="text-xs font-semibold text-gray-700">{tPage(`taskPhases.${phase}`)}</p>
+                            {phaseTasks.map((task, index) => (
+                              <div key={task.id} className="flex items-center justify-between gap-2 text-xs">
+                                <span>{index + 1}. {task.title}{task.assignment_group_name ? ` · ${task.assignment_group_name}` : ''}</span>
+                                <span className="flex gap-2">
+                                  <button type="button" disabled={index === 0} className="disabled:opacity-40" onClick={() => void moveTemplateTask(t.id, phaseTasks, index, -1)}>{tPage('moveTaskUp')}</button>
+                                  <button type="button" disabled={index === phaseTasks.length - 1} className="disabled:opacity-40" onClick={() => void moveTemplateTask(t.id, phaseTasks, index, 1)}>{tPage('moveTaskDown')}</button>
+                                  <button type="button" className="text-red-600" onClick={() => changes.deleteTemplateTask(t.id, task.id).then(load)}>{tPage('removeTask')}</button>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select value={newTask.phase} onChange={(e) => setNewTask((p) => ({ ...p, phase: e.target.value as ChangeTaskPhase }))} className="px-3 py-2 border rounded-lg text-sm bg-white">
+                        {(['assessment', 'planning', 'implementation', 'review'] as const).map((phase) => (
+                          <option key={phase} value={phase}>{tPage(`taskPhases.${phase}`)}</option>
+                        ))}
+                      </select>
+                      <select value={newTask.assignment_group_id} onChange={(e) => setNewTask((p) => ({ ...p, assignment_group_id: e.target.value }))} className="px-3 py-2 border rounded-lg text-sm bg-white">
+                        <option value="">{tPage('anyAssignmentGroup')}</option>
+                        {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+                      </select>
+                      <input value={newTask.title} onChange={(e) => setNewTask((p) => ({ ...p, title: e.target.value }))} className="col-span-2 px-3 py-2 border rounded-lg text-sm" placeholder={tPage('taskTitlePlaceholder')} />
+                      <input value={newTask.description} onChange={(e) => setNewTask((p) => ({ ...p, description: e.target.value }))} className="col-span-2 px-3 py-2 border rounded-lg text-sm" placeholder={tPage('taskDescriptionPlaceholder')} />
+                    </div>
+                    <button
+                      type="button"
+                      className="px-3 py-2 border rounded-lg text-sm"
+                      onClick={() => {
+                        if (!newTask.title.trim()) return;
+                        const nextOrder = (t.task_templates || []).filter((task) => task.phase === newTask.phase).length;
+                        changes.createTemplateTask(t.id, {
+                          phase: newTask.phase,
+                          title: newTask.title.trim(),
+                          description: newTask.description.trim() || null,
+                          assignment_group_id: newTask.assignment_group_id || null,
+                          sort_order: nextOrder,
+                        }).then(() => {
+                          setNewTask({ phase: newTask.phase, title: '', description: '', assignment_group_id: newTask.assignment_group_id });
+                          load();
+                        });
+                      }}
+                    >
+                      {tPage('addTaskTemplate')}
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

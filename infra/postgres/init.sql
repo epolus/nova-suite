@@ -1290,7 +1290,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.54', 'knowledge_management_gaps'),
   ('v00.01.55', 'knowledge_outdated_versions'),
   ('v00.01.56', 'problem_status_cancelled'),
-  ('v00.01.57', 'problem_management_gaps');
+  ('v00.01.57', 'problem_management_gaps'),
+  ('v00.01.58', 'change_phase_tasks');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -3893,6 +3894,49 @@ CREATE INDEX idx_change_risk_questions_tenant ON change_risk_questions(tenant_id
 CREATE INDEX idx_change_risk_answers_change ON change_risk_answers(tenant_id, change_id);
 CREATE INDEX idx_changes_risk_score ON changes(tenant_id, risk_score);
 
+CREATE SEQUENCE IF NOT EXISTS change_task_number_seq START 1;
+
+CREATE TABLE standard_change_task_templates (
+  id                   uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id            uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  standard_change_id   uuid NOT NULL REFERENCES standard_changes(id) ON DELETE CASCADE,
+  phase                text NOT NULL
+                       CHECK (phase IN ('assessment', 'planning', 'implementation', 'review')),
+  title                text NOT NULL,
+  description          text,
+  sort_order           integer NOT NULL DEFAULT 0,
+  assignment_group_id  uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  updated_at           timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_standard_change_task_templates_template
+  ON standard_change_task_templates(tenant_id, standard_change_id, phase, sort_order);
+
+CREATE TABLE change_tasks (
+  id                   uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id            uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  change_id            uuid NOT NULL REFERENCES changes(id) ON DELETE CASCADE,
+  number               text NOT NULL,
+  phase                text NOT NULL
+                       CHECK (phase IN ('assessment', 'planning', 'implementation', 'review')),
+  title                text NOT NULL,
+  description          text,
+  status               text NOT NULL DEFAULT 'pending'
+                       CHECK (status IN ('pending', 'open', 'in_progress', 'closed', 'cancelled')),
+  sort_order           integer NOT NULL DEFAULT 0,
+  assignment_group_id  uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
+  assigned_to          uuid REFERENCES users(id) ON DELETE SET NULL,
+  close_notes          text,
+  completed_at         timestamptz,
+  source               text NOT NULL DEFAULT 'manual'
+                       CHECK (source IN ('template', 'manual')),
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  updated_at           timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, number)
+);
+CREATE INDEX idx_change_tasks_change ON change_tasks(tenant_id, change_id, phase, sort_order);
+CREATE INDEX idx_change_tasks_assigned_to ON change_tasks(tenant_id, assigned_to, status);
+
 -- Change collaboration (journal + field audit)
 CREATE TABLE change_journal (
   id          uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -3947,6 +3991,14 @@ CREATE TRIGGER trg_change_risk_questions_updated_at
 
 CREATE TRIGGER trg_change_risk_answers_updated_at
   BEFORE UPDATE ON change_risk_answers
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TRIGGER trg_standard_change_task_templates_updated_at
+  BEFORE UPDATE ON standard_change_task_templates
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TRIGGER trg_change_tasks_updated_at
+  BEFORE UPDATE ON change_tasks
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 CREATE TRIGGER trg_change_blackouts_updated_at

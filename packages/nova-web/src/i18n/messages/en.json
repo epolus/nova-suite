@@ -357,7 +357,8 @@
       "releases": "Releases",
       "reports": "Reports",
       "cmdb": "CMDB",
-      "catalogDesigner": "Catalog Designer"
+      "catalogDesigner": "Catalog Designer",
+      "changeTasks": "Change Tasks"
     },
     "ess": {
       "home": "Home",
@@ -1082,7 +1083,37 @@
         "startReview": "Start Review",
         "close": "Close",
         "cancel": "Cancel"
-      }
+      },
+      "processProgress": "Process progress",
+      "processStep": "Step {current} of {total}",
+      "processTasks": "{closed}/{total} tasks closed",
+      "processCancelled": "Cancelled",
+      "processRejected": "Rejected",
+      "stages": {
+        "request": "Request",
+        "assessment": "Assessment",
+        "approval": "Approval",
+        "planning": "Planning",
+        "implementation": "Implementation",
+        "review": "Review"
+      },
+      "changeTasks": "Change tasks",
+      "taskPhases": {
+        "assessment": "Assessment",
+        "planning": "Planning",
+        "implementation": "Implementation",
+        "review": "Review"
+      },
+      "taskTitle": "Task title",
+      "taskDescription": "Description",
+      "addTask": "Add task",
+      "unassignedTask": "Unassigned",
+      "startTask": "Start",
+      "closeNotes": "Close notes",
+      "closeTask": "Close task",
+      "taskPendingPhase": "This task opens when the change reaches its phase.",
+      "noChangeTasks": "No change tasks yet.",
+      "taskSaveFailed": "Failed to save the change task"
     },
     "problems": {
       "title": "Problems",
@@ -2967,7 +2998,24 @@
         "riskWeightLabel": "Weight {weight}",
         "sortOrderLabel": "Order {order}",
         "addRiskQuestion": "Add Question",
-        "deactivate": "Deactivate"
+        "deactivate": "Deactivate",
+        "editTemplate": "Edit",
+        "saveTemplate": "Save template",
+        "cancelEdit": "Cancel",
+        "taskTemplateCount": "{count, plural, one {# phase task} other {# phase tasks}}",
+        "taskPhases": {
+          "assessment": "Assessment",
+          "planning": "Planning",
+          "implementation": "Implementation",
+          "review": "Review"
+        },
+        "taskTitlePlaceholder": "Task title",
+        "addTaskTemplate": "Add phase task",
+        "moveTaskUp": "Move up",
+        "removeTask": "Remove",
+        "moveTaskDown": "Move down",
+        "anyAssignmentGroup": "Any assignment group",
+        "taskDescriptionPlaceholder": "Task description"
       },
       "knowledgeWorkflows": {
         "title": "Knowledge Approval Workflows",
@@ -4063,7 +4111,8 @@
       "unassigned": "Unassigned",
       "tabs": {
         "incidents": "Incidents",
-        "requestTasks": "Request Tasks"
+        "requestTasks": "Request Tasks",
+        "changeTasks": "Change Tasks"
       },
       "filters": {
         "allOpen": "All Open"
@@ -4378,6 +4427,46 @@
         "api": "API",
         "import": "Import"
       }
+    },
+    "changeTasks": {
+      "title": "Change Tasks",
+      "description": "Open change tasks assigned to you or your groups.",
+      "searchPlaceholder": "Search by task, change number, or title...",
+      "empty": "No change tasks match this view.",
+      "emptySearch": "No change tasks matching \"{query}\"",
+      "loadFailed": "Failed to load change tasks",
+      "unassigned": "Unassigned",
+      "assignToMe": "Assign to me",
+      "scopes": {
+        "assigned_to_me": "Mine",
+        "my_groups": "My groups",
+        "all": "All"
+      },
+      "filters": {
+        "active": "Active",
+        "all": "All"
+      },
+      "columns": {
+        "number": "Number",
+        "task": "Task",
+        "phase": "Phase",
+        "status": "Status",
+        "change": "Change",
+        "changeTitle": "Change title",
+        "group": "Group",
+        "assignedTo": "Assigned to",
+        "updated": "Updated"
+      },
+      "detailTitle": "Change Task",
+      "detailDescription": "Task detail",
+      "taskNotFound": "Change task not found",
+      "taskNumber": "Task {number}",
+      "backToChangeTasks": "Back to Change Tasks",
+      "openChange": "Open Change",
+      "changeContext": "Change",
+      "changeStatus": "Change status",
+      "taskDetails": "Task details",
+      "completed": "Completed"
     }
   },
   "components": {
@@ -5005,6 +5094,10 @@
         "adminAiSettings": {
           "title": "AI Settings",
           "subtitle": "Admin · System"
+        },
+        "changeTasks": {
+          "title": "Change Tasks",
+          "subtitle": "Tasks on your changes"
         }
       }
     }

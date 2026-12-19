@@ -22,6 +22,8 @@ export const ProblemsPage = lazy(() => import('@/pages/problems/ProblemsPage'));
 export const ProblemDetail = lazy(() => import('@/pages/problems/ProblemDetail'));
 export const KnownErrorsPage = lazy(() => import('@/pages/problems/KnownErrorsPage'));
 export const ChangesPage = lazy(() => import('@/pages/changes/ChangesPage'));
+export const ChangeTasksPage = lazy(() => import('@/pages/changes/ChangeTasksPage'));
+export const ChangeTaskDetailPage = lazy(() => import('@/pages/changes/ChangeTaskDetailPage'));
 export const ChangeDetailPage = lazy(() => import('@/pages/changes/ChangeDetail'));
 export const AssetsPage = lazy(() => import('@/pages/assets/AssetsPage'));
 export const AssetDetailPage = lazy(() => import('@/pages/assets/AssetDetailPage'));

@@ -127,6 +127,38 @@ export const createStandardTemplateSchema = z.object({
 
 export const updateStandardTemplateSchema = createStandardTemplateSchema.partial();
 
+export const changeTaskPhaseSchema = z.enum(['assessment', 'planning', 'implementation', 'review']);
+export const changeTaskStatusSchema = z.enum(['pending', 'open', 'in_progress', 'closed', 'cancelled']);
+
+export const createChangeTaskSchema = z.object({
+  phase: changeTaskPhaseSchema,
+  title: z.string().min(1).max(500),
+  description: z.string().max(10000).nullable().optional(),
+  assignment_group_id: uuidSchema.nullable().optional(),
+  assigned_to: uuidSchema.nullable().optional(),
+  sort_order: z.number().int().min(0).max(100000).optional(),
+});
+
+export const updateChangeTaskSchema = z.object({
+  title: z.string().min(1).max(500).optional(),
+  description: z.string().max(10000).nullable().optional(),
+  status: changeTaskStatusSchema.optional(),
+  assignment_group_id: uuidSchema.nullable().optional(),
+  assigned_to: uuidSchema.nullable().optional(),
+  close_notes: z.string().max(5000).nullable().optional(),
+  sort_order: z.number().int().min(0).max(100000).optional(),
+});
+
+export const createStandardTaskTemplateSchema = z.object({
+  phase: changeTaskPhaseSchema,
+  title: z.string().min(1).max(500),
+  description: z.string().max(10000).nullable().optional(),
+  sort_order: z.number().int().min(0).max(100000).optional(),
+  assignment_group_id: uuidSchema.nullable().optional(),
+});
+
+export const updateStandardTaskTemplateSchema = createStandardTaskTemplateSchema.partial();
+
 export const createCabMeetingSchema = z.object({
   title: z.string().min(1).max(255),
   scheduled_at: z.string(),
@@ -180,6 +212,10 @@ export type CreateChangeRiskQuestionInput = z.input<typeof createChangeRiskQuest
 export type UpdateChangeRiskQuestionInput = z.input<typeof updateChangeRiskQuestionSchema>;
 export type SubmitChangeRiskAssessmentInput = z.input<typeof submitChangeRiskAssessmentSchema>;
 export type AddChangeJournalEntryInput = z.input<typeof addChangeJournalEntrySchema>;
+export type CreateChangeTaskInput = z.input<typeof createChangeTaskSchema>;
+export type UpdateChangeTaskInput = z.input<typeof updateChangeTaskSchema>;
+export type CreateStandardTaskTemplateInput = z.input<typeof createStandardTaskTemplateSchema>;
+export type UpdateStandardTaskTemplateInput = z.input<typeof updateStandardTaskTemplateSchema>;
 
 export type CreateChange = z.output<typeof createChangeSchema>;
 export type UpdateChange = z.output<typeof updateChangeSchema>;

@@ -73,6 +73,8 @@ ALTER TABLE change_blackouts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_conflicts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_risk_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_risk_answers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE standard_change_task_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE change_tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE workflow_definitions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE workflow_start_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ai_conversations ENABLE ROW LEVEL SECURITY;
@@ -722,6 +724,20 @@ CREATE POLICY tenant_isolation_change_journal ON change_journal
 CREATE POLICY tenant_isolation_change_audit ON change_audit
   FOR ALL USING (tenant_id = current_tenant_id());
 
+CREATE POLICY tenant_isolation_standard_change_task_templates ON standard_change_task_templates
+  FOR ALL USING (tenant_id = current_tenant_id());
+
+CREATE POLICY tenant_isolation_change_tasks ON change_tasks
+  FOR ALL USING (
+    tenant_id = current_tenant_id()
+    AND EXISTS (
+      SELECT 1
+      FROM changes c
+      WHERE c.id = change_tasks.change_id
+        AND c.tenant_id = current_tenant_id()
+    )
+  );
+
 -- ─── Knowledge Bases ───
 CREATE POLICY tenant_isolation_knowledge_bases ON knowledge_bases
   FOR ALL USING (tenant_id = current_tenant_id());
@@ -955,6 +971,8 @@ ALTER TABLE change_blackouts FORCE ROW LEVEL SECURITY;
 ALTER TABLE change_conflicts FORCE ROW LEVEL SECURITY;
 ALTER TABLE change_risk_questions FORCE ROW LEVEL SECURITY;
 ALTER TABLE change_risk_answers FORCE ROW LEVEL SECURITY;
+ALTER TABLE standard_change_task_templates FORCE ROW LEVEL SECURITY;
+ALTER TABLE change_tasks FORCE ROW LEVEL SECURITY;
 ALTER TABLE workflow_definitions FORCE ROW LEVEL SECURITY;
 ALTER TABLE workflow_start_jobs FORCE ROW LEVEL SECURITY;
 ALTER TABLE ai_conversations FORCE ROW LEVEL SECURITY;
