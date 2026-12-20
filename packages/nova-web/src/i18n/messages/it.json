@@ -2855,7 +2855,9 @@
         "processTypes": {
           "incident": "Incident",
           "request": "Request",
-          "task": "Task"
+          "task": "Task",
+          "problem": "Problema",
+          "change": "Change"
         },
         "priorities": {
           "p1": "P1 – Critical",
