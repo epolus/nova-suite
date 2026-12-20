@@ -76,7 +76,7 @@ export function repairEmbeddedToolJson(text: string): string {
       continue;
     }
 
-    let next = skipJsonWhitespace(source, i + 1, limit);
+    const next = skipJsonWhitespace(source, i + 1, limit);
     if (next + 1 < limit && source[next] === '"' && source[next + 1] === '"') {
       let afterKey = skipJsonWhitespace(source, next + 2, limit);
       if (afterKey < limit && source[afterKey] === ':') {
