@@ -108,7 +108,7 @@ export default function CIDetail() {
           </>
         }
         primary={canEdit ? (
-          <Button type="button" size="sm" onClick={() => guardNavigate(`/cmdb/${id}/edit`)}>
+          <Button type="button" onClick={() => guardNavigate(`/cmdb/${id}/edit`)}>
             {tActions('edit')}
           </Button>
         ) : undefined}

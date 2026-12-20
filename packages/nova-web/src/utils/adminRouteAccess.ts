@@ -3,7 +3,7 @@ import {
   canManageAlertDefinitions,
   canManageChecklistTemplates,
   hasChangeRole,
-  hasConfigurationRole,
+  canManageConfigurationItems,
   hasKnowledgeRole,
   canManageData,
   hasRole,
@@ -28,7 +28,7 @@ export function canAccessAdminRoute(pathname: string, roles: string[] | undefine
     return isAdminRole(r) || isCatalogDesignerRole(r);
   }
   if (pathname.startsWith('/admin/ci-classes')) {
-    return hasConfigurationRole(r);
+    return canManageConfigurationItems(r);
   }
   if (pathname.startsWith('/admin/change-management')) {
     return hasChangeRole(r);

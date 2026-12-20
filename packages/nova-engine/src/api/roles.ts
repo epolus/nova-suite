@@ -48,8 +48,14 @@ export function canManageAlertDefinitions(req: Request): boolean {
   return hasAnyRole(req, ['admin', 'event_manager']);
 }
 
+/** Full CMDB inventory visibility. */
 export function hasConfigurationRole(req: Request): boolean {
   return hasAnyRole(req, ['admin', 'fulfiller', 'configuration_manager']);
+}
+
+/** Create and edit configuration items, relationships, and CI classes. */
+export function canManageConfigurationItems(req: Request): boolean {
+  return hasAnyRole(req, ['admin', 'configuration_manager']);
 }
 
 export function hasChangeRole(req: Request): boolean {

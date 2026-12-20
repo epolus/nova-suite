@@ -521,7 +521,7 @@ router.get('/items/nav', async (req: Request, res: Response, next: NextFunction)
 // ─── POST /api/cmdb/items ───
 router.post(
   '/items',
-  requireRole('admin', 'fulfiller', 'configuration_manager'),
+  requireRole('admin', 'configuration_manager'),
   validateBody(createCISchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -632,7 +632,7 @@ router.get('/items/:id', async (req: Request, res: Response, next: NextFunction)
 // ─── PATCH /api/cmdb/items/:id ───
 router.patch(
   '/items/:id',
-  requireRole('admin', 'fulfiller', 'configuration_manager'),
+  requireRole('admin', 'configuration_manager'),
   validateBody(updateCISchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -828,7 +828,7 @@ router.get('/relationships', async (req: Request, res: Response, next: NextFunct
 // ─── POST /api/cmdb/relationships ───
 router.post(
   '/relationships',
-  requireRole('admin', 'fulfiller', 'configuration_manager'),
+  requireRole('admin', 'configuration_manager'),
   validateBody(createCIRelationshipSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -881,7 +881,7 @@ router.post(
 );
 
 // ─── DELETE /api/cmdb/relationships/:id ───
-router.delete('/relationships/:id', requireRole('admin', 'fulfiller', 'configuration_manager'), async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/relationships/:id', requireRole('admin', 'configuration_manager'), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
     const rel = await db.withTransaction(client, async (tx) => {

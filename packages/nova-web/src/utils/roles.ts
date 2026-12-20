@@ -77,8 +77,14 @@ export function canManageAlertDefinitions(roles: RoleList): boolean {
   return hasAnyRole(roles, ['admin', 'event_manager']);
 }
 
+/** Full CMDB inventory visibility. */
 export function hasConfigurationRole(roles: RoleList): boolean {
   return hasAnyRole(roles, ['admin', 'fulfiller', 'configuration_manager']);
+}
+
+/** Create and edit configuration items, relationships, and CI classes. */
+export function canManageConfigurationItems(roles: RoleList): boolean {
+  return hasAnyRole(roles, ['admin', 'configuration_manager']);
 }
 
 export function hasChangeRole(roles: RoleList): boolean {

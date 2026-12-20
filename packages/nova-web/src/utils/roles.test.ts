@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   canAccessImprovements,
+  canManageConfigurationItems,
   canViewAlerts,
+  hasConfigurationRole,
   canViewOnCallRota,
   hasReportingCreateRole,
   hasReportingViewRole,
@@ -34,6 +36,13 @@ describe('role helpers used by route gates', () => {
     expect(hasReportingCreateRole(['report_creator'])).toBe(true);
     expect(canAccessImprovements(['problem'])).toBe(true);
     expect(canAccessImprovements(['user'])).toBe(false);
+  });
+
+  it('separates CMDB visibility from CI management', () => {
+    expect(hasConfigurationRole(['fulfiller'])).toBe(true);
+    expect(canManageConfigurationItems(['fulfiller'])).toBe(false);
+    expect(canManageConfigurationItems(['configuration_manager'])).toBe(true);
+    expect(canManageConfigurationItems(['admin'])).toBe(true);
   });
 
   it('treats admin as fulfiller-equivalent for agent checks', () => {
