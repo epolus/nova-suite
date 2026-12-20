@@ -2961,6 +2961,8 @@
         "holidays": "Holidays",
         "addHoliday": "+ Add holiday",
         "holidayName": "Holiday name",
+        "holidayDate": "Date du jour férié",
+        "recurringHoliday": "Se répète chaque année",
         "noHolidays": "No holidays configured.",
         "empty": "No business calendars yet. Create one to enable calendar-aware SLA timers.",
         "defaultBadge": "Default",

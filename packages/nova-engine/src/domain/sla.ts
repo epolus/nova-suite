@@ -35,6 +35,8 @@ export type BusinessCalendarData = {
   timezone: string;
   hours: BusinessHourWindow[];
   holidays: string[];
+  /** Month-day keys (`MM-DD`) that repeat every year. */
+  recurringHolidays?: string[];
 };
 
 export type SlaClockState = {
@@ -175,6 +177,7 @@ export function addBusinessHours(
 
   const timeZone = calendar.timezone || 'UTC';
   const holidaySet = new Set(calendar.holidays.map((h) => h.slice(0, 10)));
+  const recurringHolidaySet = new Set((calendar.recurringHolidays || []).map((h) => h.slice(0, 5)));
   let remainingMs = hours * 60 * 60 * 1000;
   let cursor = new Date(from.getTime());
   const maxIterations = 366 * 24 * 60;
@@ -184,7 +187,7 @@ export function addBusinessHours(
     iterations += 1;
     const parts = zonedParts(cursor, timeZone);
 
-    if (holidaySet.has(parts.dateKey)) {
+    if (holidaySet.has(parts.dateKey) || recurringHolidaySet.has(parts.dateKey.slice(5))) {
       cursor = nextCalendarDayUtc(parts.year, parts.month, parts.day, timeZone);
       continue;
     }
@@ -245,7 +248,7 @@ export function addBusinessHours(
 
 type CalendarRow = { id: string; timezone: string };
 type HourRow = { day_of_week: number; start_time: string; end_time: string };
-type HolidayRow = { holiday_date: string };
+type HolidayRow = { holiday_date: string; recurs_annually: boolean };
 
 export async function loadDefaultBusinessCalendar(
   client: SlaQueryable,
@@ -268,11 +271,13 @@ export async function loadDefaultBusinessCalendar(
       [row.id],
     ),
     client.query(
-      `SELECT holiday_date::text AS holiday_date FROM holidays WHERE calendar_id = $1`,
+      `SELECT holiday_date::text AS holiday_date, recurs_annually
+       FROM holidays WHERE calendar_id = $1`,
       [row.id],
     ),
   ]);
 
+  const holidayRows = holidaysRes.rows as HolidayRow[];
   return {
     timezone: String(row.timezone || 'UTC'),
     hours: (hoursRes.rows as HourRow[]).map((h) => ({
@@ -280,7 +285,12 @@ export async function loadDefaultBusinessCalendar(
       startTime: String(h.start_time),
       endTime: String(h.end_time),
     })),
-    holidays: (holidaysRes.rows as HolidayRow[]).map((h) => String(h.holiday_date).slice(0, 10)),
+    holidays: holidayRows
+      .filter((h) => !h.recurs_annually)
+      .map((h) => String(h.holiday_date).slice(0, 10)),
+    recurringHolidays: holidayRows
+      .filter((h) => h.recurs_annually)
+      .map((h) => String(h.holiday_date).slice(5, 10)),
   };
 }
 

@@ -54,6 +54,18 @@ describe('addBusinessHours', () => {
     expect(result.toISOString()).toBe('2026-03-12T10:00:00.000Z');
   });
 
+  it('skips annually recurring holidays in later years', () => {
+    const calendar: BusinessCalendarData = {
+      ...weekdayCalendar,
+      holidays: [],
+      recurringHolidays: ['03-10'],
+    };
+    // Tuesday 16:00 → +2h → skip Wednesday 10 Mar → Thursday 10:00
+    const from = new Date('2027-03-09T16:00:00.000Z');
+    const result = addBusinessHours(from, 2, calendar);
+    expect(result.toISOString()).toBe('2027-03-11T10:00:00.000Z');
+  });
+
   it('jumps forward when starting outside business hours', () => {
     // Tuesday 07:00 → +1h → Tuesday 10:00
     const from = new Date('2026-03-10T07:00:00.000Z');

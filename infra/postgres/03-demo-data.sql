@@ -148,11 +148,11 @@ BEGIN
     ('1b000000-0000-0000-0000-000000000001', 3, '08:00', '17:30'),
     ('1b000000-0000-0000-0000-000000000001', 4, '08:00', '17:30'),
     ('1b000000-0000-0000-0000-000000000001', 5, '08:00', '17:00');
-  INSERT INTO holidays (calendar_id, holiday_date, name) VALUES
-    ('1b000000-0000-0000-0000-000000000001', '2026-01-01', 'New Year'),
-    ('1b000000-0000-0000-0000-000000000001', '2026-08-01', 'Swiss National Day'),
-    ('1b000000-0000-0000-0000-000000000001', '2026-12-25', 'Christmas'),
-    ('1b000000-0000-0000-0000-000000000001', '2026-12-26', 'St Stephen');
+  INSERT INTO holidays (calendar_id, holiday_date, name, recurs_annually) VALUES
+    ('1b000000-0000-0000-0000-000000000001', '2026-01-01', 'New Year', true),
+    ('1b000000-0000-0000-0000-000000000001', '2026-08-01', 'Swiss National Day', true),
+    ('1b000000-0000-0000-0000-000000000001', '2026-12-25', 'Christmas', true),
+    ('1b000000-0000-0000-0000-000000000001', '2026-12-26', 'St Stephen', true);
 
   INSERT INTO sla_definitions (tenant_id, name, description, process_type, resolution_hours, response_hours, sort_order) VALUES
     (tenant, 'Standard request', 'Default catalog request SLA', 'request', 72, 8, 60),

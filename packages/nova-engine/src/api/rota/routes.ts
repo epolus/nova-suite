@@ -22,6 +22,23 @@ import { canManageOnCallRota, canViewOnCallRota } from '../roles';
 const router = Router();
 router.use(authenticate, setTenantRLS, releaseTenantClient);
 
+function expandHolidayDates(holidayDate: string, recursAnnually: boolean, fromYear: number, toYear: number): string[] {
+  const date = holidayDate.slice(0, 10);
+  if (!recursAnnually) return [date];
+  const monthDay = date.slice(5);
+  const dates: string[] = [];
+  for (let year = fromYear; year <= toYear; year += 1) {
+    const candidate = `${year}-${monthDay}`;
+    const month = Number(monthDay.slice(0, 2));
+    const day = Number(monthDay.slice(3, 5));
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    if (parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day) {
+      dates.push(candidate);
+    }
+  }
+  return dates;
+}
+
 const listQuerySchema = z.object({
   from: z.string().min(1),
   to: z.string().min(1),
@@ -49,7 +66,7 @@ router.get('/business-calendars', async (req: Request, res: Response, next: Next
     const client = getRequestClient(req);
     type CalendarRow = { id: string; name: string; timezone: string; is_default: boolean };
     type HourRow = { calendar_id: string; day_of_week: number; start_time: string; end_time: string };
-    type HolidayRow = { calendar_id: string; holiday_date: string; name: string };
+    type HolidayRow = { calendar_id: string; holiday_date: string; name: string; recurs_annually: boolean };
 
     const calendars = await client.query(
       `SELECT id, name, timezone, is_default
@@ -67,7 +84,7 @@ router.get('/business-calendars', async (req: Request, res: Response, next: Next
        ORDER BY h.day_of_week, h.start_time`,
     );
     const holidays = await client.query(
-      `SELECT hol.calendar_id, hol.holiday_date::text AS holiday_date, hol.name
+      `SELECT hol.calendar_id, hol.holiday_date::text AS holiday_date, hol.name, hol.recurs_annually
        FROM holidays hol
        JOIN business_calendars c ON c.id = hol.calendar_id
        WHERE c.tenant_id = current_tenant_id()
@@ -84,10 +101,11 @@ router.get('/business-calendars', async (req: Request, res: Response, next: Next
       });
     }
     const holidaysByCal = new Map<string, string[]>();
+    const year = new Date().getUTCFullYear();
     for (const row of holidays.rows as HolidayRow[]) {
       const id = String(row.calendar_id);
       if (!holidaysByCal.has(id)) holidaysByCal.set(id, []);
-      holidaysByCal.get(id)!.push(String(row.holiday_date).slice(0, 10));
+      holidaysByCal.get(id)!.push(...expandHolidayDates(String(row.holiday_date), Boolean(row.recurs_annually), year - 2, year + 10));
     }
     res.json({
       business_calendars: (calendars.rows as CalendarRow[]).map((c) => ({

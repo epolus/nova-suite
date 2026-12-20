@@ -5,6 +5,7 @@ import { admin as adminApi } from '../../api/client';
 import type { BusinessCalendar, BusinessHourRow, HolidayRow } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
+import UserDateInput from '../../components/UserDateInput';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -72,6 +73,7 @@ export default function BusinessCalendarsPage() {
       holidays: (detail.holidays || []).map((h) => ({
         holiday_date: String(h.holiday_date).slice(0, 10),
         name: h.name,
+        recurs_annually: Boolean(h.recurs_annually),
       })),
     });
   };
@@ -89,7 +91,13 @@ export default function BusinessCalendarsPage() {
         timezone: form.timezone,
         is_default: form.is_default,
         hours: form.hours,
-        holidays: form.holidays,
+        holidays: form.holidays
+          .filter((h) => h.holiday_date || h.name.trim())
+          .map((h) => ({
+            holiday_date: h.holiday_date,
+            name: h.name,
+            recurs_annually: Boolean(h.recurs_annually),
+          })),
       };
       if (creating) {
         await adminApi.createBusinessCalendar(payload);
@@ -133,7 +141,7 @@ export default function BusinessCalendarsPage() {
   const addHoliday = () => {
     setForm((f) => ({
       ...f,
-      holidays: [...f.holidays, { holiday_date: '', name: '' }],
+      holidays: [...f.holidays, { holiday_date: '', name: '', recurs_annually: false }],
     }));
   };
 
@@ -252,18 +260,28 @@ export default function BusinessCalendarsPage() {
             <div className="space-y-2">
               {form.holidays.map((h, idx) => (
                 <div key={idx} className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="date"
-                    className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm"
-                    value={h.holiday_date}
-                    onChange={(e) => updateHoliday(idx, { holiday_date: e.target.value })}
-                  />
+                  <div className="w-44">
+                    <UserDateInput
+                      value={h.holiday_date}
+                      onChange={(holiday_date) => updateHoliday(idx, { holiday_date })}
+                      className="w-full border border-gray-200 rounded-lg px-2 py-1.5 pr-8 text-sm"
+                      ariaLabel={t('holidayDate')}
+                    />
+                  </div>
                   <input
                     className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm flex-1 min-w-[8rem]"
                     placeholder={t('holidayName')}
                     value={h.name}
                     onChange={(e) => updateHoliday(idx, { name: e.target.value })}
                   />
+                  <label className="flex items-center gap-1.5 text-xs text-gray-700 whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(h.recurs_annually)}
+                      onChange={(e) => updateHoliday(idx, { recurs_annually: e.target.checked })}
+                    />
+                    {t('recurringHoliday')}
+                  </label>
                   <button type="button" onClick={() => removeHoliday(idx)} className="text-xs text-red-600">
                     {tActions('remove')}
                   </button>

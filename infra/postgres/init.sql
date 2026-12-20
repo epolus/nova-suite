@@ -1331,7 +1331,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.60', 'notification_locale_and_email_footers'),
   ('v00.01.61', 'notification_locale_preference_read'),
   ('v00.01.62', 'service_health'),
-  ('v00.01.63', 'catalog_localization');
+  ('v00.01.63', 'catalog_localization'),
+  ('v00.01.64', 'recurring_holidays');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -3181,14 +3182,22 @@ CREATE TABLE business_hours (
 CREATE INDEX idx_business_hours_calendar ON business_hours(calendar_id, day_of_week);
 
 CREATE TABLE holidays (
-  id            uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
-  calendar_id   uuid NOT NULL REFERENCES business_calendars(id) ON DELETE CASCADE,
-  holiday_date  date NOT NULL,
-  name          text NOT NULL,
-  UNIQUE (calendar_id, holiday_date)
+  id               uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  calendar_id      uuid NOT NULL REFERENCES business_calendars(id) ON DELETE CASCADE,
+  holiday_date     date NOT NULL,
+  name             text NOT NULL,
+  recurs_annually  boolean NOT NULL DEFAULT false
 );
 
 CREATE INDEX idx_holidays_calendar ON holidays(calendar_id, holiday_date);
+
+CREATE UNIQUE INDEX uq_holidays_calendar_date
+  ON holidays(calendar_id, holiday_date)
+  WHERE recurs_annually = false;
+
+CREATE UNIQUE INDEX uq_holidays_calendar_recurring
+  ON holidays(calendar_id, (EXTRACT(MONTH FROM holiday_date)), (EXTRACT(DAY FROM holiday_date)))
+  WHERE recurs_annually = true;
 
 -- Seed SLA definitions
 INSERT INTO sla_definitions (tenant_id, name, description, process_type, condition_priority, resolution_hours, response_hours, auto_close_days, warning_pct, on_warning, on_breach, sort_order) VALUES
