@@ -171,6 +171,17 @@ describe('service item fulfillment exclusivity', () => {
     })).toBe('activate_requires_task');
   });
 
+  it('allows an active item that only creates an incident', () => {
+    expect(serviceItemFulfillmentIssue({
+      fulfillmentModelId: null,
+      modelActive: false,
+      catalogTaskCount: 0,
+      activeCatalogTaskCount: 0,
+      activating: true,
+      createsIncident: true,
+    })).toBeNull();
+  });
+
   it('starts workflow for a model and keeps the legacy path for items with neither', () => {
     expect(requestWorkflowAction({
       fulfillmentModelId: 'model',

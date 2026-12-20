@@ -832,6 +832,7 @@
       "requester": "Requester",
       "approvedBy": "Approved by",
       "requestedFor": "Requested for",
+      "openedIncident": "Vorfall",
       "provisionedCi": "Configuration item",
       "provisionedAsset": "Asset",
       "order": "Order",
@@ -2191,7 +2192,7 @@
           "priceInvalid": "Price must be zero or greater.",
           "slaInvalid": "SLA must be a whole number of at least 1 hour.",
           "iconTooLong": "Icon must be 50 characters or fewer.",
-          "activateRequiresTask": "Add at least one active catalog task, or choose an active fulfillment model, before activating this item.",
+          "activateRequiresTask": "Fügen Sie mindestens eine aktive Katalogaufgabe hinzu, wählen Sie ein aktives Fulfillment-Modell oder erstellen Sie einen Vorfall, bevor Sie diesen Artikel aktivieren.",
           "fulfillmentModel": "Fulfillment model",
           "fulfillmentModelNone": "Catalog tasks",
           "fulfillmentModelHint": "A model replaces catalog tasks for this item. Fulfillment is the group's tasks, in order, then the CI and asset defined on the model.",
@@ -2202,7 +2203,8 @@
           "openFulfillmentModels": "Edit fulfillment models",
           "createsIncident": "Vorfall aus diesem Katalogartikel erstellen",
           "incidentTemplate": "Vorfallvorlage",
-          "incidentTemplatePlaceholder": "Keine Vorlage"
+          "incidentTemplatePlaceholder": "Keine Vorlage",
+          "incidentVariableHint": "Übermittelte Anfragevariablen werden in den Vorfall übernommen. Titel und Beschreibung der Vorlage können '{{request.form_data.field_name}}', '{{request.notes}}' und '{{request.number}}' verwenden."
         }
       },
       "emailTemplates": {
@@ -3926,6 +3928,15 @@
         "saveSettings": "Einstellungen speichern",
         "anyPriority": "Jede Priorität",
         "templateTitle": "Vorlagentitel",
+        "templateDescription": "Vorlagenbeschreibung",
+        "templateVariableHint": "Verwenden Sie Anfragevariablen in Titel oder Beschreibung, zum Beispiel '{{request.form_data.field_name}}'.",
+        "saveTemplate": "Vorlage speichern",
+        "templateSaveFailed": "Vorlage konnte nicht gespeichert werden",
+        "templateImpact": "Auswirkung",
+        "templateUrgency": "Dringlichkeit",
+        "templateActive": "Aktiv",
+        "inactive": "Inaktiv",
+        "openedVia": "Eröffnet über",
         "triggerRules": "Auslöserregeln für Major Incidents",
         "propose": "Vorschlagen",
         "promote": "Hochstufen",

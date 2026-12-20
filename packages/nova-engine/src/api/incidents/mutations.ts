@@ -33,6 +33,8 @@ import {
   resolveIncidentAssignment,
 } from '../../domain/incidents/assignment';
 import { assertIncidentTransition, isTerminalIncidentStatus } from '../../domain/incidents/state-machine';
+import { syncCatalogRequestFromIncident } from '../../domain/incidents/sync-catalog-request';
+import { ensureRequestIncidentLink } from '../../domain/record-links';
 import { incidentLockedByAcceptedMajorIncident } from '../../domain/incidents/mi-lock';
 import {
   enqueueIncidentAutoCloseStartJob,
@@ -211,6 +213,9 @@ export async function createIncident(
 
   const createdIncident = result.rows[0] as Record<string, unknown>;
   const createdIncidentId = String(createdIncident.id);
+  if (request_id) {
+    await ensureRequestIncidentLink(client, request_id, createdIncidentId, actor.id);
+  }
 
   // Add creation journal entry
   await client.query(
@@ -817,6 +822,18 @@ export async function updateIncident(
   }
   if (updates.status === 'in_progress' && current.status === 'resolved') {
     await reopenIncidentChildren(client, actor, String(incidentId));
+  }
+  if (updates.status && updates.status !== current.status) {
+    await syncCatalogRequestFromIncident(client, String(incidentId), actor.id);
+    if (updates.status === 'resolved' || updates.status === 'closed' || updates.status === 'in_progress') {
+      const related = await client.query<{ id: string }>(
+        `SELECT id FROM incidents WHERE parent_incident_id = $1 AND request_id IS NOT NULL`,
+        [incidentId],
+      );
+      for (const child of related.rows) {
+        await syncCatalogRequestFromIncident(client, child.id, actor.id);
+      }
+    }
   }
 
   // Journal entries for key changes

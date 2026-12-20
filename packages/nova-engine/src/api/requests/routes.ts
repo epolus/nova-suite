@@ -37,7 +37,7 @@ import { catalogWorkflowForItem } from '../catalog/item-fulfillment';
 import { isAdminRole, isFulfillerRole } from '../roles';
 import { listRequestTaskQueue } from './task-queue';
 import { getRequestApprovalTrigger } from '../../notifications/triggers';
-import { insertCatalogIncident } from '../../domain/incidents/create-catalog-incident';
+import { openCatalogIncidentForRequest } from '../../domain/incidents/create-catalog-incident';
 
 const SORT_DIRECTIONS: Record<string, 'ASC' | 'DESC'> = { asc: 'ASC', desc: 'DESC' };
 
@@ -427,27 +427,22 @@ router.post(
         );
         newRequest = result.rows[0] as Record<string, unknown>;
 
-        if (serviceItem.creates_incident) {
-          let template: Record<string, unknown> | null = null;
-          if (serviceItem.incident_template_id) {
-            const t = await client.query(
-              `SELECT * FROM incident_templates WHERE id = $1 AND is_active = true`,
-              [serviceItem.incident_template_id],
-            );
-            template = t.rows[0] ?? null;
-          }
-          await insertCatalogIncident(client, {
-            requestId: String(newRequest.id),
-            title: String(template?.title || serviceItem.name),
-            description: String(template?.description || `Created from catalog item ${serviceItem.name}`),
+        if (serviceItem.creates_incident && status !== 'pending_approval') {
+          const incident = await openCatalogIncidentForRequest(client, {
+            request: {
+              id: String(newRequest.id),
+              number: String(newRequest.number),
+              form_data: newRequest.form_data,
+              notes: (newRequest.notes as string | null) ?? null,
+              priority: (newRequest.priority as string | null) ?? null,
+            },
+            serviceItem,
             callerId: requested_for || userId,
-            impact: (template?.impact as string | null) ?? 'medium',
-            urgency: (template?.urgency as string | null) ?? 'medium',
-            assignmentGroupId: (template?.assignment_group_id as string | null) ?? null,
-            categoryId: (template?.category_id as string | null) ?? null,
-            serviceId: (template?.service_id as string | null) ?? null,
-            configurationItemId: (template?.configuration_item_id as string | null) ?? null,
           });
+          if (incident) {
+            newRequest.incident_id = incident.id;
+            newRequest.incident_number = incident.number;
+          }
         }
 
         if (hasWorkflowTasks) {
@@ -580,7 +575,24 @@ router.post(
             ],
           );
 
-          const newRequest = result.rows[0];
+          const newRequest = result.rows[0] as Record<string, unknown>;
+          if (serviceItem.creates_incident && status !== 'pending_approval') {
+            const incident = await openCatalogIncidentForRequest(client, {
+              request: {
+                id: String(newRequest.id),
+                number: String(newRequest.number),
+                form_data: newRequest.form_data,
+                notes: (newRequest.notes as string | null) ?? null,
+                priority: (newRequest.priority as string | null) ?? null,
+              },
+              serviceItem,
+              callerId: requested_for || userId,
+            });
+            if (incident) {
+              newRequest.incident_id = incident.id;
+              newRequest.incident_number = incident.number;
+            }
+          }
           if (hasWorkflowTasks) {
             await enqueueCatalogFulfillmentStartJob({
               requestId: String(newRequest.id),
@@ -706,7 +718,9 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
               rf.display_name AS requested_for_name,
               COALESCE(pci.display_name, pci.name) AS provisioned_ci_name,
               pa.name AS provisioned_asset_name,
-              pa.asset_tag AS provisioned_asset_tag
+              pa.asset_tag AS provisioned_asset_tag,
+              ci.id AS incident_id,
+              ci.number AS incident_number
        FROM requests r
        JOIN service_items si ON si.id = r.service_item_id
        JOIN users u ON u.id = r.requester_id
@@ -714,6 +728,13 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
        LEFT JOIN users rf ON rf.id = r.requested_for
        LEFT JOIN configuration_items pci ON pci.id = r.provisioned_ci_id
        LEFT JOIN assets pa ON pa.id = r.provisioned_asset_id
+       LEFT JOIN LATERAL (
+         SELECT i.id, i.number
+         FROM incidents i
+         WHERE i.request_id = r.id
+         ORDER BY i.created_at ASC
+         LIMIT 1
+       ) ci ON true
        WHERE r.id = $1`,
       [req.params.id],
     );
@@ -780,20 +801,26 @@ router.post(
         [newStatus, approverId, notes || null, requestId],
       );
 
-      // If approved and item doesn't need further work, auto-create incident
+      // Open the catalog incident after approval when the item is configured to create one.
       if (action === 'approve') {
         const itemResult = await client.query(
           'SELECT * FROM service_items WHERE id = $1',
           [request.service_item_id],
         );
         const item = itemResult.rows[0];
-
-        await insertCatalogIncident(client, {
-          requestId: String(requestId),
-          title: `Request: ${item.name}`,
-          description: `Auto-created from request ${request.number}.\n\nForm data: ${JSON.stringify(request.form_data, null, 2)}`,
-          callerId: request.requester_id,
-        });
+        if (item?.creates_incident) {
+          await openCatalogIncidentForRequest(client, {
+            request: {
+              id: String(requestId),
+              number: String(request.number),
+              form_data: request.form_data,
+              notes: request.notes ?? null,
+              priority: request.priority ?? null,
+            },
+            serviceItem: item,
+            callerId: request.requested_for || request.requester_id,
+          });
+        }
 
         // Update request status to in_progress
         await client.query("UPDATE requests SET status = 'in_progress' WHERE id = $1", [requestId]);

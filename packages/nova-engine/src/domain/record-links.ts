@@ -185,11 +185,72 @@ async function loadDisplay(
   }
 }
 
+/**
+ * Keep the request↔incident pair visible in Related records when an incident
+ * stores incidents.request_id. Idempotent across create paths and list views.
+ */
+export async function ensureRequestIncidentLink(
+  client: PoolClient,
+  requestId: string,
+  incidentId: string,
+  createdBy: string | null = null,
+): Promise<void> {
+  if (!requestId || !incidentId) return;
+  const existing = await client.query(
+    `SELECT id FROM record_links
+     WHERE (source_type = 'request' AND source_id = $1 AND target_type = 'incident' AND target_id = $2)
+        OR (source_type = 'incident' AND source_id = $2 AND target_type = 'request' AND target_id = $1)
+     LIMIT 1`,
+    [requestId, incidentId],
+  );
+  if (existing.rows.length > 0) return;
+  try {
+    await client.query(
+      `INSERT INTO record_links (
+         tenant_id, source_type, source_id, target_type, target_id, link_type, created_by
+       ) VALUES (
+         current_tenant_id(), 'request', $1, 'incident', $2, 'related', $3
+       )`,
+      [requestId, incidentId, createdBy],
+    );
+  } catch (err: unknown) {
+    if ((err as { code?: string })?.code !== '23505') throw err;
+  }
+}
+
+async function ensureRequestIncidentLinksForEntity(
+  client: PoolClient,
+  entityType: RecordLinkEntityType,
+  entityId: string,
+): Promise<void> {
+  if (entityType === 'request') {
+    const incidents = await client.query(
+      `SELECT id FROM incidents WHERE request_id = $1`,
+      [entityId],
+    );
+    for (const row of incidents.rows as Array<{ id: string }>) {
+      await ensureRequestIncidentLink(client, entityId, row.id);
+    }
+    return;
+  }
+  if (entityType === 'incident') {
+    const incident = await client.query(
+      `SELECT request_id FROM incidents WHERE id = $1`,
+      [entityId],
+    );
+    const requestId = incident.rows[0]?.request_id;
+    if (typeof requestId === 'string' && requestId) {
+      await ensureRequestIncidentLink(client, requestId, entityId);
+    }
+  }
+}
+
 export async function listRecordLinks(
   client: PoolClient,
   entityType: RecordLinkEntityType,
   entityId: string,
 ): Promise<RecordLinkView[]> {
+  await ensureRequestIncidentLinksForEntity(client, entityType, entityId);
   const result = await client.query(
     `SELECT id, source_type, source_id, target_type, target_id, link_type, created_by, created_at
      FROM record_links

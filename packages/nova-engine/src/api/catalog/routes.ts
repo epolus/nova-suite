@@ -575,6 +575,7 @@ router.post(
         serviceItemId: null,
         fulfillmentModelId: fulfillment_model_id || null,
         activating: Boolean(fulfillment_model_id),
+        createsIncident: Boolean(creates_incident),
       });
 
       const result = await client.query(
@@ -619,17 +620,24 @@ router.put(
       } = req.body;
       const modelProvided = Object.prototype.hasOwnProperty.call(req.body, 'fulfillment_model_id');
       const existing = await client.query(
-        `SELECT fulfillment_model_id, is_active FROM service_items WHERE id = $1`,
+        `SELECT fulfillment_model_id, is_active, creates_incident FROM service_items WHERE id = $1`,
         [req.params.id],
       );
       if (existing.rows.length === 0) throw NotFound('Service item not found');
-      const current = existing.rows[0] as { fulfillment_model_id: string | null; is_active: boolean };
+      const current = existing.rows[0] as {
+        fulfillment_model_id: string | null;
+        is_active: boolean;
+        creates_incident: boolean;
+      };
       const nextModelId = modelProvided
         ? (req.body.fulfillment_model_id || null)
         : current.fulfillment_model_id;
       const nextActive = is_active === undefined || is_active === null
         ? current.is_active
         : is_active === true;
+      const nextCreatesIncident = creates_incident === undefined || creates_incident === null
+        ? current.creates_incident === true
+        : creates_incident === true;
 
       try {
         await assertServiceItemFulfillment({
@@ -637,6 +645,7 @@ router.put(
           serviceItemId: String(req.params.id),
           fulfillmentModelId: nextModelId,
           activating: nextActive,
+          createsIncident: nextCreatesIncident,
         });
       } catch (err) {
         if (err instanceof Error && err.message.startsWith('Cannot activate a service item without')) {

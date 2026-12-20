@@ -99,6 +99,8 @@ export interface ServiceRequest {
   approved_by_name?: string;
   requested_for_name?: string;
   batch_count?: number;
+  incident_id?: string | null;
+  incident_number?: string | null;
 }
 
 export interface FulfillmentModelTask {

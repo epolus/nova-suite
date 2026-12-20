@@ -7,6 +7,7 @@ import { resolveSlaDueAt, startOlaClock } from '../sla';
 import { copyCallerDefaults, resolveIncidentAssignment } from './assignment';
 import { resolveOpenedVia } from './opened-via';
 import { resolveCategoryAssignment } from '../incident-classification';
+import { ensureRequestIncidentLink } from '../record-links';
 import {
   enqueueIncidentEscalationStartJob,
   enqueueNotificationDispatchStartJob,
@@ -105,6 +106,9 @@ export async function createEssIncident(
   );
 
   const incident = result.rows[0];
+  if (request_id) {
+    await ensureRequestIncidentLink(client, request_id, String(incident.id), userId);
+  }
 
   await client.query(
     `INSERT INTO incident_journal (tenant_id, incident_id, author_id, entry_type, content)

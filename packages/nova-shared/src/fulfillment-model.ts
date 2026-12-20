@@ -210,17 +210,23 @@ function provisionTaskName(config: FulfillmentModelConfig): string {
 
 export type ServiceItemFulfillmentIssue = 'model_and_tasks' | 'inactive_model' | 'activate_requires_task';
 
-/** An item uses a fulfillment model or catalog tasks. Active items need one of those. */
+/** An item uses a fulfillment model, catalog tasks, or an incident. Active items need one of those. */
 export function serviceItemFulfillmentIssue(input: {
   fulfillmentModelId: string | null;
   modelActive: boolean;
   catalogTaskCount: number;
   activeCatalogTaskCount: number;
   activating: boolean;
+  createsIncident?: boolean;
 }): ServiceItemFulfillmentIssue | null {
   if (input.fulfillmentModelId && input.catalogTaskCount > 0) return 'model_and_tasks';
   if (input.fulfillmentModelId && input.activating && !input.modelActive) return 'inactive_model';
-  if (!input.fulfillmentModelId && input.activating && input.activeCatalogTaskCount === 0) {
+  if (
+    !input.fulfillmentModelId
+    && input.activating
+    && input.activeCatalogTaskCount === 0
+    && !input.createsIncident
+  ) {
     return 'activate_requires_task';
   }
   return null;

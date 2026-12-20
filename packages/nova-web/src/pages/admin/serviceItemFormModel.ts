@@ -81,7 +81,13 @@ export function serviceItemIssues(
   if (!Number.isInteger(sla) || sla < 1) issues.sla_hours = 'slaInvalid';
 
   const modelId = typeof form.fulfillment_model_id === 'string' ? form.fulfillment_model_id.trim() : '';
-  if (!options.isNew && form.is_active !== false && options.taskCount === 0 && !modelId) {
+  if (
+    !options.isNew
+    && form.is_active !== false
+    && options.taskCount === 0
+    && !modelId
+    && !form.creates_incident
+  ) {
     issues.is_active = 'activateRequiresTask';
   }
 

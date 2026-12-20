@@ -352,14 +352,23 @@ export function SuccessView({ createdRequests }: { batchId: string; createdReque
         <h3 className="font-semibold text-gray-900 mb-3">{t('requestNumbers')}</h3>
         <div className="space-y-2">
           {createdRequests.map((req) => (
-            <Link
-              key={req.id}
-              to={`/requests/${req.id}`}
-              className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors"
-            >
-              <span className="text-sm font-medium text-primary">{req.number}</span>
-              <span className="text-xs text-gray-500">{req.service_item_name}</span>
-            </Link>
+            <div key={req.id} className="px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors">
+              <Link
+                to={`/requests/${req.id}`}
+                className="flex items-center justify-between"
+              >
+                <span className="text-sm font-medium text-primary">{req.number}</span>
+                <span className="text-xs text-gray-500">{req.service_item_name}</span>
+              </Link>
+              {req.incident_id && req.incident_number && (
+                <Link
+                  to={`/incidents/${req.incident_id}`}
+                  className="mt-1 block text-xs font-medium text-primary hover:text-primary/80"
+                >
+                  {req.incident_number}
+                </Link>
+              )}
+            </div>
           ))}
         </div>
       </Card>

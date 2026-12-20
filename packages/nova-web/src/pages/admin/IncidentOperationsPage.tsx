@@ -8,8 +8,57 @@ import { useTranslations } from 'use-intl';
 
 type MatrixRow = { impact: string; urgency: string; priority: number };
 
+type TemplateForm = {
+  name: string;
+  title: string;
+  description: string;
+  impact: string;
+  urgency: string;
+  category_id: string;
+  service_id: string;
+  configuration_item_id: string;
+  assignment_group_id: string;
+  opened_via: string;
+  is_active: boolean;
+};
+
+const EMPTY_TEMPLATE: TemplateForm = {
+  name: '',
+  title: '',
+  description: '',
+  impact: '',
+  urgency: '',
+  category_id: '',
+  service_id: '',
+  configuration_item_id: '',
+  assignment_group_id: '',
+  opened_via: '',
+  is_active: true,
+};
+
+const OPENED_VIA = ['phone', 'walk_in', 'email', 'ess', 'chat', 'monitoring', 'catalog', 'api', 'import'];
+
+function templateFromRow(row: Record<string, unknown>): TemplateForm {
+  return {
+    name: String(row.name ?? ''),
+    title: String(row.title ?? ''),
+    description: String(row.description ?? ''),
+    impact: String(row.impact ?? ''),
+    urgency: String(row.urgency ?? ''),
+    category_id: String(row.category_id ?? ''),
+    service_id: String(row.service_id ?? ''),
+    configuration_item_id: String(row.configuration_item_id ?? ''),
+    assignment_group_id: String(row.assignment_group_id ?? ''),
+    opened_via: String(row.opened_via ?? ''),
+    is_active: row.is_active !== false,
+  };
+}
+
 export default function IncidentOperationsPage() {
   const t = useTranslations('pages.admin.incidentOperations');
+  const tActions = useTranslations('common.actions');
+  const tImpact = useTranslations('impact');
+  const tUrgency = useTranslations('urgency');
   const [matrix, setMatrix] = useState<MatrixRow[]>([]);
   const [rules, setRules] = useState<Array<Record<string, unknown>>>([]);
   const [templates, setTemplates] = useState<Array<Record<string, unknown>>>([]);
@@ -22,8 +71,9 @@ export default function IncidentOperationsPage() {
   const [ruleCompany, setRuleCompany] = useState('');
   const [ruleCi, setRuleCi] = useState('');
   const [ruleChannel, setRuleChannel] = useState('');
-  const [templateName, setTemplateName] = useState('');
-  const [templateTitle, setTemplateTitle] = useState('');
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
+  const [templateForm, setTemplateForm] = useState<TemplateForm>(EMPTY_TEMPLATE);
+  const [templateError, setTemplateError] = useState('');
   const [triggerName, setTriggerName] = useState('');
   const [triggerPriority, setTriggerPriority] = useState('1');
   const [triggerAction, setTriggerAction] = useState<'propose' | 'promote'>('propose');
@@ -48,6 +98,40 @@ export default function IncidentOperationsPage() {
   };
 
   useEffect(() => { reload(); }, []);
+
+  const groupName = (id: unknown) => groups.find((g) => g.id === id)?.name;
+  const setTemplateField = <K extends keyof TemplateForm>(key: K, value: TemplateForm[K]) => {
+    setTemplateForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const saveTemplate = () => {
+    const payload = {
+      name: templateForm.name.trim(),
+      title: templateForm.title.trim() || templateForm.name.trim(),
+      description: templateForm.description.trim() || null,
+      impact: templateForm.impact || null,
+      urgency: templateForm.urgency || null,
+      category_id: templateForm.category_id || null,
+      service_id: templateForm.service_id || null,
+      configuration_item_id: templateForm.configuration_item_id || null,
+      assignment_group_id: templateForm.assignment_group_id || null,
+      opened_via: templateForm.opened_via || null,
+      is_active: templateForm.is_active,
+    };
+    setTemplateError('');
+    const request = editingTemplateId
+      ? admin.updateIncidentTemplate(editingTemplateId, payload)
+      : admin.createIncidentTemplate(payload);
+    request.then(() => {
+      setEditingTemplateId(null);
+      setTemplateForm(EMPTY_TEMPLATE);
+      reload();
+    }).catch((err: unknown) => {
+      setTemplateError(err instanceof Error ? err.message : t('templateSaveFailed'));
+    });
+  };
+
+  const fieldCls = 'border rounded px-2 py-1';
 
   return (
     <div className="space-y-6">
@@ -119,7 +203,7 @@ export default function IncidentOperationsPage() {
           </select>
           <select className="border rounded px-2 py-1" value={ruleChannel} onChange={(e) => setRuleChannel(e.target.value)}>
             <option value="">{t('anyChannel')}</option>
-            {['phone', 'walk_in', 'email', 'ess', 'chat', 'monitoring', 'catalog', 'api', 'import'].map((channel) => (
+            {OPENED_VIA.map((channel) => (
               <option key={channel} value={channel}>{channel}</option>
             ))}
           </select>
@@ -137,11 +221,115 @@ export default function IncidentOperationsPage() {
       </Card>
       <Card>
         <h3 className="font-semibold mb-3">{t('templates')}</h3>
-        {templates.map((tpl) => <p key={String(tpl.id)} className="text-sm">{String(tpl.name)}</p>)}
-        <div className="flex gap-2 mt-2">
-          <input className="border rounded px-2 py-1" value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder={t('templateName')} />
-          <input className="border rounded px-2 py-1" value={templateTitle} onChange={(e) => setTemplateTitle(e.target.value)} placeholder={t('templateTitle')} />
-          <Button onClick={() => admin.createIncidentTemplate({ name: templateName, title: templateTitle || templateName }).then(reload)}>{t('addTemplate')}</Button>
+        <div className="space-y-2 mb-4">
+          {templates.map((tpl) => (
+            <div key={String(tpl.id)} className="flex items-start justify-between gap-3 text-sm border rounded px-3 py-2">
+              <div>
+                <p className="font-medium">
+                  {String(tpl.name)}
+                  {tpl.title ? ` · ${String(tpl.title)}` : ''}
+                  {tpl.is_active === false ? ` · ${t('inactive')}` : ''}
+                </p>
+                <p className="text-xs text-gray-500">
+                  {[
+                    groupName(tpl.assignment_group_id),
+                    tpl.impact ? tImpact(String(tpl.impact) as 'low' | 'medium' | 'high') : null,
+                    tpl.urgency ? tUrgency(String(tpl.urgency) as 'low' | 'medium' | 'high') : null,
+                    tpl.opened_via ? String(tpl.opened_via) : null,
+                  ].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setEditingTemplateId(String(tpl.id));
+                    setTemplateForm(templateFromRow(tpl));
+                    setTemplateError('');
+                  }}
+                >
+                  {tActions('edit')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => admin.deleteIncidentTemplate(String(tpl.id)).then(() => {
+                    if (editingTemplateId === String(tpl.id)) {
+                      setEditingTemplateId(null);
+                      setTemplateForm(EMPTY_TEMPLATE);
+                    }
+                    reload();
+                  }).catch((err: unknown) => {
+                    setTemplateError(err instanceof Error ? err.message : t('templateSaveFailed'));
+                  })}
+                >
+                  {tActions('delete')}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-gray-500 mb-2">{t('templateVariableHint')}</p>
+        {templateError && <p className="text-sm text-red-600 mb-2">{templateError}</p>}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <input className={fieldCls} value={templateForm.name} onChange={(e) => setTemplateField('name', e.target.value)} placeholder={t('templateName')} />
+          <input className={fieldCls} value={templateForm.title} onChange={(e) => setTemplateField('title', e.target.value)} placeholder={t('templateTitle')} />
+          <textarea className={`${fieldCls} md:col-span-2 min-h-20`} value={templateForm.description} onChange={(e) => setTemplateField('description', e.target.value)} placeholder={t('templateDescription')} />
+          <select className={fieldCls} value={templateForm.assignment_group_id} onChange={(e) => setTemplateField('assignment_group_id', e.target.value)}>
+            <option value="">{t('assignmentGroup')}</option>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+          <select className={fieldCls} value={templateForm.opened_via} onChange={(e) => setTemplateField('opened_via', e.target.value)}>
+            <option value="">{t('openedVia')}</option>
+            {OPENED_VIA.map((channel) => <option key={channel} value={channel}>{channel}</option>)}
+          </select>
+          <select className={fieldCls} value={templateForm.impact} onChange={(e) => setTemplateField('impact', e.target.value)}>
+            <option value="">{t('templateImpact')}</option>
+            {['low', 'medium', 'high'].map((value) => <option key={value} value={value}>{tImpact(value as 'low' | 'medium' | 'high')}</option>)}
+          </select>
+          <select className={fieldCls} value={templateForm.urgency} onChange={(e) => setTemplateField('urgency', e.target.value)}>
+            <option value="">{t('templateUrgency')}</option>
+            {['low', 'medium', 'high'].map((value) => <option key={value} value={value}>{tUrgency(value as 'low' | 'medium' | 'high')}</option>)}
+          </select>
+          <select className={fieldCls} value={templateForm.category_id} onChange={(e) => setTemplateField('category_id', e.target.value)}>
+            <option value="">{t('anyCategory')}</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>{category.parent_name ? `${category.parent_name} / ${category.name}` : category.name}</option>
+            ))}
+          </select>
+          <select className={fieldCls} value={templateForm.service_id} onChange={(e) => setTemplateField('service_id', e.target.value)}>
+            <option value="">{t('anyService')}</option>
+            {services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
+          </select>
+          <select className={fieldCls} value={templateForm.configuration_item_id} onChange={(e) => setTemplateField('configuration_item_id', e.target.value)}>
+            <option value="">{t('anyCi')}</option>
+            {cis.map((ci) => <option key={ci.id} value={ci.id}>{ci.name}</option>)}
+          </select>
+          <label className="flex items-center gap-2 text-sm px-1">
+            <input type="checkbox" checked={templateForm.is_active} onChange={(e) => setTemplateField('is_active', e.target.checked)} />
+            {t('templateActive')}
+          </label>
+        </div>
+        <div className="flex gap-2 mt-3">
+          <Button onClick={saveTemplate} disabled={!templateForm.name.trim()}>
+            {editingTemplateId ? t('saveTemplate') : t('addTemplate')}
+          </Button>
+          {editingTemplateId && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setEditingTemplateId(null);
+                setTemplateForm(EMPTY_TEMPLATE);
+                setTemplateError('');
+              }}
+            >
+              {tActions('cancel')}
+            </Button>
+          )}
         </div>
       </Card>
       <Card>
