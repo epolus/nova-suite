@@ -286,7 +286,8 @@
     },
     "userMenu": {
       "profileSettings": "Profileinstellungen",
-      "logout": "Abmelden"
+      "logout": "Abmelden",
+      "rolesSummary": "{role} +{count}"
     },
     "sidebar": {
       "expandNavigation": "Navigation erweitern",

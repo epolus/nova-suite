@@ -31,9 +31,11 @@ export function CreateMenu() {
     <div className="inline-flex items-center">
       <Link
         to={primary.to}
-        className="inline-flex h-control items-center rounded-l-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+        className="inline-flex h-control items-center rounded-l-lg bg-primary px-2 sm:px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+        aria-label={`+ ${t('label')}`}
       >
-        + {t('label')}
+        <span aria-hidden="true">+</span>
+        <span className="hidden sm:inline">&nbsp;{t('label')}</span>
       </Link>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>

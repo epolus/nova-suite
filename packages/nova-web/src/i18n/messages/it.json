@@ -286,7 +286,8 @@
     },
     "userMenu": {
       "profileSettings": "Impostazioni del profilo",
-      "logout": "Esci"
+      "logout": "Esci",
+      "rolesSummary": "{role} +{count}"
     },
     "sidebar": {
       "expandNavigation": "Espandi la navigazione",
