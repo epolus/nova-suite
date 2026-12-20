@@ -174,9 +174,7 @@ export default function Layout() {
 
   const isAdmin = isAdminRole(user?.roles);
   const headerRoles = summarizeHeaderRoles(user?.roles);
-  const rolesLabel = headerRoles.extra > 0
-    ? tCommon('userMenu.rolesSummary', { role: headerRoles.primary, count: headerRoles.extra })
-    : headerRoles.primary;
+  const rolesLabel = headerRoles.extra > 0 ? tCommon('userMenu.rolesSummary', { role: headerRoles.primary, count: headerRoles.extra }) : headerRoles.primary;
   const localizedNav: NavItemDef[] = agentNav
     .filter((item) => {
       if (item.to === '/reports') return hasReportingViewRole(user?.roles);
