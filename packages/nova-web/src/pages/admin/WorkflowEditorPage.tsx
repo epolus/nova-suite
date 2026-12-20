@@ -18,6 +18,7 @@ import {
   type EditorSnapshot,
   type PersistedUnifiedDefinition,
 } from './workflow-editor/definition';
+import { useWorkflowEditorAiSession } from './workflow-editor/useWorkflowEditorAiSession';
 
 export default function WorkflowEditorPage() {
   const t = useTranslations('pages.admin.workflows.editor');
@@ -40,6 +41,16 @@ export default function WorkflowEditorPage() {
   const designerRef = useRef<UnifiedAutomationDesignerHandle | null>(null);
   const [designerEpoch, setDesignerEpoch] = useState(0);
   const [designerMounted, setDesignerMounted] = useState(true);
+  const remountDesigner = useCallback(() => setDesignerEpoch((n) => n + 1), []);
+  useWorkflowEditorAiSession({
+    automationConfigJson,
+    setAutomationConfigJson,
+    definitionId,
+    definitionName,
+    workflowType,
+    designerRef,
+    onCanvasReplace: remountDesigner,
+  });
 
   const refreshDefinitions = useCallback(() => {
     setLoadingDefinitions(true);

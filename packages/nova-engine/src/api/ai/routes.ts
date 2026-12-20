@@ -19,6 +19,7 @@ import { isFulfillerRole } from '../roles';
 import { confirmPendingAction } from '../../ai/actions';
 import { friendlyLlmErrorFromUnknown } from '../../ai/llm-errors';
 import { runChatTurn } from '../../ai/orchestrator';
+import { AI_EDITOR_JSON_MAX_CHARS, capEditorJson, type AiEditorSnapshot } from '../../ai/editor-snapshot';
 import type { AiConversationContext, AiPersona } from '../../ai/types';
 
 const router = Router();
@@ -55,10 +56,19 @@ const createConversationSchema = z.object({
 
 const conversationContextSchema = aiConversationContextSchema.optional();
 
+const aiEditorSnapshotSchema = z.object({
+  kind: z.enum(['workflow_editor', 'catalog_task']),
+  json: z.string().max(AI_EDITOR_JSON_MAX_CHARS),
+  workflowType: z.string().max(200).optional(),
+  definitionName: z.string().max(200).optional(),
+  definitionId: uuidSchema.optional(),
+});
+
 const sendMessageSchema = z.object({
   content: z.string().min(1).max(8000),
   stream: z.boolean().optional(),
   context: conversationContextSchema,
+  editor: aiEditorSnapshotSchema.optional(),
 });
 
 function requireAiEnabled(_req: Request, res: Response, next: NextFunction): void {
@@ -182,11 +192,17 @@ router.post(
       const conversation = await getOwnedConversation(client, String(req.params.id), req.user!.id);
       assertPersonaAccess(req, conversation.persona);
 
-      const { content, stream, context: requestContext } = req.body as z.infer<typeof sendMessageSchema>;
+      const { content, stream, context: requestContext, editor: requestEditor } = req.body as z.infer<typeof sendMessageSchema>;
       const effectiveContext = {
         ...(conversation.context ?? {}),
         ...(requestContext ?? {}),
       } as AiConversationContext;
+      const editor = requestEditor
+        ? ({
+            ...requestEditor,
+            ...capEditorJson(requestEditor.json),
+          } satisfies AiEditorSnapshot)
+        : undefined;
 
       const userId = req.user!.id;
       const tenantId = req.user!.tenant_id;
@@ -216,6 +232,7 @@ router.post(
             tenantId,
             persona: conversation.persona,
             context: effectiveContext,
+            editor,
             userMessage: content,
             onToken: (chunk) => sendEvent('token', { content: chunk }),
           });
@@ -242,6 +259,7 @@ router.post(
         tenantId,
         persona: conversation.persona,
         context: effectiveContext,
+        editor,
         userMessage: content,
       });
 

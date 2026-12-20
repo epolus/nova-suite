@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
-  useRegisterAiAutomationApply,
+  useRegisterAiEditorSession,
   useSetAiContext,
 } from '../../components/ai/aiAssistantContext';
+import { useLatestRef } from '../../hooks/useLatestRef';
 import { admin as adminApi, catalog, credentials as credentialsApi } from '../../api/client';
 import type { AllCatalogTask, AssignmentGroupItem, CatalogTask, ServiceItem, TenantCredentialListItem } from '../../api/client';
 import { validateAutomationConfig } from '@nova-suite/shared';
@@ -56,15 +57,34 @@ export default function CatalogTaskDetailPage() {
   );
   useSetAiContext(aiPageContext);
 
-  const applyAutomationFromAi = useCallback((cfg: Record<string, unknown>) => {
-    setForm((prev) => ({
-      ...prev,
-      automation_config_json: JSON.stringify(cfg, null, 2),
-    }));
-    setShowVisualBuilder(true);
-  }, []);
-
-  useRegisterAiAutomationApply(applyAutomationFromAi);
+  const formRef = useLatestRef(form);
+  const undoAutomationJsonRef = useRef<string | null>(null);
+  const editorSession = useMemo(() => {
+    if (form.task_type !== 'automated') return undefined;
+    return {
+      kind: 'catalog_task' as const,
+      getSnapshot: () => ({
+        kind: 'catalog_task' as const,
+        json: formRef.current.automation_config_json,
+        definitionName: formRef.current.name || undefined,
+      }),
+      apply: (cfg: Record<string, unknown>) => {
+        undoAutomationJsonRef.current = formRef.current.automation_config_json;
+        setForm((prev) => ({
+          ...prev,
+          automation_config_json: JSON.stringify(cfg, null, 2),
+        }));
+      },
+      undo: () => {
+        const previous = undoAutomationJsonRef.current;
+        if (previous == null) return false;
+        undoAutomationJsonRef.current = null;
+        setForm((prev) => ({ ...prev, automation_config_json: previous }));
+        return true;
+      },
+    };
+  }, [form.task_type, formRef]);
+  useRegisterAiEditorSession(editorSession);
 
   useEffect(() => {
     let active = true;

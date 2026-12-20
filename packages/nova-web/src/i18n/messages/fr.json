@@ -327,13 +327,18 @@
       "openAriaLabel": "Ouvrir l'assistant Nova",
       "closeAriaLabel": "Fermer",
       "greetingEss": "Bonjour ! Je peux vous aider à parcourir le catalogue de services (par ex. un nouvel ordinateur portable), rechercher des articles de la base de connaissances ou ouvrir un incident si nécessaire.",
-      "greetingAgent": "Bonjour ! Je peux résumer les incidents, suggérer des articles de la base de connaissances, rédiger des notes de travail et proposer l'automatisation du catalogue.",
+      "greetingAgent": "Bonjour ! Je peux résumer les incidents, suggérer des articles de la base de connaissances, rédiger des notes de travail et modifier le JSON du workflow ou de l'automatisation ouvert.",
       "placeholder": "Posez une question…",
       "send": "Envoyer",
       "initFailed": "Impossible de démarrer l'assistant.",
       "workNoteAdded": "Note de travail ajoutée à l'incident.",
       "actionFailed": "Échec de l'action.",
-      "catalogOpenLink": "Ouvrir dans le catalogue"
+      "catalogOpenLink": "Ouvrir dans le catalogue",
+      "newChat": "Nouveau chat",
+      "newChatAriaLabel": "Démarrer un nouveau chat",
+      "editorJsonUpdated": "JSON de l'éditeur mis à jour. Enregistrez pour conserver la modification.",
+      "editorJsonUndone": "JSON précédent de l'éditeur restauré.",
+      "undoEditorChange": "Annuler la modification de l'éditeur"
     }
   },
   "navigation": {

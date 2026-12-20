@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ai, type AiConversationContext, type AiPersona } from '../../api/client';
 import AiAssistantWidget from './AiAssistantWidget';
-import { AiAssistantContext, type AiDraftRequest } from './aiAssistantContext';
+import { AiAssistantContext, type AiDraftRequest, type AiEditorSession } from './aiAssistantContext';
 
 export function AiAssistantProvider({
   persona,
@@ -12,9 +12,7 @@ export function AiAssistantProvider({
   children: ReactNode;
 }) {
   const [pageContext, setPageContext] = useState<AiConversationContext | undefined>();
-  const [applyAutomation, setApplyAutomation] = useState<
-    ((config: Record<string, unknown>) => void) | undefined
-  >();
+  const [editorSession, setEditorSession] = useState<AiEditorSession | undefined>();
   const [assistantAvailable, setAssistantAvailable] = useState(false);
   const [draftRequest, setDraftRequest] = useState<AiDraftRequest | null>(null);
   const [open, setOpen] = useState(false);
@@ -38,7 +36,7 @@ export function AiAssistantProvider({
   const value = useMemo(
     () => ({
       setPageContext,
-      setApplyAutomation,
+      setEditorSession,
       assistantAvailable,
       openWithDraft,
     }),
@@ -51,7 +49,7 @@ export function AiAssistantProvider({
       <AiAssistantWidget
         persona={persona}
         context={pageContext}
-        onApplyAutomation={applyAutomation}
+        editorSession={editorSession}
         available={assistantAvailable}
         open={open}
         onOpenChange={setOpen}

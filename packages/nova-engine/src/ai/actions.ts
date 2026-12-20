@@ -41,7 +41,7 @@ export async function confirmPendingAction(
       return {
         acknowledged: true,
         payload,
-        message: 'Apply this configuration in the catalog task editor and save.',
+        message: 'Apply this configuration in the open editor and save.',
       };
     default:
       throw new AppError(400, `Unsupported action type: ${actionType}`);

@@ -15,10 +15,19 @@ const createConversationSchema = z.object({
   context: aiConversationContextSchema.optional(),
 });
 
+const aiEditorSnapshotSchema = z.object({
+  kind: z.enum(['workflow_editor', 'catalog_task']),
+  json: z.string().max(100_000),
+  workflowType: z.string().max(200).optional(),
+  definitionName: z.string().max(200).optional(),
+  definitionId: uuidSchema.optional(),
+});
+
 const sendMessageSchema = z.object({
   content: z.string().min(1).max(8000),
   stream: z.boolean().optional(),
   context: aiConversationContextSchema.optional(),
+  editor: aiEditorSnapshotSchema.optional(),
 });
 
 const actionParams = z.object({ id: uuidSchema, actionId: uuidSchema });

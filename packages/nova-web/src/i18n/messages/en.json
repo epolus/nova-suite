@@ -327,13 +327,18 @@
       "openAriaLabel": "Open Nova Assistant",
       "closeAriaLabel": "Close",
       "greetingEss": "Hi! I can help you find catalog services (like a new laptop), search knowledge articles, or open an incident if needed.",
-      "greetingAgent": "Hi! I can summarize incidents, suggest knowledge articles, draft work notes, and propose catalog automation.",
+      "greetingAgent": "Hi! I can summarize incidents, suggest knowledge articles, draft work notes, and edit the open workflow or catalog automation JSON.",
       "placeholder": "Ask a question…",
       "send": "Send",
       "initFailed": "Failed to start the assistant.",
       "workNoteAdded": "Work note added to the incident.",
       "actionFailed": "Action failed.",
-      "catalogOpenLink": "Open in catalog"
+      "catalogOpenLink": "Open in catalog",
+      "newChat": "New chat",
+      "newChatAriaLabel": "Start a new chat",
+      "editorJsonUpdated": "Updated the editor JSON. Save to keep it.",
+      "editorJsonUndone": "Restored the previous editor JSON.",
+      "undoEditorChange": "Undo editor change"
     }
   },
   "navigation": {

@@ -327,13 +327,18 @@
       "openAriaLabel": "Nova Assistent öffnen",
       "closeAriaLabel": "Schließen",
       "greetingEss": "Hallo! Ich kann Ihnen beim Servicekatalog helfen (z. B. neuer Laptop), Wissensartikel suchen oder bei Bedarf ein Incident eröffnen.",
-      "greetingAgent": "Hallo! Ich kann Incidents zusammenfassen, Wissensartikel vorschlagen, Notizen entwerfen und Katalog-Automatisierung vorschlagen.",
+      "greetingAgent": "Hallo! Ich kann Incidents zusammenfassen, Wissensartikel vorschlagen, Notizen entwerfen und das geöffnete Workflow- oder Katalog-JSON bearbeiten.",
       "placeholder": "Frage stellen…",
       "send": "Senden",
       "initFailed": "Der Assistent konnte nicht gestartet werden.",
       "workNoteAdded": "Arbeitsnotiz zum Incident hinzugefügt.",
       "actionFailed": "Aktion fehlgeschlagen.",
-      "catalogOpenLink": "Im Katalog öffnen"
+      "catalogOpenLink": "Im Katalog öffnen",
+      "newChat": "Neuer Chat",
+      "newChatAriaLabel": "Neuen Chat starten",
+      "editorJsonUpdated": "Editor-JSON aktualisiert. Speichern, um die Änderung zu behalten.",
+      "editorJsonUndone": "Vorheriges Editor-JSON wiederhergestellt.",
+      "undoEditorChange": "Editor-Änderung rückgängig"
     }
   },
   "navigation": {

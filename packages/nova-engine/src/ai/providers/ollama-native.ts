@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { config } from '../../config';
+import { parseLooseJson } from '../editor-snapshot';
 import type { AiChatMessage, AiChatResult, AiToolDefinition } from '../types';
 import { friendlyLlmError } from '../llm-errors';
 import type { LlmProvider } from './types';
@@ -61,7 +62,10 @@ function parseOllamaResult(data: OllamaChatResponse): AiChatResult {
       try {
         args = JSON.parse(rawArgs) as Record<string, unknown>;
       } catch {
-        args = {};
+        const parsed = parseLooseJson(rawArgs);
+        args = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? parsed as Record<string, unknown>
+          : {};
       }
     } else if (typeof rawArgs === 'object' && rawArgs !== null) {
       args = rawArgs as Record<string, unknown>;

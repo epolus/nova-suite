@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import type { AiConversationContext, AiPersona } from '../../api/client';
-import type { AiDraftRequest } from './aiAssistantContext';
+import type { AiDraftRequest, AiEditorSession } from './aiAssistantContext';
 import ChatPanel from './ChatPanel';
 
 interface AiAssistantWidgetProps {
   persona: AiPersona;
   context?: AiConversationContext;
-  onApplyAutomation?: (config: Record<string, unknown>) => void;
+  editorSession?: AiEditorSession;
   available: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -17,26 +18,33 @@ interface AiAssistantWidgetProps {
 export default function AiAssistantWidget({
   persona,
   context,
-  onApplyAutomation,
+  editorSession,
   available,
   open,
   onOpenChange,
   draftRequest,
 }: AiAssistantWidgetProps) {
   const t = useTranslations('common.ai');
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
 
   if (!available) return null;
 
   return (
     <>
-      {open && (
-        <div className="fixed bottom-20 right-4 z-50 w-[min(100vw-2rem,24rem)] h-[min(70vh,32rem)] flex flex-col">
+      {mounted && (
+        <div
+          className={`fixed bottom-20 right-4 z-50 w-[min(100vw-2rem,24rem)] h-[min(70vh,32rem)] flex flex-col ${
+            open ? '' : 'hidden'
+          }`}
+          aria-hidden={!open}
+        >
           <ChatPanel
             persona={persona}
             context={context}
+            editorSession={editorSession}
             draftRequest={draftRequest}
             onClose={() => onOpenChange(false)}
-            onApplyAutomation={onApplyAutomation}
           />
         </div>
       )}
