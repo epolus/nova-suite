@@ -45,6 +45,11 @@ Nova Suite provides a complete service management solution — service catalog, 
   <br>
   <em>Workflow designer — visual Temporal automation with live JSON sync and test runs</em>
 </p>
+<p align="center">
+  <img src="docs/screenshots/theming.png" alt="Theming and Branding administration with four color presets" width="80%">
+  <br>
+  <em>Theming administration</em>
+</p>
 
 ## Features
 
