@@ -98,7 +98,7 @@ See `.env.deploy.example` for the annotated baseline.
 |----------|---------|--------|
 | `NOVA_IMAGE` | `epolus/nova-suite` | Docker Hub repository holding all five components. |
 | `NOVA_TAG` | `latest` | Version applied to every component. Tags are prefixed per component (`engine-0.1.7`, `web-0.1.7`, …), so this value is the part after the prefix. Pin a release in production. |
-| `NOVA_LOAD_DEMO_DATA` | `false` | Loads the bulk demo dataset (~500 incidents, ~200 requests, ~80 CIs) during **database initialization only**. Ignored on an existing volume. |
+| `NOVA_LOAD_DEMO_DATA` | `false` | Loads the scenario demo dataset (Acme stories, Temporal start jobs, and a thin MSP tenant slice) during **database initialization only**. Ignored on an existing volume. |
 | `HTTP_PORT` / `HTTPS_PORT` | `80` / `443` | Host ports published by the edge proxy. |
 | `NOVA_SITE_ADDRESS` | `:8080` | Caddy site address inside the container. Host ports `HTTP_PORT` and `HTTPS_PORT` map onto `8080` and `8443`. Terminate public TLS in front of the proxy, or set a hostname that listens on `8443`. |
 | `TEMPORAL_UI_PORT` | `8080` | Temporal UI, published on `127.0.0.1` only (no auth). Reach it with `ssh -L 8080:127.0.0.1:8080 <host>`. |

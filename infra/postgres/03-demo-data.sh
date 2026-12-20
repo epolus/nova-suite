@@ -1,8 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
-# Load the bulk demo dataset (~500 incidents, ~200 requests, ~80 CIs) only when
-# explicitly requested. Published images ship without it so a fresh deployment
-# starts on an empty tenant.
+# Load the scenario demo dataset only when explicitly requested.
+# Published images ship without it so a fresh deployment starts on an empty tenant.
 set -eu
 
 DEMO_SQL="${NOVA_DEMO_DATA_FILE:-/opt/nova/demo-data.sql}"
@@ -29,7 +28,10 @@ UPDATE users
    'knowledge@acme.local',
    'network@acme.local',
    'dba@acme.local',
-   'appsupport@acme.local'
+   'appsupport@acme.local',
+   'changemgr@acme.local',
+   'sales@acme.local',
+   'finance@acme.local'
  );
 UPDATE users
    SET password_hash = crypt(:'admin_pw', gen_salt('bf', 12))

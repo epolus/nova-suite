@@ -2062,6 +2062,21 @@ INSERT INTO companies (
   true
 );
 
+-- Demo locations
+INSERT INTO locations (id, tenant_id, name, code, country, state, city, zip, street, company_id, description) VALUES
+  ('1a000000-0000-0000-0000-000000000001',
+   'a0000000-0000-0000-0000-000000000001',
+   'Zurich HQ', 'ZRH-HQ', 'Switzerland', 'ZH', 'Zurich', '8001', 'Main Street 1',
+   'a4000000-0000-0000-0000-000000000001', 'Headquarters and primary data centre'),
+  ('1a000000-0000-0000-0000-000000000002',
+   'a0000000-0000-0000-0000-000000000001',
+   'Geneva Office', 'GVA-01', 'Switzerland', 'GE', 'Geneva', '1201', 'Rue du Rhone 12',
+   'a4000000-0000-0000-0000-000000000001', 'Sales office'),
+  ('1a000000-0000-0000-0000-000000000003',
+   'a0000000-0000-0000-0000-000000000001',
+   'Remote', 'REMOTE', 'Switzerland', NULL, NULL, NULL, NULL,
+   'a4000000-0000-0000-0000-000000000001', 'Home and travelling staff');
+
 -- Demo users (passwords: admin123 - bcrypt hash)
 INSERT INTO users (
   id, tenant_id, user_id, email, password_hash,
@@ -2184,6 +2199,32 @@ WHERE id IN (
 );
 UPDATE users SET manager_id = 'b0000000-0000-0000-0000-000000000002'
 WHERE id IN ('b0000000-0000-0000-0000-000000000009', 'b0000000-0000-0000-0000-000000000010');
+
+UPDATE departments SET
+  cost_center_id = CASE id
+    WHEN 'a1000000-0000-0000-0000-000000000001' THEN 'a2000000-0000-0000-0000-000000000001'::uuid
+    WHEN 'a1000000-0000-0000-0000-000000000002' THEN 'a2000000-0000-0000-0000-000000000002'::uuid
+    WHEN 'a1000000-0000-0000-0000-000000000003' THEN 'a2000000-0000-0000-0000-000000000003'::uuid
+    WHEN 'a1000000-0000-0000-0000-000000000004' THEN 'a2000000-0000-0000-0000-000000000004'::uuid
+    WHEN 'a1000000-0000-0000-0000-000000000005' THEN 'a2000000-0000-0000-0000-000000000005'::uuid
+  END,
+  manager_id = CASE id
+    WHEN 'a1000000-0000-0000-0000-000000000001' THEN 'b0000000-0000-0000-0000-000000000001'::uuid
+    WHEN 'a1000000-0000-0000-0000-000000000002' THEN 'b0000000-0000-0000-0000-000000000003'::uuid
+    WHEN 'a1000000-0000-0000-0000-000000000003' THEN 'b0000000-0000-0000-0000-000000000010'::uuid
+    WHEN 'a1000000-0000-0000-0000-000000000005' THEN 'b0000000-0000-0000-0000-000000000009'::uuid
+    ELSE manager_id
+  END
+WHERE tenant_id = 'a0000000-0000-0000-0000-000000000001';
+
+UPDATE cost_centers SET responsible_user_id = CASE id
+  WHEN 'a2000000-0000-0000-0000-000000000001' THEN 'b0000000-0000-0000-0000-000000000001'::uuid
+  WHEN 'a2000000-0000-0000-0000-000000000002' THEN 'b0000000-0000-0000-0000-000000000003'::uuid
+  WHEN 'a2000000-0000-0000-0000-000000000003' THEN 'b0000000-0000-0000-0000-000000000010'::uuid
+  WHEN 'a2000000-0000-0000-0000-000000000005' THEN 'b0000000-0000-0000-0000-000000000009'::uuid
+  ELSE responsible_user_id
+END
+WHERE tenant_id = 'a0000000-0000-0000-0000-000000000001';
 
 -- Assign roles to demo users
 INSERT INTO user_roles (tenant_id, user_id, role_id, granted_by) VALUES
@@ -2322,6 +2363,25 @@ INSERT INTO assignment_groups (id, tenant_id, name, description, manager_id, cos
    'Infrastructure & Hosting', 'Servers, virtualization, and cloud platforms',
    'b0000000-0000-0000-0000-000000000001',
    'a2000000-0000-0000-0000-000000000001');
+
+UPDATE assignment_groups SET
+  ola_response_hours = CASE name
+    WHEN 'Service Desk' THEN 4
+    WHEN 'Network Operations' THEN 2
+    WHEN 'Application Support' THEN 4
+    WHEN 'Database Administration' THEN 2
+    WHEN 'Security Operations' THEN 1
+    WHEN 'Infrastructure & Hosting' THEN 4
+  END,
+  ola_resolution_hours = CASE name
+    WHEN 'Service Desk' THEN 24
+    WHEN 'Network Operations' THEN 8
+    WHEN 'Application Support' THEN 16
+    WHEN 'Database Administration' THEN 8
+    WHEN 'Security Operations' THEN 4
+    WHEN 'Infrastructure & Hosting' THEN 16
+  END
+WHERE tenant_id = 'a0000000-0000-0000-0000-000000000001';
 
 -- Assignment group members
 INSERT INTO assignment_group_members (tenant_id, group_id, user_id) VALUES
@@ -2839,8 +2899,8 @@ INSERT INTO catalog_tasks (
    'a0000000-0000-0000-0000-000000000001',
    'd0000000-0000-0000-0000-000000000001',
    'Provision Laptop (Automated)',
-   'Demo workflow: external procurement API call followed by internal CI creation/assignment.',
-   'Runs an external demo REST call first. If successful, creates a laptop CI and assigns it to requested_for/requester.',
+   'Demo workflow: create and assign the laptop CI internally.',
+   'Creates a laptop CI and assigns it to requested_for/requester.',
    'automated',
    1,
    'a5000000-0000-0000-0000-000000000001',
@@ -2848,28 +2908,8 @@ INSERT INTO catalog_tasks (
    '{
       "kind":"state_machine",
       "schemaVersion":1,
-      "startAt":"external_procurement",
+      "startAt":"create_ci",
       "states":[
-        {
-          "id":"external_procurement",
-          "type":"activity",
-          "method":"POST",
-          "url":"https://postman-echo.com/post",
-          "headers":{
-            "Content-Type":"application/json"
-          },
-          "body":"{\"catalog_item\":\"new_laptop\",\"request_id\":\"{{request.id}}\",\"requested_for\":\"{{request.requested_for}}\",\"os_preference\":\"{{request.form_data.os_preference}}\"}",
-          "timeoutSeconds":30,
-          "retryAttempts":2,
-          "retryBackoffSec":2,
-          "onError":"fail",
-          "onSuccess":{
-            "mergeFormData":{
-              "laptop_external_response":"{{response.body}}"
-            }
-          },
-          "transitions":[{"to":"create_ci","when":"success"},{"to":"failed","when":"failure"}]
-        },
         {
           "id":"create_ci",
           "type":"activity",
@@ -2900,7 +2940,7 @@ INSERT INTO catalog_tasks (
    'a0000000-0000-0000-0000-000000000001',
    'd0000000-0000-0000-0000-000000000001',
    'IT Fulfillment Confirmation',
-   'Optional manual QA of procurement payload and created CI record.',
+   'Confirm the created CI is assigned to the target user.',
    'Verify CI was created and assigned to the target user before closing the request.',
    'manual',
    2,
@@ -2969,6 +3009,54 @@ INSERT INTO catalog_tasks (
    'Confirm the user appears in assignment group members and notify requester.',
    'manual',
    3,
+   'a5000000-0000-0000-0000-000000000001',
+   8,
+   '{}'::jsonb,
+   true),
+  ('d1000000-0000-0000-0000-000000000201',
+   'a0000000-0000-0000-0000-000000000001',
+   'd0000000-0000-0000-0000-000000000002',
+   'Install requested software',
+   'Package and install the approved application on the requester device.',
+   'Confirm the software name and version, then install and record the result.',
+   'manual',
+   1,
+   'a5000000-0000-0000-0000-000000000003',
+   24,
+   '{}'::jsonb,
+   true),
+  ('d1000000-0000-0000-0000-000000000301',
+   'a0000000-0000-0000-0000-000000000001',
+   'd0000000-0000-0000-0000-000000000003',
+   'Manager Approval',
+   'The hiring manager confirms the new starter and requested systems.',
+   'Approve only if the employee name, department, and start date are correct.',
+   'approval',
+   1,
+   NULL,
+   8,
+   '{"approval_mode":"requester_manager"}'::jsonb,
+   true),
+  ('d1000000-0000-0000-0000-000000000302',
+   'a0000000-0000-0000-0000-000000000001',
+   'd0000000-0000-0000-0000-000000000003',
+   'Create accounts',
+   'Provision mailbox, collaboration, and access for the new starter.',
+   'Create the requested systems and send credentials through the approved channel.',
+   'manual',
+   2,
+   'a5000000-0000-0000-0000-000000000001',
+   48,
+   '{}'::jsonb,
+   true),
+  ('d1000000-0000-0000-0000-000000000401',
+   'a0000000-0000-0000-0000-000000000001',
+   'd0000000-0000-0000-0000-000000000004',
+   'Triage and resolve',
+   'Service Desk handles the general IT request.',
+   'Contact the requester, resolve or escalate, and record the outcome.',
+   'manual',
+   1,
    'a5000000-0000-0000-0000-000000000001',
    8,
    '{}'::jsonb,
@@ -6016,6 +6104,37 @@ INSERT INTO major_incidents (
   'b0000000-0000-0000-0000-000000000001',
   'a5000000-0000-0000-0000-000000000001',
   'f1000000-0000-0000-0000-000000000001'
+);
+
+UPDATE configuration_items
+   SET managed_by = 'b0000000-0000-0000-0000-000000000001',
+       supported_by = CASE name
+         WHEN 'web-prod-01' THEN 'a5000000-0000-0000-0000-000000000006'::uuid
+         WHEN 'web-prod-02' THEN 'a5000000-0000-0000-0000-000000000006'::uuid
+         WHEN 'db-prod-01' THEN 'a5000000-0000-0000-0000-000000000004'::uuid
+         WHEN 'nova-api' THEN 'a5000000-0000-0000-0000-000000000003'::uuid
+         WHEN 'fw-prod-01' THEN 'a5000000-0000-0000-0000-000000000002'::uuid
+       END,
+       location_id = '1a000000-0000-0000-0000-000000000001'
+ WHERE tenant_id = 'a0000000-0000-0000-0000-000000000001'
+   AND id IN (
+     'f0000000-0000-0000-0000-000000000001',
+     'f0000000-0000-0000-0000-000000000002',
+     'f0000000-0000-0000-0000-000000000003',
+     'f0000000-0000-0000-0000-000000000004',
+     'f0000000-0000-0000-0000-000000000005'
+   );
+
+SELECT setval(
+  'incident_number_seq',
+  GREATEST(
+    (SELECT last_value FROM incident_number_seq),
+    COALESCE((
+      SELECT MAX(NULLIF(regexp_replace(number, '[^0-9]', '', 'g'), '')::bigint)
+        FROM incidents
+    ), 1000)
+  ),
+  true
 );
 
 -- ============================================================

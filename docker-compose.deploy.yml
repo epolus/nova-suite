@@ -39,7 +39,7 @@ services:
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-nova_runtime}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}}
       POSTGRES_SSL: ${POSTGRES_SSL:-off}
-      # Loads ~500 incidents / ~200 requests / ~80 CIs of sample data, first boot only
+      # Loads the scenario demo dataset, first boot only
       NOVA_LOAD_DEMO_DATA: ${NOVA_LOAD_DEMO_DATA:-false}
       # Optional initial password for admin@acme.local on first boot when NOVA_LOAD_DEMO_DATA=false
       NOVA_INITIAL_ADMIN_PASSWORD: ${NOVA_INITIAL_ADMIN_PASSWORD:-}
