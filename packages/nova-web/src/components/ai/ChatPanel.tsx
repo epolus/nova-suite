@@ -14,7 +14,7 @@ import { useTranslations } from 'use-intl';
 import { normalizeCatalogLinksInText } from '@nova-suite/shared';
 import ActionConfirmCard from './ActionConfirmCard';
 import type { AiDraftRequest, AiEditorSession } from './aiAssistantContext';
-import { lastValidAutomationConfig, validAutomationConfigFromAction } from './automationApply';
+import { lastValidAutomationConfig } from './automationApply';
 import {
   clearStoredConversationId,
   readStoredConversationId,
