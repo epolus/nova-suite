@@ -543,9 +543,6 @@ CREATE TABLE service_category_translations (
 );
 CREATE INDEX idx_service_category_translations_lookup
   ON service_category_translations(tenant_id, category_id, locale);
-CREATE TRIGGER trg_service_category_translations_updated_at
-  BEFORE UPDATE ON service_category_translations
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 CREATE TABLE service_item_translations (
   id                uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -564,9 +561,6 @@ CREATE TABLE service_item_translations (
 );
 CREATE INDEX idx_service_item_translations_lookup
   ON service_item_translations(tenant_id, service_item_id, locale);
-CREATE TRIGGER trg_service_item_translations_updated_at
-  BEFORE UPDATE ON service_item_translations
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 -- ============================================================
 -- CARTS
@@ -1370,7 +1364,8 @@ BEGIN
     SELECT unnest(ARRAY[
       'tenants', 'departments', 'cost_centers', 'roles', 'processes',
       'users', 'companies', 'locations', 'user_preferences', 'user_dashboards', 'assignment_groups', 'services',
-      'service_categories', 'service_items', 'fulfillment_models',
+      'service_categories', 'service_category_translations',
+      'service_items', 'service_item_translations', 'fulfillment_models',
       'requests', 'workflow_start_jobs', 'data_management_jobs', 'ai_conversations', 'incidents', 'major_incidents', 'postmortems', 'ci_classes', 'configuration_items'
     ])
   LOOP
