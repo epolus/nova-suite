@@ -264,22 +264,22 @@ const quickCardDefs: QuickCard[] = [
     ),
   },
   {
-    labelKey: 'requests',
-    path: '/requests',
-    color: 'bg-sky-500',
-    icon: (
-      <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-      </svg>
-    ),
-  },
-  {
     labelKey: 'knowledge',
     path: '/knowledge',
     color: 'bg-emerald-500',
     icon: (
       <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+      </svg>
+    ),
+  },
+  {
+    labelKey: 'requests',
+    path: '/requests',
+    color: 'bg-sky-500',
+    icon: (
+      <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
       </svg>
     ),
   },
@@ -322,19 +322,19 @@ export default function ESSHomePage() {
         <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">
           {t('quickAccess')}
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-4 gap-3 sm:gap-4">
           {quickCardDefs.map((card) => (
             <button
               key={card.path}
               onClick={() => navigate(card.path)}
-              className="group text-left bg-white rounded-xl border border-gray-200 p-5 hover:shadow-md hover:border-gray-300 transition-all duration-150"
+              className="group text-left bg-white rounded-xl border border-gray-200 p-3 sm:p-5 hover:shadow-md hover:border-gray-300 transition-all duration-150"
             >
-              <div className={`w-11 h-11 ${card.color} rounded-xl flex items-center justify-center mb-4 group-hover:scale-105 transition-transform`}>
+              <div className={`w-9 h-9 sm:w-11 sm:h-11 ${card.color} rounded-xl flex items-center justify-center mb-2 sm:mb-4 group-hover:scale-105 transition-transform`}>
                 {card.icon}
               </div>
-              <p className="text-base font-semibold text-gray-900 mb-1">{t(`cards.${card.labelKey}.label`)}</p>
-              <p className="text-sm text-gray-500 leading-snug">{t(`cards.${card.labelKey}.description`)}</p>
-              <div className="mt-4 flex items-center gap-1 text-sm font-medium" style={{ color: 'var(--color-primary)' }}>
+              <p className="text-sm sm:text-base font-semibold text-gray-900 mb-1 leading-snug">{t(`cards.${card.labelKey}.label`)}</p>
+              <p className="hidden sm:block text-sm text-gray-500 leading-snug">{t(`cards.${card.labelKey}.description`)}</p>
+              <div className="mt-3 sm:mt-4 flex items-center gap-1 text-xs sm:text-sm font-medium" style={{ color: 'var(--color-primary)' }}>
                 {tActions('open')}
                 <svg className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
