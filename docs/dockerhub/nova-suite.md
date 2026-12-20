@@ -44,7 +44,7 @@ docker compose -f docker-compose.deploy.yml up -d
 
 The stack bootstraps itself: the database creates its schema, Row-Level Security policies and restricted runtime role on first boot, RS256 session keys are generated into a volume, and pending migrations run before the API starts. Once it settles, the UI is on `http://localhost` and interactive API docs are at `http://localhost/docs`.
 
-To explore with sample data (~500 incidents, ~200 requests, ~80 configuration items), set `NOVA_LOAD_DEMO_DATA=true` before the first start. It only applies while the database is being initialized.
+To explore with the scenario demo dataset, set `NOVA_LOAD_DEMO_DATA=true` before the first start. It only applies while the database is being initialized. Local Compose loads the same dataset on an empty volume. Reset with `docker compose down -v`.
 
 ## Understanding the tags
 
@@ -96,7 +96,7 @@ Everything else has a working default. The most commonly changed settings:
 | `OIDC_ISSUER` and related | — | OpenID Connect SSO with auto-provisioning. Tested with Google and Microsoft Entra ID. |
 | `MAIL_NOTIFICATIONS_ENABLED`, `SMTP_*` | `false` | Email notifications. In-app notifications work without SMTP. |
 | `AI_ENABLED` | `false` | Optional AI assistant. Supports OpenAI, Azure OpenAI, and local models via Ollama. |
-| `NOVA_LOAD_DEMO_DATA` | `false` | Bulk sample data, applied on first database initialization only. |
+| `NOVA_LOAD_DEMO_DATA` | `false` | Scenario demo data, applied on first database initialization only. |
 
 The full reference is [`docs/ENVIRONMENT.md`](https://github.com/epolus/nova-suite/blob/main/docs/ENVIRONMENT.md), and [`.env.deploy.example`](https://github.com/epolus/nova-suite/blob/main/.env.deploy.example) is the annotated baseline.
 

@@ -11,7 +11,7 @@ COPY infra/postgres/03-demo-data.sh        /docker-entrypoint-initdb.d/03-demo-d
 COPY infra/postgres/04-runtime-grants.sql  /docker-entrypoint-initdb.d/04-runtime-grants.sql
 COPY infra/postgres/ensure-temporal-role.sh /opt/nova/ensure-temporal-role.sh
 
-# Bulk demo data is opt-in via NOVA_LOAD_DEMO_DATA, so it lives outside initdb.d
+# Scenario demo data is opt-in via NOVA_LOAD_DEMO_DATA, so it lives outside initdb.d
 # and is loaded by 03-demo-data.sh only when requested.
 COPY infra/postgres/03-demo-data.sql /opt/nova/demo-data.sql
 

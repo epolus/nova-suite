@@ -171,6 +171,9 @@ created automatically on first boot. See [docs/ENVIRONMENT.md](docs/ENVIRONMENT.
 | Admin                  | `admin@acme.local`       | `admin123` |
 | Fulfiller              | `fulfiller@acme.local`   | `admin123` |
 | User (Employee)        | `user@acme.local`        | `admin123` |
+| Platform admin         | `admin@acme.local`       | `admin123` |
+
+Local Compose loads the scenario demo dataset on an empty database volume.
 
 ### Core environment variables
 
@@ -241,7 +244,7 @@ OIDC_CLIENT_SECRET=<entra-app-client-secret>
 OIDC_REDIRECT_URI=http://localhost/api/auth/sso/callback
 OIDC_PROVIDER_NAME=Microsoft Entra ID
 OIDC_SCOPE=openid profile email
-OIDC_ALLOWED_EMAIL_DOMAINS=contoso.com
+OIDC_ALLOWED_EMAIL_DOMAINS=example.com
 ```
 
 In Entra app registration, add a Web redirect URI that exactly matches `OIDC_REDIRECT_URI`.
@@ -359,7 +362,7 @@ nova-suite/
 │   ├── postgres/
 │   │   ├── init.sql              # Schema + seed data
 │   │   ├── rls.sql               # Row-Level Security policies
-│   │   └── 03-demo-data.sql      # Demo tenants / records
+│   │   └── 03-demo-data.sql      # Scenario demo data and MSP tenants
 │   └── caddy/
 │       └── Caddyfile             # Reverse proxy config
 ├── docs/

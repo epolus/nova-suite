@@ -116,21 +116,19 @@ curl -X POST http://localhost:4000/api/requests \
   }'
 ```
 
-## Step 7: Approve the Request
+## Step 7: Work the Request Tasks
 
 ```bash
 # As admin, list pending requests
 curl http://localhost:4000/api/requests \
   -H "Authorization: Bearer $TOKEN"
 
-# Approve it (replace <request-id>)
-curl -X POST http://localhost:4000/api/requests/<request-id>/approve \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"action": "approve", "notes": "Approved for new hire"}'
+# List tasks for the request (replace <request-id>)
+curl http://localhost:4000/api/requests/<request-id>/tasks \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
-This automatically creates an incident for fulfillment.
+Laptop requests start the catalog fulfillment workflow. Complete the open approval or fulfillment task from the request detail page.
 
 ## Step 8: Work the Incident
 
