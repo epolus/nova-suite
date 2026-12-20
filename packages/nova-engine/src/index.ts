@@ -134,7 +134,7 @@ app.use((req, _res, next) => {
 // ─── Liveness & Readiness Probes ───
 // /livez: fast process liveness (zero external dependency checks; safe for k8s livenessProbe).
 app.get('/livez', (_req, res) => {
-  res.status(200).json({ status: 'alive', version: '0.1.7', timestamp: new Date().toISOString() });
+  res.status(200).json({ status: 'alive', version: '0.1.8', timestamp: new Date().toISOString() });
 });
 
 // /readyz: traffic readiness (DB reachable and schema version compatible).
@@ -167,7 +167,7 @@ app.get('/health', async (_req, res) => {
   const status = dbOk && temporalOk && workerRecent && schemaCompatible ? 'healthy' : 'degraded';
   res.status(status === 'healthy' ? 200 : 503).json({
     status,
-    version: '0.1.7',
+    version: '0.1.8',
     timestamp: new Date().toISOString(),
     checks: {
       database: dbOk ? 'connected' : 'disconnected',

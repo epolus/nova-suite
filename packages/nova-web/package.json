@@ -1,6 +1,6 @@
 {
   "name": "@nova-suite/web",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@iconify-icons/ph": "^2.0.0",
-    "@nova-suite/shared": "0.1.7",
+    "@nova-suite/shared": "0.1.8",
     "@tanstack/react-query": "^5.108.6",
     "@workflowbuilder/sdk": "^4.0.0",
     "@xyflow/react": "^13.0.3",

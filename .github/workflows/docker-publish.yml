@@ -31,7 +31,7 @@ jobs:
       attestations: write
     env:
       # All five components share one Docker Hub repository and are told apart by
-      # a tag prefix, e.g. nova-suite:engine-0.1.7 and nova-suite:web-0.1.7.
+      # a tag prefix, e.g. nova-suite:engine-0.1.8 and nova-suite:web-0.1.8.
       IMAGE: ${{ vars.DOCKERHUB_NAMESPACE || github.repository_owner }}/nova-suite
     strategy:
       fail-fast: false

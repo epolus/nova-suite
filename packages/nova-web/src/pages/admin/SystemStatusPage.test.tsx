@@ -76,7 +76,7 @@ describe('SystemStatusPage', () => {
       },
       runtime: {
         uptimeSec: 3600,
-        version: '0.1.7',
+        version: '0.1.8',
         appStatus: 'healthy',
         dbStatus: 'connected',
         redisStatus: 'connected',
