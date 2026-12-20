@@ -117,7 +117,7 @@ export function ReviewStep({ items, onRemove, onUpdate, currencyCode }: {
                     <div key={k} className="flex flex-wrap gap-x-1">
                       <span className="font-medium">{label}:</span>
                       <span>
-                        <FormFieldValue type={fieldDef?.type} value={v} />
+                        <FormFieldValue type={fieldDef?.type} value={v} optionLabels={fieldDef?.option_labels} />
                       </span>
                     </div>
                   );

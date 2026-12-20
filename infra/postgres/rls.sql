@@ -29,8 +29,10 @@ ALTER TABLE assignment_group_roles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE assignment_group_processes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE services ENABLE ROW LEVEL SECURITY;
 ALTER TABLE service_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE service_category_translations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fulfillment_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE service_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE service_item_translations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE carts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cart_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE requests ENABLE ROW LEVEL SECURITY;
@@ -249,6 +251,11 @@ CREATE POLICY tenant_isolation_services ON services
 CREATE POLICY tenant_isolation_service_categories ON service_categories
   FOR ALL USING (tenant_id = current_tenant_id());
 
+-- ─── Service Category Translations ───
+CREATE POLICY tenant_isolation_service_category_translations ON service_category_translations
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+
 -- ─── Fulfillment Models ───
 CREATE POLICY tenant_isolation_fulfillment_models ON fulfillment_models
   FOR ALL USING (tenant_id = current_tenant_id());
@@ -256,6 +263,11 @@ CREATE POLICY tenant_isolation_fulfillment_models ON fulfillment_models
 -- ─── Service Items ───
 CREATE POLICY tenant_isolation_service_items ON service_items
   FOR ALL USING (tenant_id = current_tenant_id());
+
+-- ─── Service Item Translations ───
+CREATE POLICY tenant_isolation_service_item_translations ON service_item_translations
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
 
 -- ─── Carts ───
 CREATE POLICY tenant_isolation_carts ON carts
@@ -963,8 +975,10 @@ ALTER TABLE assignment_group_roles FORCE ROW LEVEL SECURITY;
 ALTER TABLE assignment_group_processes FORCE ROW LEVEL SECURITY;
 ALTER TABLE services FORCE ROW LEVEL SECURITY;
 ALTER TABLE service_categories FORCE ROW LEVEL SECURITY;
+ALTER TABLE service_category_translations FORCE ROW LEVEL SECURITY;
 ALTER TABLE fulfillment_models FORCE ROW LEVEL SECURITY;
 ALTER TABLE service_items FORCE ROW LEVEL SECURITY;
+ALTER TABLE service_item_translations FORCE ROW LEVEL SECURITY;
 ALTER TABLE carts FORCE ROW LEVEL SECURITY;
 ALTER TABLE cart_items FORCE ROW LEVEL SECURITY;
 ALTER TABLE requests FORCE ROW LEVEL SECURITY;

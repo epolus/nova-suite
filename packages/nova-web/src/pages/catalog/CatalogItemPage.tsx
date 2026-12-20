@@ -14,6 +14,7 @@ import { useApiObjectUrl } from '../../hooks/useApiObjectUrl';
 import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { useStatusLabel } from '@/i18n/hooks';
+import { useLocaleContext } from '../../context/LocaleContext';
 
 function CatalogImage({ itemId }: { itemId: string }) {
   const src = useApiObjectUrl(`/catalog/items/${itemId}/picture`);
@@ -76,6 +77,7 @@ export default function CatalogItemPage() {
   const navigate = useNavigate();
   const { addItem } = useCart();
   const { theme } = useTheme();
+  const { locale } = useLocaleContext();
 
   const [item, setItem] = useState<ServiceItem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -102,12 +104,15 @@ export default function CatalogItemPage() {
       .then((res) => {
         if (cancelled) return;
         setItem(res);
-        const initial: Record<string, string> = {};
-        const fields = res.form_schema?.fields || [];
-        for (const f of fields) {
-          if (f.defaultValue) initial[f.name] = f.defaultValue;
-        }
-        setFormData(initial);
+        setFormData((current) => {
+          if (Object.keys(current).length > 0) return current;
+          const initial: Record<string, string> = {};
+          const fields = res.form_schema?.fields || [];
+          for (const f of fields) {
+            if (f.defaultValue) initial[f.name] = f.defaultValue;
+          }
+          return initial;
+        });
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : t('loadFailed'));
@@ -116,7 +121,7 @@ export default function CatalogItemPage() {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [id, t]);
+  }, [id, t, locale]);
 
   const fields = useMemo<FormField[]>(() => item?.form_schema?.fields || [], [item]);
 

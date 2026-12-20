@@ -9,11 +9,14 @@ import type {
 } from '@nova-suite/shared/schemas';
 import { request, uploadFile, BASE } from '../http';
 import type { AllCatalogTask, CatalogTask, Category, FulfillmentModel, ServiceItem } from '../types';
+import { withUiLocale } from '../localeQuery';
 
 export const catalog = {
   categories: (options?: { includeInactive?: boolean }) =>
     request<{ categories: Category[] }>(
-      `/catalog/categories${options?.includeInactive ? '?include_inactive=true' : ''}`,
+      options?.includeInactive
+        ? '/catalog/categories?include_inactive=true'
+        : withUiLocale('/catalog/categories'),
     ),
   createCategory: (data: CreateCategoryInput) =>
     request<Category>('/catalog/categories', { method: 'POST', body: JSON.stringify(data) }),
@@ -21,9 +24,9 @@ export const catalog = {
     request<Category>(`/catalog/categories/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   items: (categoryId?: string) =>
     request<{ items: ServiceItem[] }>(
-      `/catalog/items${categoryId ? `?category_id=${categoryId}` : ''}`,
+      withUiLocale(`/catalog/items${categoryId ? `?category_id=${categoryId}` : ''}`),
     ),
-  item: (id: string) => request<ServiceItem>(`/catalog/items/${id}`),
+  item: (id: string) => request<ServiceItem>(withUiLocale(`/catalog/items/${id}`)),
   createItem: (data: CreateServiceItemInput) =>
     request<ServiceItem>('/catalog/items', { method: 'POST', body: JSON.stringify(data) }),
   updateItem: (id: string, data: UpdateServiceItemInput) =>
@@ -45,6 +48,7 @@ export const catalog = {
     request<{ items: ServiceItem[] }>('/catalog/items?include_inactive=true'),
   allTasks: () => request<{ tasks: AllCatalogTask[] }>('/catalog/tasks'),
   locations: () => request<{ locations: { id: string; name: string; city: string | null; is_active: boolean }[] }>('/catalog/locations'),
+  costCenters: () => request<{ cost_centers: { id: string; code: string; name: string; is_active: boolean }[] }>('/catalog/cost-centers'),
   itemTasks: (itemId: string) => request<{ tasks: CatalogTask[] }>(`/catalog/items/${itemId}/tasks`),
   createItemTask: (itemId: string, data: Partial<CatalogTask>) =>
     request<CatalogTask>(`/catalog/items/${itemId}/tasks`, { method: 'POST', body: JSON.stringify(data) }),

@@ -109,7 +109,7 @@ services:
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_APP_USER: nova_runtime
-      DB_SCHEMA_VERSION: v00.01.62
+      DB_SCHEMA_VERSION: v00.01.63
       JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private_key
       JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public_key
       CREDENTIALS_MASTER_KEY_FILE: /run/secrets/credentials_master_key
@@ -307,7 +307,7 @@ spec:
                   name: nova-secrets
                   key: POSTGRES_PASSWORD
             - name: DB_SCHEMA_VERSION
-              value: v00.01.62
+              value: v00.01.63
             - name: CREDENTIALS_MASTER_KEY
               valueFrom:
                 secretKeyRef:

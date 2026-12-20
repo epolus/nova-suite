@@ -40,11 +40,37 @@ export function ResolvedLocationRef({ locationId }: { locationId: string }) {
   return <span>{label}</span>;
 }
 
-export function FormFieldValue({ type, value }: { type?: string; value: unknown }) {
+export function ResolvedCostCenterRef({ costCenterId }: { costCenterId: string }) {
+  const [label, setLabel] = useState<string>(costCenterId);
+  useEffect(() => {
+    catalog.costCenters().then((res) => {
+      const center = res.cost_centers.find((row) => row.id === costCenterId);
+      if (center) setLabel(`${center.code} — ${center.name}`);
+    }).catch(() => {});
+  }, [costCenterId]);
+  return <span>{label}</span>;
+}
+
+export function FormFieldValue({
+  type,
+  value,
+  optionLabels,
+}: {
+  type?: string;
+  value: unknown;
+  optionLabels?: Record<string, string>;
+}) {
   const tStates = useTranslations('common.states');
   if (type === 'cmdb_ref' && value) return <ResolvedCmdbRef ciId={String(value)} />;
   if (type === 'user_ref' && value) return <ResolvedUserRef userId={String(value)} />;
   if (type === 'location_ref' && value) return <ResolvedLocationRef locationId={String(value)} />;
+  if (type === 'cost_center_ref' && value) return <ResolvedCostCenterRef costCenterId={String(value)} />;
   if (type === 'checkbox') return <>{String(value) === 'true' ? tStates('yes') : tStates('no')}</>;
+  if (optionLabels) {
+    if (Array.isArray(value)) {
+      return <>{value.map((entry) => optionLabels[String(entry)] || String(entry)).join(', ')}</>;
+    }
+    if (typeof value === 'string' && optionLabels[value]) return <>{optionLabels[value]}</>;
+  }
   return <>{String(value)}</>;
 }

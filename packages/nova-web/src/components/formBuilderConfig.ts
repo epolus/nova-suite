@@ -2,7 +2,7 @@
 import type { FormField } from '../api/client';
 
 export const FIELD_TYPE_VALUES: FormField['type'][] = [
-  'text', 'textarea', 'number', 'email', 'date', 'checkbox', 'select', 'multiselect', 'cmdb_ref', 'user_ref', 'location_ref',
+  'text', 'textarea', 'number', 'email', 'date', 'checkbox', 'select', 'multiselect', 'cmdb_ref', 'user_ref', 'location_ref', 'cost_center_ref',
 ];
 
 export const TYPE_COLORS: Record<string, string> = {
@@ -17,12 +17,14 @@ export const TYPE_COLORS: Record<string, string> = {
   cmdb_ref: 'bg-amber-100 text-amber-700',
   user_ref: 'bg-primary/15 text-primary',
   location_ref: 'bg-teal-100 text-teal-700',
+  cost_center_ref: 'bg-lime-100 text-lime-800',
 };
 
 export function fieldTypeMessageKey(type: string): string {
   if (type === 'cmdb_ref') return 'cmdbRef';
   if (type === 'user_ref') return 'userRef';
   if (type === 'location_ref') return 'locationRef';
+  if (type === 'cost_center_ref') return 'costCenterRef';
   return type;
 }
 

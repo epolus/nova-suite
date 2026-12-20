@@ -13,6 +13,7 @@ import { catalogPictureFrameBaseClass } from './catalogPictureFrame';
 import { useApiObjectUrl } from '../../hooks/useApiObjectUrl';
 import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
+import { useLocaleContext } from '../../context/LocaleContext';
 
 function CatalogImage({ itemId }: { itemId: string }) {
   const src = useApiObjectUrl(`/catalog/items/${itemId}/picture`);
@@ -34,17 +35,18 @@ export default function CatalogPage() {
   const [loading, setLoading] = useState(true);
   const { cartCount } = useCart();
   const { theme } = useTheme();
+  const { locale } = useLocaleContext();
 
   useEffect(() => {
     catalog.categories().then((res) => {
       setCategories(res.categories);
       setLoading(false);
     });
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     catalog.items(activeCategory || undefined).then((res) => setItems(res.items));
-  }, [activeCategory]);
+  }, [activeCategory, locale]);
 
   const filteredItems = useMemo(() => {
     if (!search) return items;

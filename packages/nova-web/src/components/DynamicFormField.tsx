@@ -6,6 +6,7 @@ import { cmdb } from '../api/client';
 import UserDateInput from './UserDateInput';
 import { UserRefPicker } from './UserRefPicker';
 import { LocationRefPicker } from './LocationRefPicker';
+import { CostCenterRefPicker } from './CostCenterRefPicker';
 import { useFieldControl } from './ui/fieldControl';
 
 interface Props {
@@ -42,7 +43,7 @@ export default function DynamicFormField({ field, value, onChange }: Props) {
       ) : field.type === 'select' ? (
         <select id={fieldControl.id} name={fieldControl.name} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass}>
           <option value="">{field.placeholder || t('select')}</option>
-          {field.options?.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+          {field.options?.map((opt) => <option key={opt} value={opt}>{field.option_labels?.[opt] || opt}</option>)}
         </select>
       ) : field.type === 'multiselect' ? (
         <select
@@ -53,7 +54,7 @@ export default function DynamicFormField({ field, value, onChange }: Props) {
           className={inputClass}
           multiple
         >
-          {field.options?.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+          {field.options?.map((opt) => <option key={opt} value={opt}>{field.option_labels?.[opt] || opt}</option>)}
         </select>
       ) : field.type === 'number' ? (
         <input
@@ -113,6 +114,15 @@ export default function DynamicFormField({ field, value, onChange }: Props) {
         />
       ) : field.type === 'location_ref' ? (
         <LocationRefPicker
+          id={fieldControl.id}
+          name={fieldControl.name}
+          ariaLabel={labelText}
+          value={value}
+          onChange={onChange}
+          placeholder={field.placeholder}
+        />
+      ) : field.type === 'cost_center_ref' ? (
+        <CostCenterRefPicker
           id={fieldControl.id}
           name={fieldControl.name}
           ariaLabel={labelText}

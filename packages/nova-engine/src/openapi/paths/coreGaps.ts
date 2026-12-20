@@ -51,6 +51,10 @@ export function registerCoreGaps(registry: OpenAPIRegistry): void {
     200: { description: 'Locations' },
   });
 
+  registerOp(registry, 'get', '/catalog/cost-centers', 'Catalog', 'List catalog cost centers', {
+    200: { description: 'Cost centers' },
+  });
+
   registerOp(registry, 'get', '/catalog/fulfillment-models', 'Catalog', 'List fulfillment models', {
     200: { description: 'Fulfillment models' },
   });

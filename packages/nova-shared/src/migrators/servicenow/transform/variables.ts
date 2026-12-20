@@ -14,7 +14,8 @@ export type NovaFormFieldType =
   | 'multiselect'
   | 'cmdb_ref'
   | 'user_ref'
-  | 'location_ref';
+  | 'location_ref'
+  | 'cost_center_ref';
 
 export type NovaFormField = {
   name: string;
@@ -182,6 +183,9 @@ export function convertVariables(
         else if (table.toLowerCase() === 'cmn_location') {
           field.type = 'location_ref';
           notes.info('location_reference', 'Reference to cmn_location mapped to a Nova location.', v.name);
+        } else if (table.toLowerCase() === 'cmn_cost_center') {
+          field.type = 'cost_center_ref';
+          notes.info('cost_center_reference', 'Reference to cmn_cost_center mapped to a Nova cost center.', v.name);
         } else if (table.startsWith('cmdb_ci')) {
           field.type = 'cmdb_ref';
           notes.info('cmdb_reference', `Reference to ${table}; set the CI class filter in the form builder if needed.`, v.name);

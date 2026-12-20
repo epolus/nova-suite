@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useQuery } from '@tanstack/react-query';
 import { requests } from '@/api/client';
+import { useLocaleContext } from '@/context/LocaleContext';
 import { useDashboardActiveMajorIncidents } from '@/hooks/queries';
 import { dashboardQueryKeys } from './keys';
 
@@ -15,8 +16,9 @@ export function useOpenRequestsCount(enabled = true) {
 }
 
 export function useRecentRequests(limit: number, enabled = true) {
+  const { locale } = useLocaleContext();
   return useQuery({
-    queryKey: dashboardQueryKeys.recentRequests(limit),
+    queryKey: [...dashboardQueryKeys.recentRequests(limit), locale],
     queryFn: () => requests.list({ active: 'true' }, 1, limit),
     enabled,
     staleTime: 60_000,

@@ -9,6 +9,7 @@ import EmptyState from '@/components/EmptyState';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { formatDate } from '@/utils/dateTime';
 import type { TodoScopeConfig } from './todoConfig';
+import { useLocaleContext } from '@/context/LocaleContext';
 
 function hasNestedKey(messages: unknown, path: string): boolean {
   const parts = path.split('.');
@@ -21,6 +22,7 @@ function hasNestedKey(messages: unknown, path: string): boolean {
 }
 
 export function ApprovalsTab({ config, onChanged }: { config: TodoScopeConfig; onChanged?: () => void }) {
+  const { locale } = useLocaleContext();
   const t = useTranslations('pages.ess.approvals');
   const tTodo = useTranslations('pages.todo');
   const tActions = useTranslations('common.actions');
@@ -55,7 +57,7 @@ export function ApprovalsTab({ config, onChanged }: { config: TodoScopeConfig; o
       setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [config.scope, fetchKey, tTodo]);
+  }, [config.scope, fetchKey, tTodo, locale]);
 
   const decide = async () => {
     if (!modal) return;

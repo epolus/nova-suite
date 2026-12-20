@@ -175,6 +175,27 @@ export const configExternalKeySchema = z
 
 const nullableStringSchema = z.string().nullable().optional();
 
+const configPackageCategoryTranslationSchema = z.object({
+  locale: z.enum(['de', 'de-ch', 'fr', 'it']),
+  name: nullableStringSchema,
+  description: nullableStringSchema,
+});
+
+const configPackageItemTranslationSchema = z.object({
+  locale: z.enum(['de', 'de-ch', 'fr', 'it']),
+  name: nullableStringSchema,
+  short_description: nullableStringSchema,
+  description: nullableStringSchema,
+  form_labels: z.object({
+    fields: z.record(z.string(), z.object({
+      label: nullableStringSchema,
+      placeholder: nullableStringSchema,
+      helpText: nullableStringSchema,
+      options: z.record(z.string(), z.string()).optional(),
+    })).optional(),
+  }).optional(),
+});
+
 export const configPackageCategorySchema = z.object({
   external_key: configExternalKeySchema,
   name: z.string().min(1).max(255),
@@ -182,6 +203,7 @@ export const configPackageCategorySchema = z.object({
   icon: z.string().max(50).default('folder'),
   sort_order: z.number().int().min(0).default(0),
   is_active: z.boolean().default(true),
+  translations: z.array(configPackageCategoryTranslationSchema).optional(),
 });
 
 export const configPackagePictureSchema = z.object({
@@ -248,6 +270,7 @@ export const configPackageServiceItemSchema = z.object({
   sla_hours: z.number().int().min(1).default(72),
   is_active: z.boolean().default(true),
   tasks: z.array(configPackageCatalogTaskSchema).default([]),
+  translations: z.array(configPackageItemTranslationSchema).optional(),
 });
 
 export const configPackageNotificationRuleTemplateSchema = z.object({

@@ -2052,6 +2052,18 @@
         "sortOrderInvalid": "Sort order must be a whole number.",
         "items": "Items"
       },
+      "catalogLocalization": {
+        "localesLabel": "Languages",
+        "missingTranslation": "This language has no translation yet.",
+        "addTranslation": "Add translation",
+        "translatedCopy": "Translated catalog copy",
+        "copyEnglish": "Copy from English",
+        "removeLocale": "Remove language",
+        "noFormFields": "This item has no request form fields.",
+        "formCopy": "Request form copy",
+        "placeholder": "Placeholder",
+        "helpText": "Help text"
+      },
       "fulfillmentModels": {
         "title": "Fulfillment Models",
         "description": "Reusable fulfillment for simple catalog items: group tasks, then a configuration item and asset assigned to the requester.",
@@ -4685,15 +4697,19 @@
       "searchCiSuffix": " ({class})",
       "searchUser": "Search users...",
       "searchLocation": "Search locations...",
+      "searchCostCenter": "Search cost centers...",
       "noCiFound": "No CIs found",
       "noCiMatching": "No CIs matching \"{query}\"",
       "noUserFound": "No users found",
       "noUserMatching": "No users matching \"{query}\"",
       "noLocationFound": "No locations found",
       "noLocationMatching": "No locations matching \"{query}\"",
+      "noCostCenterFound": "No cost centers found",
+      "noCostCenterMatching": "No cost centers matching \"{query}\"",
       "searching": "Searching...",
       "loadingUsers": "Loading users...",
       "loadingLocations": "Loading locations...",
+      "loadingCostCenters": "Loading cost centers...",
       "selected": "Selected: {name}"
     },
     "formBuilder": {
@@ -4708,7 +4724,8 @@
         "multiselect": "Multi-select",
         "cmdbRef": "CMDB Reference",
         "userRef": "User Reference",
-        "locationRef": "Location Reference"
+        "locationRef": "Location Reference",
+        "costCenterRef": "Cost Center Reference"
       },
       "addField": "Add Field",
       "editField": "Edit Field",

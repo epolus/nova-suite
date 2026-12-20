@@ -1,4 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+export interface CategoryTranslation {
+  locale: 'de' | 'de-ch' | 'fr' | 'it';
+  name?: string | null;
+  description?: string | null;
+}
+
 export interface Category {
   id: string;
   external_key?: string | null;
@@ -8,14 +14,16 @@ export interface Category {
   sort_order: number;
   is_active: boolean;
   item_count?: number;
+  translations?: CategoryTranslation[];
 }
 
 export interface FormField {
   name: string;
   label?: string;
-  type: 'text' | 'textarea' | 'date' | 'number' | 'email' | 'checkbox' | 'select' | 'multiselect' | 'cmdb_ref' | 'user_ref' | 'location_ref';
+  type: 'text' | 'textarea' | 'date' | 'number' | 'email' | 'checkbox' | 'select' | 'multiselect' | 'cmdb_ref' | 'user_ref' | 'location_ref' | 'cost_center_ref';
   required?: boolean;
   options?: string[];
+  option_labels?: Record<string, string>;
   placeholder?: string;
   helpText?: string;
   min?: number;
@@ -24,6 +32,21 @@ export interface FormField {
   ci_class?: string;
   ci_filter?: Record<string, string>;
   defaultValue?: string;
+}
+
+export interface ServiceItemTranslation {
+  locale: 'de' | 'de-ch' | 'fr' | 'it';
+  name?: string | null;
+  short_description?: string | null;
+  description?: string | null;
+  form_labels?: {
+    fields?: Record<string, {
+      label?: string | null;
+      placeholder?: string | null;
+      helpText?: string | null;
+      options?: Record<string, string>;
+    }>;
+  };
 }
 
 export interface ServiceItem {
@@ -46,6 +69,7 @@ export interface ServiceItem {
   is_active: boolean;
   category_name?: string;
   task_count?: number;
+  translations?: ServiceItemTranslation[];
 }
 
 export interface ServiceRequest {

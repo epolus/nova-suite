@@ -2052,6 +2052,18 @@
         "sortOrderInvalid": "Sort order must be a whole number.",
         "items": "Items"
       },
+      "catalogLocalization": {
+        "localesLabel": "Lingue",
+        "missingTranslation": "Questa lingua non ha ancora una traduzione.",
+        "addTranslation": "Aggiungi traduzione",
+        "translatedCopy": "Testo catalogo tradotto",
+        "copyEnglish": "Copia dall’inglese",
+        "removeLocale": "Rimuovi lingua",
+        "noFormFields": "Questo elemento non ha campi del modulo.",
+        "formCopy": "Testi del modulo di richiesta",
+        "placeholder": "Segnaposto",
+        "helpText": "Testo di aiuto"
+      },
       "fulfillmentModels": {
         "title": "Fulfillment Models",
         "description": "Reusable fulfillment for simple catalog items: group tasks, then a configuration item and asset assigned to the requester.",
@@ -4685,15 +4697,19 @@
       "searchCiSuffix": " ({class})",
       "searchUser": "Search users...",
       "searchLocation": "Search locations...",
+      "searchCostCenter": "Cerca centri di costo...",
       "noCiFound": "No CIs found",
       "noCiMatching": "No CIs matching \"{query}\"",
       "noUserFound": "No users found",
       "noUserMatching": "No users matching \"{query}\"",
       "noLocationFound": "No locations found",
       "noLocationMatching": "No locations matching \"{query}\"",
+      "noCostCenterFound": "Nessun centro di costo trovato",
+      "noCostCenterMatching": "Nessun centro di costo corrispondente a \"{query}\"",
       "searching": "Searching...",
       "loadingUsers": "Loading users...",
       "loadingLocations": "Loading locations...",
+      "loadingCostCenters": "Caricamento centri di costo...",
       "selected": "Selected: {name}"
     },
     "formBuilder": {
@@ -4708,7 +4724,8 @@
         "multiselect": "Multi-select",
         "cmdbRef": "CMDB Reference",
         "userRef": "User Reference",
-        "locationRef": "Location Reference"
+        "locationRef": "Location Reference",
+        "costCenterRef": "Riferimento centro di costo"
       },
       "addField": "Add Field",
       "editField": "Edit Field",

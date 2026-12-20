@@ -7,6 +7,7 @@ import { authenticate, getRequestClient, setTenantRLS, releaseTenantClient } fro
 import { validateBody } from '../../middleware/validate';
 import { uuidSchema } from '../../domain/schemas';
 import { z } from 'zod';
+import { localizeCartServiceItems } from '../catalog/localization';
 
 const router = Router();
 router.use(authenticate, setTenantRLS, releaseTenantClient);
@@ -39,6 +40,32 @@ function mapCartItem(row: CartItemRow) {
     priority: row.priority,
     notes: row.notes,
   };
+}
+
+async function localizeCartRows(req: Request, client: ReturnType<typeof getRequestClient>, rows: CartItemRow[]) {
+  const mapped = rows.map(mapCartItem);
+  const serviceItems = mapped
+    .map((row) => row.serviceItem)
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object');
+  const localized = await localizeCartServiceItems(
+    req,
+    client,
+    serviceItems as Array<{
+      id: string;
+      category_id: string;
+      name: string;
+      short_description: string | null;
+      description: string | null;
+      form_schema: unknown;
+      category_name?: string | null;
+    }>,
+  );
+  const byId = new Map(localized.map((item) => [item.id, item]));
+  return mapped.map((row) => {
+    const item = row.serviceItem as { id?: string } | null;
+    if (!item?.id || !byId.has(item.id)) return row;
+    return { ...row, serviceItem: byId.get(item.id) };
+  });
 }
 
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
@@ -93,7 +120,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     );
 
     res.json({
-      items: (itemsRes.rows as CartItemRow[]).map(mapCartItem),
+      items: await localizeCartRows(req, client, itemsRes.rows as CartItemRow[]),
       cartCount: summary ? Number(summary.cart_count) : 0,
       cartTotal: summary ? Number(summary.cart_total) : 0,
     });
@@ -204,7 +231,7 @@ router.post('/items', validateBody(cartItemSchema), async (req: Request, res: Re
     const summaryRow = sum.rows[0] as CartSummaryRow | undefined;
 
     res.status(201).json({
-      items: (r.rows as CartItemRow[]).map(mapCartItem),
+      items: await localizeCartRows(req, client, r.rows as CartItemRow[]),
       cartCount: Number(summaryRow?.cart_count || 0),
       cartTotal: Number(summaryRow?.cart_total || 0),
     });
@@ -318,7 +345,7 @@ router.patch('/items/:id', validateBody(z.object({
     const sumRow = sum.rows[0] as CartSummaryRow | undefined;
 
     res.json({
-      items: (itemsRes.rows as CartItemRow[]).map(mapCartItem),
+      items: await localizeCartRows(req, client, itemsRes.rows as CartItemRow[]),
       cartCount: Number(sumRow?.cart_count || 0),
       cartTotal: Number(sumRow?.cart_total || 0),
     });
@@ -393,7 +420,7 @@ router.delete('/items/:id', async (req: Request, res: Response, next: NextFuncti
       );
       const sumRow = sum.rows[0] as CartSummaryRow | undefined;
       return {
-        items: (itemsRes.rows as CartItemRow[]).map(mapCartItem),
+        items: await localizeCartRows(req, client, itemsRes.rows as CartItemRow[]),
         cartCount: Number(sumRow?.cart_count || 0),
         cartTotal: Number(sumRow?.cart_total || 0),
       };

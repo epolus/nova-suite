@@ -6,13 +6,14 @@ import type {
 } from '@nova-suite/shared/schemas';
 import { request } from '../http';
 import type { Pagination, RequestTask, RequestTaskListItem, ServiceRequest } from '../types';
+import { currentUiLocale, withUiLocale } from '../localeQuery';
 
 export const requests = {
   list: (params: Record<string, string> = {}, page = 1, limit = 20) => {
-    const qs = new URLSearchParams({ page: String(page), limit: String(limit), ...params });
+    const qs = new URLSearchParams({ page: String(page), limit: String(limit), locale: currentUiLocale(), ...params });
     return request<{ requests: ServiceRequest[]; pagination: Pagination }>(`/requests?${qs}`);
   },
-  get: (id: string) => request<ServiceRequest>(`/requests/${id}`),
+  get: (id: string) => request<ServiceRequest>(withUiLocale(`/requests/${id}`)),
   nav: (currentId: string, params: Record<string, string> = {}) => {
     const qs = new URLSearchParams({ current: currentId, ...params });
     return request<{ prev_id: string | null; next_id: string | null }>(`/requests/nav?${qs}`);

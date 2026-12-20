@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 import { search, type SearchResult } from '../api/client';
 import PageHeader from '../components/PageHeader';
 import Spinner from '../components/Spinner';
+import { useLocaleContext } from '../context/LocaleContext';
 
 const TYPE_ORDER: SearchResult['type'][] = ['incident', 'change', 'problem', 'knowledge', 'ci', 'catalog'];
 
@@ -18,6 +19,7 @@ function groupByType(items: SearchResult[]): Record<SearchResult['type'], Search
 }
 
 export default function SearchResultsPage() {
+  const { locale } = useLocaleContext();
   const tSearch = useTranslations('pages.search');
   const [searchParams] = useSearchParams();
   const q = (searchParams.get('q') || '').trim();
@@ -59,7 +61,7 @@ export default function SearchResultsPage() {
       });
 
     return () => { alive = false; };
-  }, [q, requestedType]);
+  }, [q, requestedType, locale]);
 
   const grouped = useMemo(() => groupByType(results), [results]);
   const total = results.length;

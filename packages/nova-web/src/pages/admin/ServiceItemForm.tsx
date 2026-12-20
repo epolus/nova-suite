@@ -25,6 +25,15 @@ import {
   ServiceItemRequestFormCard,
   ServiceItemSettingsCard,
 } from './ServiceItemFormSections';
+import CatalogLocaleTabs from './CatalogLocaleTabs';
+import type { CatalogEditorLocale } from './catalogEditorLocale';
+import ServiceItemTranslationEditor from './ServiceItemTranslationEditor';
+import {
+  draftsFromItem,
+  emptyItemTranslation,
+  serializeItemTranslations,
+  type ItemTranslationDraft,
+} from './catalogTranslationModel';
 
 export default function ServiceItemForm({
   item,
@@ -50,6 +59,7 @@ export default function ServiceItemForm({
   const tActions = useTranslations('common.actions');
   const tMaster = useTranslations('common.masterData');
   const tMessages = useTranslations('common.messages');
+  const tLoc = useTranslations('pages.admin.catalogLocalization');
   const dirtyRef = useRef(false);
   const isNew = !item;
   const [form, setForm] = useState<Record<string, unknown>>(() => {
@@ -58,6 +68,8 @@ export default function ServiceItemForm({
   });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [activeLocale, setActiveLocale] = useState<CatalogEditorLocale>('en');
+  const [translations, setTranslations] = useState<ItemTranslationDraft[]>(() => draftsFromItem(item?.translations));
   const [fieldErrors, setFieldErrors] = useState<ServiceItemFieldErrors>({});
   const [pictureFile, setPictureFile] = useState<File | null>(null);
   const [picturePreview, setPicturePreview] = useState<string>('');
@@ -198,6 +210,7 @@ export default function ServiceItemForm({
           ? form.fulfillment_model_id
           : null,
         is_active: form.is_active ?? true,
+        translations: serializeItemTranslations(translations),
       };
       const shortDescription = optionalText(form.short_description);
       const description = optionalText(form.description);
@@ -323,7 +336,45 @@ export default function ServiceItemForm({
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <CatalogLocaleTabs
+        activeLocale={activeLocale}
+        filledLocales={translations.map((row) => row.locale)}
+        onSelect={setActiveLocale}
+      />
+
+      {activeLocale !== 'en' && !translations.some((row) => row.locale === activeLocale) && (
+        <div className="mb-4 rounded-lg border border-dashed border-gray-300 p-4">
+          <p className="text-sm text-gray-600 mb-2">{tLoc('missingTranslation')}</p>
+          <button
+            type="button"
+            onClick={() => {
+              markDirty();
+              setTranslations([...translations, emptyItemTranslation(activeLocale)]);
+            }}
+            className="px-3 py-1.5 text-sm text-primary border border-primary/30 rounded-lg"
+          >
+            {tLoc('addTranslation')}
+          </button>
+        </div>
+      )}
+
+      {activeLocale !== 'en' && translations.some((row) => row.locale === activeLocale) && (
+        <ServiceItemTranslationEditor
+          draft={translations.find((row) => row.locale === activeLocale)!}
+          form={form}
+          onChange={(next) => {
+            markDirty();
+            setTranslations(translations.map((row) => (row.locale === next.locale ? next : row)));
+          }}
+          onRemove={() => {
+            markDirty();
+            setTranslations(translations.filter((row) => row.locale !== activeLocale));
+            setActiveLocale('en');
+          }}
+        />
+      )}
+
+      <div className={`grid grid-cols-1 lg:grid-cols-3 gap-6 ${activeLocale === 'en' ? '' : 'hidden'}`}>
         <div className="lg:col-span-2 space-y-6">
           <ServiceItemBasicCard form={form} categories={categories} fieldErrors={fieldErrors} set={set} />
           <ServiceItemPictureCard

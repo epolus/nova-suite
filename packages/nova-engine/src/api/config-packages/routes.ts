@@ -255,6 +255,13 @@ async function exportCatalogItem(
       icon: row.category_icon || 'folder',
       sort_order: row.category_sort_order,
       is_active: row.category_is_active,
+      translations: (await client.query(
+        `SELECT locale, name, description
+         FROM service_category_translations
+         WHERE tenant_id = $1 AND category_id = $2
+         ORDER BY locale`,
+        [tenantId, row.category_id],
+      )).rows,
     },
     item: {
       external_key: row.external_key,
@@ -271,6 +278,13 @@ async function exportCatalogItem(
       sla_hours: row.sla_hours || 72,
       is_active: row.is_active,
       fulfillment_model_external_key: row.fulfillment_model_external_key,
+      translations: (await client.query(
+        `SELECT locale, name, short_description, description, form_labels
+         FROM service_item_translations
+         WHERE tenant_id = $1 AND service_item_id = $2
+         ORDER BY locale`,
+        [tenantId, row.id],
+      )).rows,
       tasks: taskRes.rows.map((task) => ({
         external_key: task.external_key,
         name: task.name,

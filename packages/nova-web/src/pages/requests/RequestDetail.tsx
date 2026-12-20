@@ -16,6 +16,7 @@ import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { isFulfillerRole } from '../../utils/roles';
 import { useFieldLabel } from '@/i18n/hooks';
 import { useTranslations } from 'use-intl';
+import { useLocaleContext } from '../../context/LocaleContext';
 import { TaskCard } from './RequestTaskCard';
 import { FormFieldValue } from './ResolvedRefs';
 import { RequestDetailSidebar } from './RequestDetailSidebar';
@@ -24,6 +25,7 @@ import { RequestDetailsCard } from './RequestDetailsCard';
 export default function RequestDetail() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { locale } = useLocaleContext();
   const location = useLocation();
   const tRequests = useTranslations('pages.requests');
   const tActions = useTranslations('common.actions');
@@ -86,7 +88,7 @@ export default function RequestDetail() {
     return () => {
       cancelled = true;
     };
-  }, [id, tRequests]);
+  }, [id, tRequests, locale]);
 
   useEffect(() => {
     if (!id) return;
@@ -250,7 +252,7 @@ export default function RequestDetail() {
                   <div key={key}>
                     <dt className="text-gray-500 capitalize">{label}</dt>
                     <dd className="font-medium text-gray-900 mt-0.5">
-                      <FormFieldValue type={fieldDef?.type} value={value} />
+                      <FormFieldValue type={fieldDef?.type} value={value} optionLabels={fieldDef?.option_labels} />
                     </dd>
                   </div>
                 );

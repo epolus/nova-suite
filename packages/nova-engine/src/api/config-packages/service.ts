@@ -14,6 +14,12 @@ import {
   collectCredentialSlugsFromAutomationConfig,
   validateAndParseAutomationConfig,
 } from '../catalog/automation-config';
+import {
+  normalizeCategoryTranslations,
+  normalizeItemTranslations,
+  replaceCategoryTranslations,
+  replaceItemTranslations,
+} from '../catalog/localization';
 import { ENTITY_DEFS } from '../import/entity-defs';
 import { cancelDataSourceSchedule } from '../../temporal/workflows';
 import { enqueueDataSourceScheduleStartJob } from '../../temporal/workflow-start-queue';
@@ -860,7 +866,11 @@ async function upsertCategory(
       category.is_active,
     ],
   );
-  return row.rows[0].id;
+  const categoryId = row.rows[0].id;
+  if (category.translations) {
+    await replaceCategoryTranslations(client, categoryId, normalizeCategoryTranslations(category.translations));
+  }
+  return categoryId;
 }
 
 async function writePicture(
@@ -1013,7 +1023,11 @@ async function upsertServiceItem(
       item.is_active,
     ],
   );
-  return row.rows[0].id;
+  const itemId = row.rows[0].id;
+  if (item.translations) {
+    await replaceItemTranslations(client, itemId, normalizeItemTranslations(item.translations));
+  }
+  return itemId;
 }
 
 async function upsertCatalogTask(

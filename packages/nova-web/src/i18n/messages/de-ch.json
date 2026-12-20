@@ -2052,6 +2052,18 @@
         "sortOrderInvalid": "Sort order must be a whole number.",
         "items": "Items"
       },
+      "catalogLocalization": {
+        "localesLabel": "Sprachen",
+        "missingTranslation": "Für diese Sprache gibt es noch keine Übersetzung.",
+        "addTranslation": "Übersetzung hinzufügen",
+        "translatedCopy": "Übersetzter Katalogtext",
+        "copyEnglish": "Aus dem Englischen kopieren",
+        "removeLocale": "Sprache entfernen",
+        "noFormFields": "Dieses Element hat keine Formularfelder.",
+        "formCopy": "Texte des Anfrageformulars",
+        "placeholder": "Platzhalter",
+        "helpText": "Hilfetext"
+      },
       "fulfillmentModels": {
         "title": "Fulfillment Models",
         "description": "Reusable fulfillment for simple catalog items: group tasks, then a configuration item and asset assigned to the requester.",
@@ -4685,15 +4697,19 @@
       "searchCiSuffix": " ({class})",
       "searchUser": "Search users...",
       "searchLocation": "Search locations...",
+      "searchCostCenter": "Kostenstellen suchen...",
       "noCiFound": "No CIs found",
       "noCiMatching": "No CIs matching \"{query}\"",
       "noUserFound": "No users found",
       "noUserMatching": "No users matching \"{query}\"",
       "noLocationFound": "No locations found",
       "noLocationMatching": "No locations matching \"{query}\"",
+      "noCostCenterFound": "Keine Kostenstellen gefunden",
+      "noCostCenterMatching": "Keine Kostenstellen für \"{query}\"",
       "searching": "Searching...",
       "loadingUsers": "Loading users...",
       "loadingLocations": "Loading locations...",
+      "loadingCostCenters": "Kostenstellen werden geladen...",
       "selected": "Selected: {name}"
     },
     "formBuilder": {
@@ -4708,7 +4724,8 @@
         "multiselect": "Multi-select",
         "cmdbRef": "CMDB Reference",
         "userRef": "User Reference",
-        "locationRef": "Location Reference"
+        "locationRef": "Location Reference",
+        "costCenterRef": "Kostenstellenreferenz"
       },
       "addField": "Add Field",
       "editField": "Edit Field",
