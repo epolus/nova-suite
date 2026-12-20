@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 import type { SlaDefinition } from '../../../api/client';
 import Card from '../../../components/Card';
-import { PROCESS_COLORS, WARNING_ACTION_KEYS, BREACH_ACTION_KEYS } from './constants';
+import { PROCESS_COLORS, SLA_PROCESS_TYPES, WARNING_ACTION_KEYS, BREACH_ACTION_KEYS } from './constants';
 
 interface SlaListProps {
   definitions: SlaDefinition[];
@@ -56,8 +56,10 @@ export default function SlaList({ definitions, onEdit, onToggleActive, onDelete 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-semibold text-gray-900">{def.name}</h3>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${PROCESS_COLORS[def.process_type]}`}>
-                    {t(`processTypes.${def.process_type}` as 'processTypes.incident')}
+                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${PROCESS_COLORS[def.process_type] || 'bg-gray-100 text-gray-700'}`}>
+                    {SLA_PROCESS_TYPES.includes(def.process_type)
+                      ? t(`processTypes.${def.process_type}` as 'processTypes.incident')
+                      : def.process_type}
                   </span>
                   {!def.is_active && (
                     <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">{tStates('inactive')}</span>

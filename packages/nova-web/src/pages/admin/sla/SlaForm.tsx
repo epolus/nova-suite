@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import type { IncidentCategory, SlaDefinition, ServiceListItem } from '../../../api/client';
 import Card from '../../../components/Card';
 import ActionCheckboxes from './ActionCheckboxes';
+import { SLA_PROCESS_TYPES } from './constants';
 
 interface SlaFormProps {
   form: Partial<SlaDefinition>;
@@ -25,11 +26,10 @@ export default function SlaForm({ form, setForm, creating, saving, services, cat
   const tUrgency = useTranslations('urgency');
 
   const processTypes = useMemo(
-    () => [
-      { value: 'incident', label: t('processTypes.incident') },
-      { value: 'request', label: t('processTypes.request') },
-      { value: 'task', label: t('processTypes.task') },
-    ],
+    () => SLA_PROCESS_TYPES.map((value) => ({
+      value,
+      label: t(`processTypes.${value}` as 'processTypes.incident'),
+    })),
     [t],
   );
 

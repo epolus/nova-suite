@@ -5,7 +5,7 @@ import { admin as adminApi, incidents as incidentsApi } from '../../api/client';
 import type { IncidentCategory, SlaDefinition, ServiceListItem } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
-import { EMPTY_FORM } from './sla/constants';
+import { EMPTY_FORM, SLA_PROCESS_TYPES } from './sla/constants';
 import SlaForm from './sla/SlaForm';
 import SlaList from './sla/SlaList';
 
@@ -13,11 +13,10 @@ export default function SlaConfigPage() {
   const t = useTranslations('pages.admin.slaConfig');
 
   const processTypes = useMemo(
-    () => [
-      { value: 'incident', label: t('processTypes.incident') },
-      { value: 'request', label: t('processTypes.request') },
-      { value: 'task', label: t('processTypes.task') },
-    ],
+    () => SLA_PROCESS_TYPES.map((value) => ({
+      value,
+      label: t(`processTypes.${value}` as 'processTypes.incident'),
+    })),
     [t],
   );
 
