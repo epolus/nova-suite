@@ -42,7 +42,7 @@ export default function DynamicFormField({ field, value, onChange }: Props) {
       ) : field.type === 'select' ? (
         <select id={fieldControl.id} name={fieldControl.name} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass}>
           <option value="">{field.placeholder || t('select')}</option>
-          {field.options?.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+          {field.options?.map((opt) => <option key={opt} value={opt}>{field.option_labels?.[opt] || opt}</option>)}
         </select>
       ) : field.type === 'multiselect' ? (
         <select
@@ -53,7 +53,7 @@ export default function DynamicFormField({ field, value, onChange }: Props) {
           className={inputClass}
           multiple
         >
-          {field.options?.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+          {field.options?.map((opt) => <option key={opt} value={opt}>{field.option_labels?.[opt] || opt}</option>)}
         </select>
       ) : field.type === 'number' ? (
         <input

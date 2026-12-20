@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { useDialogFocus } from '../../../hooks/useDialogFocus';
 import type { FieldDef } from './types';
@@ -17,6 +17,7 @@ interface FormModalProps<T extends { id: string; is_active: boolean }> {
   onSaved: () => void;
   onAfterMutate?: () => void;
   entityLabel: string;
+  formExtra?: (item: T | null) => ReactNode;
 }
 
 export default function MasterDataFormModal<T extends { id: string; is_active: boolean }>({
@@ -32,6 +33,7 @@ export default function MasterDataFormModal<T extends { id: string; is_active: b
   onSaved,
   onAfterMutate,
   entityLabel,
+  formExtra,
 }: FormModalProps<T>) {
   const tMaster = useTranslations('common.masterData');
   const tActions = useTranslations('common.actions');
@@ -185,6 +187,7 @@ export default function MasterDataFormModal<T extends { id: string; is_active: b
                 </label>
               </div>
             )}
+            {formExtra?.(item)}
           </div>
 
           <div className="sticky bottom-0 bg-gray-50 border-t border-gray-100 px-6 py-4 rounded-b-2xl flex items-center justify-end gap-3">

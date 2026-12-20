@@ -3,10 +3,12 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import type { ServiceItem, CartItem } from '../api/client';
 import { cart as cartApi } from '../api/client';
 import { useAuth } from './AuthContext';
+import { useLocaleContext } from './LocaleContext';
 import { CartContext } from './CartContext';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const { locale } = useLocaleContext();
   const [items, setItems] = useState<CartItem[]>([]);
   const [cartCount, setCartCount] = useState(0);
   const [cartTotal, setCartTotal] = useState(0);
@@ -40,7 +42,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setCartTotal(0);
       });
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user, locale]);
 
   const addItem = useCallback(
     (

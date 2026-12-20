@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslations } from 'use-intl';
 import PageHeader from '../../components/PageHeader';
@@ -28,6 +28,8 @@ interface MasterDataPageProps<T extends { id: string; is_active: boolean }> {
   getDefaults: (item: T | null) => Record<string, string>;
   searchFilter: (item: T, query: string) => boolean;
   onAfterMutate?: () => void;
+  formExtra?: (item: T | null) => ReactNode;
+  extraPayload?: () => Record<string, unknown>;
 }
 
 export default function MasterDataPage<T extends { id: string; is_active: boolean }>({
@@ -44,6 +46,8 @@ export default function MasterDataPage<T extends { id: string; is_active: boolea
   getDefaults,
   searchFilter,
   onAfterMutate,
+  formExtra,
+  extraPayload,
 }: MasterDataPageProps<T>) {
   const navigate = useNavigate();
   const tMaster = useTranslations('common.masterData');
@@ -278,8 +282,9 @@ export default function MasterDataPage<T extends { id: string; is_active: boolea
           item={modalItem === 'new' ? null : modalItem}
           fields={fields}
           getDefaults={getDefaults}
-          createItem={createItem}
-          updateItem={updateItem}
+          createItem={(data) => createItem({ ...data, ...(extraPayload?.() || {}) })}
+          updateItem={(id, data) => updateItem(id, { ...data, ...(extraPayload?.() || {}) })}
+          formExtra={formExtra}
           onNavigate={handleNavigate}
           prevItemId={navInfo.prev}
           nextItemId={navInfo.next}

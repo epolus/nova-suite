@@ -6,6 +6,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { authenticate, setTenantRLS, releaseTenantClient, getRequestClient } from '../../middleware/auth';
 import { countPendingApprovals } from './pending';
+import { loadItemTranslations, resolveCatalogRequestLocale } from '../catalog/localization';
+import { resolveCatalogText } from '@nova-suite/shared';
 
 const router = Router();
 router.use(authenticate, setTenantRLS, releaseTenantClient);
@@ -37,6 +39,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         c.id::text            AS entity_id,
         c.number              AS entity_number,
         c.title               AS entity_title,
+        NULL::text            AS service_item_id,
         ca.created_at
       FROM change_approvals ca
       JOIN changes c ON c.id = ca.change_id
@@ -55,6 +58,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         c.id::text,
         c.number,
         c.title,
+        NULL::text,
         ca.created_at
       FROM change_approvals ca
       JOIN changes c ON c.id = ca.change_id
@@ -77,6 +81,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         ka.id::text,
         ka.number,
         ka.title,
+        NULL::text,
         ka.created_at
       FROM kb_article_approvals kaa
       JOIN knowledge_articles ka ON ka.id = kaa.article_id
@@ -103,6 +108,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         r.id::text AS entity_id,
         r.number AS entity_number,
         COALESCE(si.name, rt.name, 'Request approval') AS entity_title,
+        si.id::text AS service_item_id,
         rt.created_at
       FROM request_tasks rt
       JOIN requests r ON r.id = rt.request_id
@@ -123,6 +129,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         r.id::text AS entity_id,
         r.number AS entity_number,
         COALESCE(si.name, rt.name, 'Request approval') AS entity_title,
+        si.id::text AS service_item_id,
         rt.created_at
       FROM request_tasks rt
       JOIN requests r ON r.id = rt.request_id
@@ -147,6 +154,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         r.id::text AS entity_id,
         r.number AS entity_number,
         COALESCE(si.name, rt.name, 'Request approval') AS entity_title,
+        si.id::text AS service_item_id,
         rt.created_at
       FROM request_tasks rt
       JOIN requests r ON r.id = rt.request_id
@@ -164,7 +172,26 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
 
       ORDER BY created_at ASC
     `);
-    res.json({ approvals: result.rows });
+    const locale = await resolveCatalogRequestLocale(req, client);
+    const itemIds = [...new Set(
+      result.rows
+        .map((row: { service_item_id?: string | null }) => row.service_item_id)
+        .filter((id: string | null | undefined): id is string => Boolean(id)),
+    )];
+    const translations = await loadItemTranslations(client, itemIds);
+    const approvals = result.rows.map((row: { entity_type?: string; entity_title: string; service_item_id?: string | null }) => {
+      if (!row.service_item_id) return row;
+      return {
+        ...row,
+        entity_title: resolveCatalogText(
+          row.entity_title,
+          translations.get(row.service_item_id) || [],
+          locale,
+          'name',
+        ) || row.entity_title,
+      };
+    });
+    res.json({ approvals });
   } catch (err) {
     next(err);
   }

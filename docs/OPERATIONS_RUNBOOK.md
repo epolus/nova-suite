@@ -14,7 +14,7 @@ This runbook covers production backup/restore and secret rotation validation for
 `nova-migrate` is a one-shot Compose service. It connects as `POSTGRES_USER` (`nova_app`) and applies pending files from `infra/postgres/migrations/`. API and worker must not run DDL.
 
 - Engine and worker wait until this job exits 0 (`service_completed_successfully`).
-- Expected schema is `DB_SCHEMA_VERSION` (currently `v00.01.62`). `DB_MIN_SCHEMA_VERSION` (default `v00.01.53`) is the oldest schema accepted during a rolling upgrade.
+- Expected schema is `DB_SCHEMA_VERSION` (currently `v00.01.63`). `DB_MIN_SCHEMA_VERSION` (default `v00.01.53`) is the oldest schema accepted during a rolling upgrade.
 - Temporal uses `TEMPORAL_DB_USER` rather than the bootstrap superuser. The `temporal-role` service creates that role before Temporal starts.
 - A missing `schema_migrations` table is a hard failure, not a repair case.
 

@@ -366,6 +366,7 @@ nova-suite/
 │   ├── screenshots/              # Product screenshots (README + Docker Hub)
 │   ├── ARCHITECTURE.md
 │   ├── AI_ASSISTANT.md
+│   ├── CATALOG_LOCALIZATION.md
 │   ├── CATALOG_TASK_AUTOMATION.md
 │   ├── ENVIRONMENT.md
 │   ├── EVENT_MANAGEMENT.md
@@ -447,6 +448,7 @@ All endpoints are prefixed with `/api`. Full interactive documentation is availa
 - [docs/HIGH_AVAILABILITY.md](docs/HIGH_AVAILABILITY.md) — HA deployment
 - [docs/UPGRADE_STRATEGY.md](docs/UPGRADE_STRATEGY.md) — Zero-downtime upgrades
 - [docs/CATALOG_TASK_AUTOMATION.md](docs/CATALOG_TASK_AUTOMATION.md) — Catalog task HTTP automation (`automation_config`)
+- [docs/CATALOG_LOCALIZATION.md](docs/CATALOG_LOCALIZATION.md) — Catalog category, item, and request-form translations
 
 ## Development
 

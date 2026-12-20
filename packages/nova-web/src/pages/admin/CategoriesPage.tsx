@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useTranslations } from 'use-intl';
-import { catalog, type Category } from '../../api/client';
+import { catalog, type Category, type CategoryTranslation } from '../../api/client';
 import { CatalogItemIcon } from './catalogItemIcons';
 import { isCatalogItemIcon } from './catalogItemIconSet';
 import MasterDataPage, { type ColumnDef, type FieldDef } from './MasterDataPage';
+import CategoryTranslationEditor from './CategoryTranslationEditor';
 
 function categoryPayload(data: Record<string, unknown>, invalidSortOrder: string) {
   const description = String(data.description ?? '').trim();
@@ -23,6 +24,10 @@ export default function CategoriesPage() {
   const t = useTranslations('pages.admin.categories');
   const tFields = useTranslations('common.fields');
   const tTable = useTranslations('common.table');
+  const translationsRef = useRef<CategoryTranslation[]>([]);
+  const onTranslationsChange = useCallback((translations: CategoryTranslation[]) => {
+    translationsRef.current = translations;
+  }, []);
 
   const columns = useMemo((): ColumnDef<Category>[] => [
     {
@@ -100,6 +105,7 @@ export default function CategoriesPage() {
           ...(payload.description ? { description: payload.description } : {}),
           icon: payload.icon,
           sort_order: payload.sort_order,
+          translations: translationsRef.current,
         });
       }}
       updateItem={(id, data) => {
@@ -107,8 +113,18 @@ export default function CategoriesPage() {
         return catalog.updateCategory(id, {
           ...payload,
           is_active: Boolean(data.is_active),
+          translations: translationsRef.current,
         });
       }}
+      formExtra={(item) => (
+        <CategoryTranslationEditor
+          key={item?.id || 'new'}
+          category={item}
+          englishName={item?.name || ''}
+          englishDescription={item?.description || ''}
+          onChange={onTranslationsChange}
+        />
+      )}
       getDefaults={(item) => ({
         name: item?.name ?? '',
         description: item?.description ?? '',

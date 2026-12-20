@@ -8,7 +8,7 @@ import crypto from 'crypto';
 import { db } from '../../data/db';
 import { authenticate, requireRole, getRequestClient, setTenantRLS, releaseTenantClient } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
-import { createCategorySchema, createServiceItemSchema, updateCategorySchema } from '../../domain/schemas';
+import { createCategorySchema, createServiceItemSchema, updateCategorySchema, updateServiceItemSchema } from '../../domain/schemas';
 import { NotFound, BadRequest, AppError } from '../../middleware/errorHandler';
 import { config } from '../../config';
 import {
@@ -25,6 +25,16 @@ import {
 import { assertItemHasNoFulfillmentModel, assertServiceItemFulfillment } from './item-fulfillment';
 import fulfillmentModelRoutes from './fulfillment-model-routes';
 import { requireAutomationSharedKey } from '../../middleware/automation-key';
+import {
+  loadCategoryTranslations,
+  loadItemTranslations,
+  localizeCatalogCategories,
+  localizeCatalogItems,
+  normalizeCategoryTranslations,
+  normalizeItemTranslations,
+  replaceCategoryTranslations,
+  replaceItemTranslations,
+} from './localization';
 
 const router = Router();
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
@@ -376,7 +386,8 @@ router.get('/categories', async (req: Request, res: Response, next: NextFunction
        ${includeInactive ? '' : 'WHERE sc.is_active = true'}
        ORDER BY sc.sort_order, sc.name`,
     );
-    res.json({ categories: result.rows });
+    const categories = await localizeCatalogCategories(req, client, result.rows, includeInactive);
+    res.json({ categories });
   } catch (err) {
     next(err);
   }
@@ -403,13 +414,18 @@ router.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const client = getRequestClient(req);
-      const { name, description, icon, sort_order } = req.body;
+      const { name, description, icon, sort_order, translations } = req.body;
       const result = await client.query(
         `INSERT INTO service_categories (tenant_id, name, description, icon, sort_order)
          VALUES (current_tenant_id(), $1, $2, $3, $4) RETURNING *`,
         [name, description || null, icon || 'folder', sort_order || 0],
       );
-      res.status(201).json(result.rows[0]);
+      const category = result.rows[0];
+      if (translations !== undefined) {
+        await replaceCategoryTranslations(client, category.id, normalizeCategoryTranslations(translations));
+      }
+      const stored = await loadCategoryTranslations(client, [category.id]);
+      res.status(201).json({ ...category, translations: stored.get(category.id) || [] });
     } catch (err) {
       next(err);
     }
@@ -424,7 +440,7 @@ router.patch(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const client = getRequestClient(req);
-      const { name, description, icon, sort_order, is_active } = req.body;
+      const { name, description, icon, sort_order, is_active, translations } = req.body;
       const sets: string[] = [];
       const vals: unknown[] = [];
       let i = 1;
@@ -433,22 +449,38 @@ router.patch(
       if (icon !== undefined) { sets.push(`icon = $${i++}`); vals.push(icon || 'folder'); }
       if (sort_order !== undefined) { sets.push(`sort_order = $${i++}`); vals.push(sort_order); }
       if (is_active !== undefined) { sets.push(`is_active = $${i++}`); vals.push(is_active); }
-      if (sets.length === 0) {
+      if (sets.length === 0 && translations === undefined) {
         const current = await client.query(
           'SELECT * FROM service_categories WHERE id = $1',
           [req.params.id],
         );
         if (!current.rows[0]) throw NotFound('Category not found');
-        res.json(current.rows[0]);
+        const stored = await loadCategoryTranslations(client, [current.rows[0].id]);
+        res.json({ ...current.rows[0], translations: stored.get(current.rows[0].id) || [] });
         return;
       }
-      vals.push(req.params.id);
-      const result = await client.query(
-        `UPDATE service_categories SET ${sets.join(', ')} WHERE id = $${i} RETURNING *`,
-        vals,
-      );
-      if (!result.rows[0]) throw NotFound('Category not found');
-      res.json(result.rows[0]);
+      let category = null as Record<string, unknown> | null;
+      if (sets.length > 0) {
+        vals.push(req.params.id);
+        const result = await client.query(
+          `UPDATE service_categories SET ${sets.join(', ')} WHERE id = $${i} RETURNING *`,
+          vals,
+        );
+        if (!result.rows[0]) throw NotFound('Category not found');
+        category = result.rows[0];
+      } else {
+        const current = await client.query(
+          'SELECT * FROM service_categories WHERE id = $1',
+          [req.params.id],
+        );
+        if (!current.rows[0]) throw NotFound('Category not found');
+        category = current.rows[0];
+      }
+      if (translations !== undefined) {
+        await replaceCategoryTranslations(client, String(category!.id), normalizeCategoryTranslations(translations));
+      }
+      const stored = await loadCategoryTranslations(client, [String(category!.id)]);
+      res.json({ ...category, translations: stored.get(String(category!.id)) || [] });
     } catch (err) {
       next(err);
     }
@@ -484,7 +516,8 @@ router.get('/items', async (req: Request, res: Response, next: NextFunction) => 
     sql += ' ORDER BY sc.sort_order, si.name';
 
     const result = await client.query(sql, params);
-    res.json({ items: result.rows });
+    const items = await localizeCatalogItems(req, client, result.rows, includeInactive);
+    res.json({ items });
   } catch (err) {
     next(err);
   }
@@ -502,7 +535,9 @@ router.get('/items/:id', async (req: Request, res: Response, next: NextFunction)
       [req.params.id],
     );
     if (result.rows.length === 0) throw NotFound('Service item not found');
-    res.json(result.rows[0]);
+    const designer = canManageCatalog(req) && req.query.include_translations === 'true';
+    const [item] = await localizeCatalogItems(req, client, result.rows, designer);
+    res.json(item);
   } catch (err) {
     next(err);
   }
@@ -519,7 +554,7 @@ router.post(
       const {
         category_id, name, short_description, description,
           icon, price, custom_attributes, form_schema, approval_required, sla_hours,
-        fulfillment_model_id, creates_incident, incident_template_id,
+        fulfillment_model_id, creates_incident, incident_template_id, translations,
       } = req.body;
 
       await assertServiceItemFulfillment({
@@ -544,7 +579,12 @@ router.post(
           Boolean(creates_incident), incident_template_id || null,
         ],
       );
-      res.status(201).json(result.rows[0]);
+      const created = result.rows[0];
+      if (translations !== undefined) {
+        await replaceItemTranslations(client, created.id, normalizeItemTranslations(translations));
+      }
+      const stored = await loadItemTranslations(client, [created.id]);
+      res.status(201).json({ ...created, translations: stored.get(created.id) || [] });
     } catch (err) {
       next(err);
     }
@@ -555,13 +595,14 @@ router.post(
 router.put(
   '/items/:id',
   requireRole('admin', 'catalog_designer'),
+  validateBody(updateServiceItemSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const client = getRequestClient(req);
       const {
         category_id, name, short_description, description,
         icon, price, custom_attributes, form_schema, approval_required, sla_hours, is_active,
-        creates_incident, incident_template_id,
+        creates_incident, incident_template_id, translations,
       } = req.body;
       const modelProvided = Object.prototype.hasOwnProperty.call(req.body, 'fulfillment_model_id');
       const existing = await client.query(
@@ -624,7 +665,12 @@ router.put(
         ],
       );
       if (result.rows.length === 0) throw NotFound('Service item not found');
-      res.json(result.rows[0]);
+      const updated = result.rows[0];
+      if (translations !== undefined) {
+        await replaceItemTranslations(client, updated.id, normalizeItemTranslations(translations));
+      }
+      const stored = await loadItemTranslations(client, [updated.id]);
+      res.json({ ...updated, translations: stored.get(updated.id) || [] });
     } catch (err) {
       next(err);
     }
@@ -670,7 +716,8 @@ router.post(
         [storageKey, itemId],
       );
       if (result.rows.length === 0) throw NotFound('Service item not found');
-      res.json(result.rows[0]);
+      const stored = await loadItemTranslations(client, [result.rows[0].id]);
+      res.json({ ...result.rows[0], translations: stored.get(result.rows[0].id) || [] });
     } catch (err) {
       if (err instanceof UnsafeUploadPathError) {
         next(BadRequest(err.message));

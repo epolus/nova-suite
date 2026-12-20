@@ -13,6 +13,7 @@ import {
   hasReportingViewRole,
 } from '../utils/roles';
 import { useAiAssistant } from './ai/aiAssistantContext';
+import { useLocaleContext } from '../context/LocaleContext';
 import { AppIcon } from './globalSearchIcons';
 import GlobalSearchPanel from './GlobalSearchPanel';
 import {
@@ -41,6 +42,7 @@ export default function GlobalSearch() {
   const t = useTranslations('components.globalSearch');
   const assistant = useAiAssistant();
   const { user } = useAuth();
+  const { locale } = useLocaleContext();
   const navigate = useNavigate();
   const roles = user?.roles;
 
@@ -178,7 +180,21 @@ export default function GlobalSearch() {
         setLoading(false);
       }
     }
-  }, []);
+  }, [locale]);
+
+  const localeSearchRef = useRef(locale);
+  useEffect(() => {
+    if (localeSearchRef.current === locale) return;
+    localeSearchRef.current = locale;
+    if (!open || !query.trim()) return;
+    const parsedQuery = parseCmd(query);
+    if (parsedQuery !== null) {
+      const cmd = commands.find((entry) => entry.name === parsedQuery.cmd) ?? null;
+      if (cmd && parsedQuery.hasSpace && cmd.type) void doSearch(parsedQuery.term, cmd.type);
+      return;
+    }
+    void doSearch(query);
+  }, [locale, open, query, doSearch, commands]);
 
   const handleQueryChange = (q: string) => {
     setQuery(q);

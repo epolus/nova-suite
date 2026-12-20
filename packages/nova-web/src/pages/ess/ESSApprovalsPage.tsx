@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { useTranslations, useMessages } from 'use-intl';
 import { approvals as approvalsApi, type PendingApproval } from '../../api/client';
 import { apiFetch } from '../../api/http';
+import { useLocaleContext } from '../../context/LocaleContext';
 
 function hasNestedKey(messages: unknown, path: string): boolean {
   const parts = path.split('.');
@@ -87,6 +88,7 @@ export default function ESSApprovalsPage() {
   const tActions = useTranslations('common.actions');
   const messages = useMessages();
   const navigate = useNavigate();
+  const { locale } = useLocaleContext();
   const [items, setItems] = useState<PendingApproval[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<{ item: PendingApproval; action: 'approved' | 'rejected' } | null>(null);
@@ -138,7 +140,7 @@ export default function ESSApprovalsPage() {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [locale]);
 
   const handleDecision = async (notes: string) => {
     if (!modal) return;

@@ -70,7 +70,7 @@ export default function ServiceItemsPage() {
     let cancelled = false;
     Promise.all([
       catalog.allItems(),
-      catalog.categories(),
+      catalog.categories({ includeInactive: true }),
     ]).then(([itemsRes, catsRes]) => {
       if (cancelled) return;
       setItems(itemsRes.items);

@@ -18,6 +18,13 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { authenticate, setTenantRLS, releaseTenantClient, getRequestClient } from '../../middleware/auth';
 import { db } from '../../data/db';
 import { isFulfillerRole } from '../roles';
+import {
+  loadCategoryTranslations,
+  loadItemTranslations,
+  overlayCategory,
+  resolveCatalogRequestLocale,
+} from '../catalog/localization';
+import { resolveCatalogText } from '@nova-suite/shared';
 
 const router = Router();
 router.use(authenticate, setTenantRLS, releaseTenantClient);
@@ -243,6 +250,24 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
               OR si.name % $1
               OR si.short_description % $1
               OR sc.name % $1
+              OR EXISTS (
+                SELECT 1 FROM service_item_translations sit
+                WHERE sit.service_item_id = si.id
+                  AND (
+                    sit.name ILIKE '%' || $5 || '%' ESCAPE '\\'
+                    OR sit.short_description ILIKE '%' || $5 || '%' ESCAPE '\\'
+                    OR sit.name % $1
+                    OR sit.short_description % $1
+                  )
+              )
+              OR EXISTS (
+                SELECT 1 FROM service_category_translations sct
+                WHERE sct.category_id = sc.id
+                  AND (
+                    sct.name ILIKE '%' || $5 || '%' ESCAPE '\\'
+                    OR sct.name % $1
+                  )
+              )
             )
             AND si.is_active = true
             AND sc.is_active = true
@@ -260,7 +285,43 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
       { readOnly: true },
     );
 
-    res.json({ results: result.rows });
+    const locale = await resolveCatalogRequestLocale(req, client);
+    const catalogRows = result.rows.filter((row: { type: string }) => row.type === 'catalog');
+    const itemIds = catalogRows.map((row: { id: string }) => row.id);
+    const itemTranslations = await loadItemTranslations(client, itemIds);
+    const itemCategories = itemIds.length === 0
+      ? { rows: [] as Array<{ id: string; category_id: string; name: string; short_description: string | null; category_name: string }> }
+      : await client.query<{ id: string; category_id: string; name: string; short_description: string | null; category_name: string }>(
+        `SELECT si.id, si.category_id, si.name, si.short_description, sc.name AS category_name
+         FROM service_items si
+         JOIN service_categories sc ON sc.id = si.category_id
+         WHERE si.id = ANY($1::uuid[])`,
+        [itemIds],
+      );
+    const categoryTranslations = await loadCategoryTranslations(
+      client,
+      [...new Set(itemCategories.rows.map((row) => row.category_id))],
+    );
+    const itemsById = new Map(itemCategories.rows.map((row) => [row.id, row]));
+    const results = result.rows.map((row: { type: string; id: string; title: string; subtitle: string | null }) => {
+      if (row.type !== 'catalog') return row;
+      const item = itemsById.get(row.id);
+      if (!item) return row;
+      const translations = itemTranslations.get(item.id) || [];
+      const category = overlayCategory(
+        { id: item.category_id, name: item.category_name, description: null },
+        categoryTranslations.get(item.category_id) || [],
+        locale,
+      );
+      const name = resolveCatalogText(item.name, translations, locale, 'name') || item.name;
+      const shortDescription = resolveCatalogText(item.short_description, translations, locale, 'short_description');
+      return {
+        ...row,
+        title: name,
+        subtitle: [category.name, shortDescription].filter(Boolean).join(' · ') || category.name,
+      };
+    });
+    res.json({ results });
   } catch (err) {
     next(err);
   }

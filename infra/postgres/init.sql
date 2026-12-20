@@ -528,6 +528,46 @@ CREATE UNIQUE INDEX uq_service_items_tenant_external_key ON service_items(tenant
 CREATE INDEX idx_service_items_custom_attributes_gin ON service_items USING gin (custom_attributes);
 CREATE INDEX idx_service_items_form_schema_gin ON service_items USING gin (form_schema);
 
+CREATE TABLE service_category_translations (
+  id          uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  category_id uuid NOT NULL REFERENCES service_categories(id) ON DELETE CASCADE,
+  locale      text NOT NULL,
+  name        text,
+  description text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT service_category_translations_locale_check
+    CHECK (locale IN ('de', 'de-ch', 'fr', 'it')),
+  UNIQUE (tenant_id, category_id, locale)
+);
+CREATE INDEX idx_service_category_translations_lookup
+  ON service_category_translations(tenant_id, category_id, locale);
+CREATE TRIGGER trg_service_category_translations_updated_at
+  BEFORE UPDATE ON service_category_translations
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TABLE service_item_translations (
+  id                uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id         uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  service_item_id   uuid NOT NULL REFERENCES service_items(id) ON DELETE CASCADE,
+  locale            text NOT NULL,
+  name              text,
+  short_description text,
+  description       text,
+  form_labels       jsonb NOT NULL DEFAULT '{"fields": {}}'::jsonb,
+  created_at        timestamptz NOT NULL DEFAULT now(),
+  updated_at        timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT service_item_translations_locale_check
+    CHECK (locale IN ('de', 'de-ch', 'fr', 'it')),
+  UNIQUE (tenant_id, service_item_id, locale)
+);
+CREATE INDEX idx_service_item_translations_lookup
+  ON service_item_translations(tenant_id, service_item_id, locale);
+CREATE TRIGGER trg_service_item_translations_updated_at
+  BEFORE UPDATE ON service_item_translations
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
 -- ============================================================
 -- CARTS
 -- ============================================================
@@ -1296,7 +1336,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.59', 'ai_triage_category_id'),
   ('v00.01.60', 'notification_locale_and_email_footers'),
   ('v00.01.61', 'notification_locale_preference_read'),
-  ('v00.01.62', 'service_health');
+  ('v00.01.62', 'service_health'),
+  ('v00.01.63', 'catalog_localization');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -5473,6 +5514,12 @@ CREATE INDEX IF NOT EXISTS idx_audit_events_tenant_entity ON audit_events(tenant
 CREATE INDEX IF NOT EXISTS idx_service_items_name_trgm ON service_items USING gin (name gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_service_items_short_desc_trgm ON service_items USING gin (short_description gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_service_categories_name_trgm ON service_categories USING gin (name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_service_category_translations_name_trgm
+  ON service_category_translations USING gin (name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_service_item_translations_name_trgm
+  ON service_item_translations USING gin (name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_service_item_translations_short_desc_trgm
+  ON service_item_translations USING gin (short_description gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_workflow_start_jobs_dispatch_ready
   ON workflow_start_jobs(status, next_attempt_at)
   WHERE status IN ('pending', 'processing');

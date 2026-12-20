@@ -2052,6 +2052,18 @@
         "sortOrderInvalid": "Sort order must be a whole number.",
         "items": "Items"
       },
+      "catalogLocalization": {
+        "localesLabel": "Sprachen",
+        "missingTranslation": "Für diese Sprache gibt es noch keine Übersetzung.",
+        "addTranslation": "Übersetzung hinzufügen",
+        "translatedCopy": "Übersetzter Katalogtext",
+        "copyEnglish": "Aus dem Englischen kopieren",
+        "removeLocale": "Sprache entfernen",
+        "noFormFields": "Dieses Element hat keine Formularfelder.",
+        "formCopy": "Texte des Anfrageformulars",
+        "placeholder": "Platzhalter",
+        "helpText": "Hilfetext"
+      },
       "fulfillmentModels": {
         "title": "Fulfillment Models",
         "description": "Reusable fulfillment for simple catalog items: group tasks, then a configuration item and asset assigned to the requester.",
