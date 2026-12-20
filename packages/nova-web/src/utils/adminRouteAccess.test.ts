@@ -23,7 +23,7 @@ describe('canAccessAdminRoute', () => {
 
   it('allows configuration managers on CI classes', () => {
     expect(canAccessAdminRoute('/admin/ci-classes', ['configuration_manager'])).toBe(true);
-    expect(canAccessAdminRoute('/admin/ci-classes', ['fulfiller'])).toBe(true);
+    expect(canAccessAdminRoute('/admin/ci-classes', ['fulfiller'])).toBe(false);
     expect(canAccessAdminRoute('/admin/ci-classes', ['user'])).toBe(false);
   });
 

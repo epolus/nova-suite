@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 // ─── Nova Suite – Admin Routes ───
 // Thin composition of admin sub-routers. All routes are admin-only except the
-// broader-role GET /assignment-groups, which is mounted before the admin gate.
+// broader-role GET /assignment-groups and GET /locations, mounted before the admin gate.
 
 import { Router, Request, Response, NextFunction } from 'express';
 import { db } from '../../data/db';
@@ -11,7 +11,7 @@ import { getClientIp } from '../../middleware/client-ip';
 import { logger } from '../../logger';
 import usersRouter from './users';
 import rbacRouter from './rbac';
-import orgRouter from './org';
+import orgRouter, { locationsReadRouter } from './org';
 import assignmentGroupsRouter, { assignmentGroupsReadRouter } from './assignment-groups';
 import processesRouter from './processes';
 import servicesRouter from './services';
@@ -25,9 +25,9 @@ import opsRouter from './ops';
 
 const router = Router();
 
-// Read-only for admin + fulfiller (used by assignment pickers and task flows).
-// Must stay BEFORE the admin-only middleware below.
+// Read-only pickers for operational roles. Must stay BEFORE the admin-only middleware.
 router.use(assignmentGroupsReadRouter);
+router.use(locationsReadRouter);
 
 // All other admin routes require authentication + admin role
 router.use(authenticate, requireRole('admin'), setTenantRLS, releaseTenantClient);

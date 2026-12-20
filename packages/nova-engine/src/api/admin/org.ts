@@ -3,9 +3,26 @@
 
 import { Router, Request, Response, NextFunction } from 'express';
 import { db } from '../../data/db';
+import { authenticate, requireRole, setTenantRLS, releaseTenantClient } from '../../middleware/auth';
 import { AppError } from '../../middleware/errorHandler';
 
 const router = Router();
+const locationsReadRouter = Router();
+
+async function listLocationsForTenant(tenantId: string) {
+  return db.getMany(
+    `SELECT l.id, l.name, l.code, l.source, l.country, l.state, l.city, l.zip, l.street,
+            l.parent_location_id, l.company_id, l.description, l.is_active, l.created_at, l.updated_at,
+            pl.name AS parent_location_name,
+            c.name AS company_name
+     FROM locations l
+     LEFT JOIN locations pl ON pl.id = l.parent_location_id
+     LEFT JOIN companies c ON c.id = l.company_id
+     WHERE l.tenant_id = $1
+     ORDER BY l.name`,
+    [tenantId],
+  );
+}
 
 // ════════════════════════════════════════════
 // DEPARTMENTS
@@ -281,24 +298,21 @@ router.patch('/companies/:id', async (req: Request, res: Response, next: NextFun
 // LOCATIONS
 // ════════════════════════════════════════════
 
-router.get('/locations', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const tenantId = req.user!.tenant_id;
-    const rows = await db.getMany(
-      `SELECT l.id, l.name, l.code, l.source, l.country, l.state, l.city, l.zip, l.street,
-              l.parent_location_id, l.company_id, l.description, l.is_active, l.created_at, l.updated_at,
-              pl.name AS parent_location_name,
-              c.name AS company_name
-       FROM locations l
-       LEFT JOIN locations pl ON pl.id = l.parent_location_id
-       LEFT JOIN companies c ON c.id = l.company_id
-       WHERE l.tenant_id = $1
-       ORDER BY l.name`,
-      [tenantId],
-    );
-    res.json({ locations: rows });
-  } catch (err) { next(err); }
-});
+// Read-only for roles that pick a location on CI and similar forms.
+// Mounted by admin/routes.ts BEFORE the admin-only middleware.
+locationsReadRouter.get(
+  '/locations',
+  authenticate,
+  requireRole('admin', 'fulfiller', 'configuration_manager'),
+  setTenantRLS,
+  releaseTenantClient,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const rows = await listLocationsForTenant(req.user!.tenant_id);
+      res.json({ locations: rows });
+    } catch (err) { next(err); }
+  },
+);
 
 router.post('/locations', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -354,4 +368,5 @@ router.patch('/locations/:id', async (req: Request, res: Response, next: NextFun
   } catch (err) { next(err); }
 });
 
+export { locationsReadRouter };
 export default router;

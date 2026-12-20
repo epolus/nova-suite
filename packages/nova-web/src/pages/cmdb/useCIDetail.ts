@@ -4,7 +4,7 @@ import { useParams, useLocation } from 'react-router';
 import { cmdb, auth, admin, problems, incidents, assets } from '../../api/client';
 import type { CI, CIClass, CIRelationship, CIHistoryEntry, ImpactedCI, Problem, Incident, Asset } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { hasConfigurationRole } from '../../utils/roles';
+import { canManageConfigurationItems } from '../../utils/roles';
 import { useTranslations } from 'use-intl';
 import { resolveClassAttrs } from './cmdbHelpers';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -26,7 +26,7 @@ export function useCIDetail() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const { user } = useAuth();
-  const canEdit = hasConfigurationRole(user?.roles);
+  const canEdit = canManageConfigurationItems(user?.roles);
   const tCmdb = useTranslations('pages.cmdb');
 
   const listParams = useMemo<Record<string, string>>(

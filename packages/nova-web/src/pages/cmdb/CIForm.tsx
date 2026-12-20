@@ -4,7 +4,7 @@ import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
 import Spinner from '../../components/Spinner';
 import UnsavedChangesDialog from '../../components/ui/UnsavedChangesDialog';
-import { hasConfigurationRole } from '../../utils/roles';
+import { canManageConfigurationItems } from '../../utils/roles';
 import { CiClassIcon } from '../../components/CiClassIcon';
 import { buildClassTree, classPath, flattenClassTree } from '../admin/ci-classes/classHelpers';
 import { useFieldLabel, useStatusLabel } from '@/i18n/hooks';
@@ -74,7 +74,7 @@ export default function CIForm() {
 
   if (loading) return <Spinner />;
 
-  const canEdit = hasConfigurationRole(user?.roles);
+  const canEdit = canManageConfigurationItems(user?.roles);
   if (!canEdit) {
     return (
       <div className="text-center py-16">

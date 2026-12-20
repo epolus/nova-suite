@@ -55,7 +55,7 @@ async function listAssignmentGroupsForTenant(tenantId: string) {
 readRouter.get(
   '/assignment-groups',
   authenticate,
-  requireRole('admin', 'fulfiller', 'catalog_designer', 'on_call_admin', 'on_call'),
+  requireRole('admin', 'fulfiller', 'configuration_manager', 'catalog_designer', 'on_call_admin', 'on_call'),
   setTenantRLS,
   releaseTenantClient,
   async (req: Request, res: Response, next: NextFunction) => {

@@ -10,7 +10,7 @@ import Login from '@/pages/Login';
 import AdminAccessGuard from '@/components/AdminAccessGuard';
 import { RequireAuth, RoleGate } from '@/components/RouteGuards';
 import {
-  canAccessImprovements, canViewAlerts, canViewOnCallRota, hasConfigurationRole, hasReportingCreateRole, hasReportingViewRole, isAgentRole,
+  canAccessImprovements, canManageConfigurationItems, canViewAlerts, canViewOnCallRota, hasReportingCreateRole, hasReportingViewRole, isAgentRole,
 } from '@/utils/roles';
 import * as Pages from './lazyPages';
 
@@ -112,7 +112,7 @@ export default function AppRoutes() {
         </Route>
         <Route path="/cmdb" element={<Lazy><Pages.CMDBPage /></Lazy>} />
         <Route path="/cmdb/:id" element={<Lazy><Pages.CIDetail /></Lazy>} />
-        <Route element={<RoleGate allow={hasConfigurationRole} />}>
+        <Route element={<RoleGate allow={canManageConfigurationItems} />}>
           <Route path="/cmdb/new" element={<Lazy><Pages.CIForm /></Lazy>} />
           <Route path="/cmdb/:id/edit" element={<Lazy><Pages.CIForm /></Lazy>} />
         </Route>

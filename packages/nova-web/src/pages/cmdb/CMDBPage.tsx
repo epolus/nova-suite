@@ -14,7 +14,7 @@ import { useListParams } from '../../hooks/useListParams';
 import { useResettingState } from '../../hooks/useSyncedState';
 import { useCsvExport } from '@/hooks/useCsvExport';
 import FilterPresetsBar from '@/components/FilterPresetsBar';
-import { hasConfigurationRole, isAgentRole } from '../../utils/roles';
+import { canManageConfigurationItems, isAgentRole } from '../../utils/roles';
 import { useFieldLabel, useStatusLabel } from '@/i18n/hooks';
 import { CMDB_BULK_ACTIONS } from './cmdbListConfig';
 import { buildColumns, type CmdbListLabels } from './cmdbColumns';
@@ -59,7 +59,7 @@ export default function CMDBPage() {
   const navigate = useNavigate();
 
   const isAgent = isAgentRole(user?.roles);
-  const canCreate = hasConfigurationRole(user?.roles);
+  const canCreate = canManageConfigurationItems(user?.roles);
 
   const classFilter = params.filters.class_id || '';
   const statusFilter = params.filters.status || '';
