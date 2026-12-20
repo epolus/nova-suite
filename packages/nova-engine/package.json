@@ -1,6 +1,6 @@
 {
   "name": "@nova-suite/engine",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Nova Suite API engine – service management, CMDB, and workflow backend",
   "license": "AGPL-3.0",
   "main": "dist/index.js",
@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.2.0",
-    "@nova-suite/shared": "0.1.7",
+    "@nova-suite/shared": "0.1.8",
     "@temporalio/client": "^1.27.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
