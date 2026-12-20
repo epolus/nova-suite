@@ -11,7 +11,7 @@ import { BadRequest, NotFound } from '../../middleware/errorHandler';
 const SAVE_MESSAGES: Record<ServiceItemFulfillmentIssue, string> = {
   model_and_tasks: 'A service item cannot use a fulfillment model and catalog tasks',
   inactive_model: 'Cannot activate a service item with an inactive fulfillment model',
-  activate_requires_task: 'Cannot activate a service item without at least one active Catalog Workflow Task',
+  activate_requires_task: 'Cannot activate a service item without at least one active Catalog Workflow Task, fulfillment model, or incident',
 };
 
 const ORDER_MESSAGES: Record<RequestFulfillmentIssue, string> = {
@@ -49,6 +49,7 @@ export async function assertServiceItemFulfillment(input: {
   serviceItemId: string | null;
   fulfillmentModelId: string | null;
   activating: boolean;
+  createsIncident?: boolean;
 }): Promise<void> {
   let catalogTaskCount = 0;
   let activeCatalogTaskCount = 0;
@@ -78,6 +79,7 @@ export async function assertServiceItemFulfillment(input: {
     catalogTaskCount,
     activeCatalogTaskCount,
     activating: input.activating,
+    createsIncident: input.createsIncident === true,
   });
   if (issue) throw BadRequest(SAVE_MESSAGES[issue]);
 }

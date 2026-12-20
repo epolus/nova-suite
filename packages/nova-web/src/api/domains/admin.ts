@@ -313,6 +313,10 @@ export const admin = {
   incidentTemplates: () => request<{ templates: Array<Record<string, unknown>> }>('/admin/incident-templates'),
   createIncidentTemplate: (data: Record<string, unknown>) =>
     request('/admin/incident-templates', { method: 'POST', body: JSON.stringify(data) }),
+  updateIncidentTemplate: (id: string, data: Record<string, unknown>) =>
+    request(`/admin/incident-templates/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteIncidentTemplate: (id: string) =>
+    request<{ success: boolean }>(`/admin/incident-templates/${id}`, { method: 'DELETE' }),
   incidentSettings: () => request<{ strike_count: number; strike_wait_days: number; inactivity_hours: number; auto_close_days: number }>('/admin/incident-settings'),
   saveIncidentSettings: (data: Record<string, unknown>) =>
     request('/admin/incident-settings', { method: 'PUT', body: JSON.stringify(data) }),

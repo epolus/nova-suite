@@ -67,6 +67,16 @@ export function RequestDetailsCard({ req }: { req: ServiceRequest }) {
             <dd className="font-medium text-gray-900 mt-0.5">{req.requested_for_name}</dd>
           </div>
         )}
+        {req.incident_id && req.incident_number && (
+          <div>
+            <dt className="text-gray-500">{tRequests('openedIncident')}</dt>
+            <dd className="font-medium text-gray-900 mt-0.5">
+              <Link to={`/incidents/${req.incident_id}`} className="text-primary hover:underline">
+                {req.incident_number}
+              </Link>
+            </dd>
+          </div>
+        )}
         {req.batch_id && (
           <div>
             <dt className="text-gray-500">{tRequests('order')}</dt>

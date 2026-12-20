@@ -2,8 +2,48 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { getRequestClient } from '../../middleware/auth';
 import { AppError } from '../../middleware/errorHandler';
+import { isIncidentOpenedVia } from '../../domain/incidents/opened-via';
 
 const router = Router();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function optionalUuid(value: unknown, field: string): string | null {
+  if (value == null || value === '') return null;
+  const text = String(value);
+  if (!UUID.test(text)) throw new AppError(400, `${field} must be a UUID`);
+  return text;
+}
+
+function optionalImpactUrgency(value: unknown, field: string): string | null {
+  if (value == null || value === '') return null;
+  const text = String(value);
+  if (!['low', 'medium', 'high'].includes(text)) throw new AppError(400, `Invalid ${field}`);
+  return text;
+}
+
+function optionalOpenedVia(value: unknown): string | null {
+  if (value == null || value === '') return null;
+  if (!isIncidentOpenedVia(value)) throw new AppError(400, 'Invalid opened_via');
+  return value;
+}
+
+function templatePayload(body: Record<string, unknown>, requireName: boolean) {
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (requireName && !name) throw new AppError(400, 'name is required');
+  return {
+    name: name || null,
+    title: typeof body.title === 'string' ? body.title.trim() || null : body.title == null ? null : String(body.title),
+    description: typeof body.description === 'string' ? body.description.trim() || null : body.description == null ? null : String(body.description),
+    impact: optionalImpactUrgency(body.impact, 'impact'),
+    urgency: optionalImpactUrgency(body.urgency, 'urgency'),
+    category_id: optionalUuid(body.category_id, 'category_id'),
+    service_id: optionalUuid(body.service_id, 'service_id'),
+    configuration_item_id: optionalUuid(body.configuration_item_id, 'configuration_item_id'),
+    assignment_group_id: optionalUuid(body.assignment_group_id, 'assignment_group_id'),
+    opened_via: optionalOpenedVia(body.opened_via),
+    is_active: body.is_active == null ? true : Boolean(body.is_active),
+  };
+}
 
 router.get('/priority-matrix', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -114,29 +154,78 @@ router.get('/incident-templates', async (req: Request, res: Response, next: Next
 router.post('/incident-templates', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
-    const b = req.body || {};
-    if (!b.name) throw new AppError(400, 'name is required');
-    const row = await client.query(
-      `INSERT INTO incident_templates (
-         tenant_id, name, title, description, impact, urgency, category_id, service_id,
-         configuration_item_id, assignment_group_id, opened_via
-       ) VALUES (
-         current_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-       ) RETURNING *`,
-      [
-        b.name, b.title || null, b.description || null, b.impact || null, b.urgency || null,
-        b.category_id || null, b.service_id || null, b.configuration_item_id || null,
-        b.assignment_group_id || null, b.opened_via || null,
-      ],
-    );
-    res.status(201).json(row.rows[0]);
+    const b = templatePayload(req.body || {}, true);
+    try {
+      const row = await client.query(
+        `INSERT INTO incident_templates (
+           tenant_id, name, title, description, impact, urgency, category_id, service_id,
+           configuration_item_id, assignment_group_id, opened_via, is_active
+         ) VALUES (
+           current_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+         ) RETURNING *`,
+        [
+          b.name, b.title, b.description, b.impact, b.urgency,
+          b.category_id, b.service_id, b.configuration_item_id,
+          b.assignment_group_id, b.opened_via, b.is_active,
+        ],
+      );
+      res.status(201).json(row.rows[0]);
+    } catch (err: unknown) {
+      if ((err as { code?: string })?.code === '23505') {
+        throw new AppError(409, 'A template with this name already exists');
+      }
+      throw err;
+    }
+  } catch (err) { next(err); }
+});
+
+router.patch('/incident-templates/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    if (!UUID.test(String(req.params.id))) throw new AppError(400, 'Invalid template id');
+    const b = templatePayload(req.body || {}, true);
+    try {
+      const row = await client.query(
+        `UPDATE incident_templates SET
+           name = $2,
+           title = $3,
+           description = $4,
+           impact = $5,
+           urgency = $6,
+           category_id = $7,
+           service_id = $8,
+           configuration_item_id = $9,
+           assignment_group_id = $10,
+           opened_via = $11,
+           is_active = $12,
+           updated_at = now()
+         WHERE id = $1
+         RETURNING *`,
+        [
+          req.params.id, b.name, b.title, b.description, b.impact, b.urgency,
+          b.category_id, b.service_id, b.configuration_item_id,
+          b.assignment_group_id, b.opened_via, b.is_active,
+        ],
+      );
+      if (!row.rows[0]) throw new AppError(404, 'Template not found');
+      res.json(row.rows[0]);
+    } catch (err: unknown) {
+      if ((err as { code?: string })?.code === '23505') {
+        throw new AppError(409, 'A template with this name already exists');
+      }
+      throw err;
+    }
   } catch (err) { next(err); }
 });
 
 router.delete('/incident-templates/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
-    await client.query(`DELETE FROM incident_templates WHERE id = $1`, [req.params.id]);
+    const deleted = await client.query(
+      `DELETE FROM incident_templates WHERE id = $1 RETURNING id`,
+      [req.params.id],
+    );
+    if (!deleted.rows[0]) throw new AppError(404, 'Template not found');
     res.json({ success: true });
   } catch (err) { next(err); }
 });

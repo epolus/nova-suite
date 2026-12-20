@@ -325,6 +325,7 @@ export function ServiceItemSettingsCard({
                 <option key={tpl.id} value={tpl.id}>{tpl.name}</option>
               ))}
             </select>
+            <p className="text-xs text-gray-500 mt-1">{tForm('incidentVariableHint')}</p>
           </div>
         )}
         <div className="space-y-1">

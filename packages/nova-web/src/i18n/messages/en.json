@@ -832,6 +832,7 @@
       "requester": "Requester",
       "approvedBy": "Approved by",
       "requestedFor": "Requested for",
+      "openedIncident": "Incident",
       "provisionedCi": "Configuration item",
       "provisionedAsset": "Asset",
       "order": "Order",
@@ -2191,7 +2192,7 @@
           "priceInvalid": "Price must be zero or greater.",
           "slaInvalid": "SLA must be a whole number of at least 1 hour.",
           "iconTooLong": "Icon must be 50 characters or fewer.",
-          "activateRequiresTask": "Add at least one active catalog task, or choose an active fulfillment model, before activating this item.",
+          "activateRequiresTask": "Add at least one active catalog task, choose an active fulfillment model, or create an incident, before activating this item.",
           "fulfillmentModel": "Fulfillment model",
           "fulfillmentModelNone": "Catalog tasks",
           "fulfillmentModelHint": "A model replaces catalog tasks for this item. Fulfillment is the group's tasks, in order, then the CI and asset defined on the model.",
@@ -2202,7 +2203,8 @@
           "openFulfillmentModels": "Edit fulfillment models",
           "createsIncident": "Create incident from this catalog item",
           "incidentTemplate": "Incident template",
-          "incidentTemplatePlaceholder": "No template"
+          "incidentTemplatePlaceholder": "No template",
+          "incidentVariableHint": "Submitted request variables are copied onto the incident. Template title and description can use '{{request.form_data.field_name}}', '{{request.notes}}', and '{{request.number}}'."
         }
       },
       "emailTemplates": {
@@ -3926,6 +3928,15 @@
         "saveSettings": "Save settings",
         "anyPriority": "Any priority",
         "templateTitle": "Template title",
+        "templateDescription": "Template description",
+        "templateVariableHint": "Use request variables in the title or description, for example '{{request.form_data.field_name}}'.",
+        "saveTemplate": "Save template",
+        "templateSaveFailed": "Failed to save template",
+        "templateImpact": "Impact",
+        "templateUrgency": "Urgency",
+        "templateActive": "Active",
+        "inactive": "Inactive",
+        "openedVia": "Opened via",
         "triggerRules": "Major incident trigger rules",
         "propose": "Propose",
         "promote": "Promote",

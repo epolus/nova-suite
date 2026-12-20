@@ -832,6 +832,7 @@
       "requester": "Requester",
       "approvedBy": "Approved by",
       "requestedFor": "Requested for",
+      "openedIncident": "Incidente",
       "provisionedCi": "Configuration item",
       "provisionedAsset": "Asset",
       "order": "Order",
@@ -2191,7 +2192,7 @@
           "priceInvalid": "Price must be zero or greater.",
           "slaInvalid": "SLA must be a whole number of at least 1 hour.",
           "iconTooLong": "Icon must be 50 characters or fewer.",
-          "activateRequiresTask": "Add at least one active catalog task, or choose an active fulfillment model, before activating this item.",
+          "activateRequiresTask": "Aggiungi almeno un task di catalogo attivo, scegli un modello di fulfillment attivo oppure crea un incidente prima di attivare questo elemento.",
           "fulfillmentModel": "Fulfillment model",
           "fulfillmentModelNone": "Catalog tasks",
           "fulfillmentModelHint": "A model replaces catalog tasks for this item. Fulfillment is the group's tasks, in order, then the CI and asset defined on the model.",
@@ -2202,7 +2203,8 @@
           "openFulfillmentModels": "Edit fulfillment models",
           "createsIncident": "Crea un incidente da questo elemento del catalogo",
           "incidentTemplate": "Modello incidente",
-          "incidentTemplatePlaceholder": "Nessun modello"
+          "incidentTemplatePlaceholder": "Nessun modello",
+          "incidentVariableHint": "Le variabili della richiesta vengono copiate nell’incidente. Titolo e descrizione del modello possono usare '{{request.form_data.field_name}}', '{{request.notes}}' e '{{request.number}}'."
         }
       },
       "emailTemplates": {
@@ -3926,6 +3928,15 @@
         "saveSettings": "Salva impostazioni",
         "anyPriority": "Qualsiasi priorità",
         "templateTitle": "Titolo modello",
+        "templateDescription": "Descrizione modello",
+        "templateVariableHint": "Usa le variabili della richiesta nel titolo o nella descrizione, ad esempio '{{request.form_data.field_name}}'.",
+        "saveTemplate": "Salva modello",
+        "templateSaveFailed": "Impossibile salvare il modello",
+        "templateImpact": "Impatto",
+        "templateUrgency": "Urgenza",
+        "templateActive": "Attivo",
+        "inactive": "Inattivo",
+        "openedVia": "Aperto tramite",
         "triggerRules": "Regole di attivazione major incident",
         "propose": "Proponi",
         "promote": "Promuovi",
