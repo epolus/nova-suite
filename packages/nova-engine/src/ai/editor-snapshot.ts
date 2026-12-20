@@ -20,12 +20,19 @@ export function capEditorJson(json: string, maxChars = AI_EDITOR_JSON_MAX_CHARS)
   return { json: json.slice(0, maxChars), truncated: true };
 }
 
+function boundedScanLength(text: string): number {
+  return Math.min(text.length, AI_EDITOR_JSON_MAX_CHARS);
+}
+
 function convertPythonLiterals(text: string): string {
   let out = '';
   let inSingle = false;
   let inDouble = false;
   let escape = false;
-  for (const ch of text) {
+  const limit = boundedScanLength(text);
+  for (let i = 0; i < AI_EDITOR_JSON_MAX_CHARS; i++) {
+    if (i >= limit) break;
+    const ch = text[i] ?? '';
     if (escape) {
       out += ch;
       escape = false;
@@ -63,7 +70,10 @@ function closeTruncatedJson(text: string): string {
   let inSingle = false;
   let inDouble = false;
   let escape = false;
-  for (const ch of text) {
+  const limit = boundedScanLength(text);
+  for (let i = 0; i < AI_EDITOR_JSON_MAX_CHARS; i++) {
+    if (i >= limit) break;
+    const ch = text[i] ?? '';
     if (escape) {
       escape = false;
       continue;
@@ -95,11 +105,12 @@ function closeTruncatedJson(text: string): string {
 }
 
 export function parseLooseJson(text: string): unknown {
+  const source = capEditorJson(text).json;
   const candidates = [
-    text,
-    repairEmbeddedToolJson(text),
-    convertPythonLiterals(repairEmbeddedToolJson(text)),
-    closeTruncatedJson(convertPythonLiterals(repairEmbeddedToolJson(text))),
+    source,
+    repairEmbeddedToolJson(source),
+    convertPythonLiterals(repairEmbeddedToolJson(source)),
+    closeTruncatedJson(convertPythonLiterals(repairEmbeddedToolJson(source))),
   ];
   for (const candidate of candidates) {
     try {
@@ -127,7 +138,9 @@ export function coerceAutomationConfig(raw: unknown): unknown {
 
 function extractBalancedJsonObject(text: string, openBraceIndex: number): string | null {
   let depth = 0;
-  for (let i = openBraceIndex; i < text.length; i++) {
+  const limit = boundedScanLength(text);
+  for (let i = openBraceIndex; i < AI_EDITOR_JSON_MAX_CHARS; i++) {
+    if (i >= limit) break;
     const ch = text[i];
     if (ch === '{') depth++;
     else if (ch === '}') {
@@ -138,6 +151,15 @@ function extractBalancedJsonObject(text: string, openBraceIndex: number): string
   return null;
 }
 
+function forEachJsonObjectCandidate(text: string, visit: (candidate: string) => void): void {
+  const limit = boundedScanLength(text);
+  for (let i = 0; i < AI_EDITOR_JSON_MAX_CHARS; i++) {
+    if (i >= limit) break;
+    if (text[i] !== '{') continue;
+    visit(extractBalancedJsonObject(text, i) ?? text.slice(i, limit));
+  }
+}
+
 function asStateMachine(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const config = value as Record<string, unknown>;
@@ -146,12 +168,10 @@ function asStateMachine(value: unknown): Record<string, unknown> | null {
 
 export function extractStateMachineFromText(text: string): Record<string, unknown> | null {
   let found: Record<string, unknown> | null = null;
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] !== '{') continue;
-    const candidate = extractBalancedJsonObject(text, i) ?? text.slice(i);
+  forEachJsonObjectCandidate(text, (candidate) => {
     const parsed = asStateMachine(coerceAutomationConfig(candidate));
     if (parsed) found = parsed;
-  }
+  });
   if (!found) {
     found = asStateMachine(coerceAutomationConfig(text));
   }
@@ -160,12 +180,10 @@ export function extractStateMachineFromText(text: string): Record<string, unknow
 
 export function extractValidStateMachineFromText(text: string): Record<string, unknown> | null {
   let found: Record<string, unknown> | null = null;
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] !== '{') continue;
-    const candidate = extractBalancedJsonObject(text, i) ?? text.slice(i);
+  forEachJsonObjectCandidate(text, (candidate) => {
     const parsed = asStateMachine(coerceAutomationConfig(candidate));
     if (parsed && validateAutomationConfig(parsed).length === 0) found = parsed;
-  }
+  });
   if (!found) {
     const parsed = asStateMachine(coerceAutomationConfig(text));
     if (parsed && validateAutomationConfig(parsed).length === 0) found = parsed;

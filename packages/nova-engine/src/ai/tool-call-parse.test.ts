@@ -41,6 +41,13 @@ describe('repairEmbeddedToolJson', () => {
       ),
     ).toBe('{"query": "neuer laptop", "category": "", "limit": ""}');
   });
+
+  it('removes empty keys with extra spaces, null values, and trailing commas', () => {
+    expect(
+      repairEmbeddedToolJson('{"query": "laptop",   ""  :  null   }'),
+    ).toBe('{"query": "laptop"}');
+    expect(repairEmbeddedToolJson('{"query": "laptop", }')).toBe('{"query": "laptop"}');
+  });
 });
 
 describe('enrichChatResultWithEmbeddedToolCalls', () => {
