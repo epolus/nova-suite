@@ -8,6 +8,55 @@ import { AppError } from '../../middleware/errorHandler';
 
 const router = Router();
 
+type HolidayInput = {
+  holiday_date?: unknown;
+  name?: unknown;
+  recurs_annually?: unknown;
+};
+
+function parseHolidayDate(value: unknown): string {
+  const raw = String(value ?? '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) throw new AppError(400, 'holiday_date must be YYYY-MM-DD');
+  const year = Number(raw.slice(0, 4));
+  const month = Number(raw.slice(5, 7));
+  const day = Number(raw.slice(8, 10));
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) {
+    throw new AppError(400, 'holiday_date is not a valid date');
+  }
+  return raw;
+}
+
+async function insertHolidays(
+  tx: { query: (text: string, params?: unknown[]) => Promise<unknown> },
+  calendarId: string,
+  holidays: unknown,
+): Promise<void> {
+  if (!Array.isArray(holidays)) return;
+  const seenDates = new Set<string>();
+  const seenMonthDays = new Set<string>();
+
+  for (const entry of holidays as HolidayInput[]) {
+    if (!entry || (entry.holiday_date == null || entry.holiday_date === '') && (entry.name == null || entry.name === '')) {
+      continue;
+    }
+    const holidayDate = parseHolidayDate(entry.holiday_date);
+    const recursAnnually = Boolean(entry.recurs_annually);
+    const monthDay = holidayDate.slice(5);
+    if (seenDates.has(holidayDate) || seenMonthDays.has(monthDay)) {
+      throw new AppError(400, 'Duplicate holiday date');
+    }
+    if (recursAnnually) seenMonthDays.add(monthDay);
+    else seenDates.add(holidayDate);
+
+    await tx.query(
+      `INSERT INTO holidays (calendar_id, holiday_date, name, recurs_annually)
+       VALUES ($1, $2::date, $3, $4)`,
+      [calendarId, holidayDate, String(entry.name || 'Holiday').trim() || 'Holiday', recursAnnually],
+    );
+  }
+}
+
 // ════════════════════════════════════════════
 // SLA DEFINITIONS
 // ════════════════════════════════════════════
@@ -148,9 +197,9 @@ router.get('/business-calendars/:id', async (req: Request, res: Response, next: 
       [req.params.id],
     );
     const holidayRows = await db.getMany(
-      `SELECT id, holiday_date::text AS holiday_date, name
+      `SELECT id, holiday_date::text AS holiday_date, name, recurs_annually
        FROM holidays WHERE calendar_id = $1
-       ORDER BY holiday_date`,
+       ORDER BY recurs_annually DESC, holiday_date`,
       [req.params.id],
     );
     res.json({ ...calendar, hours, holidays: holidayRows });
@@ -188,15 +237,7 @@ router.post('/business-calendars', async (req: Request, res: Response, next: Nex
           );
         }
       }
-      if (Array.isArray(holidays)) {
-        for (const hol of holidays) {
-          await tx.query(
-            `INSERT INTO holidays (calendar_id, holiday_date, name)
-             VALUES ($1, $2::date, $3)`,
-            [createdId, hol.holiday_date, hol.name || 'Holiday'],
-          );
-        }
-      }
+      await insertHolidays(tx, createdId, holidays);
 
       return createdId;
     });
@@ -250,13 +291,7 @@ router.patch('/business-calendars/:id', async (req: Request, res: Response, next
       }
       if (Array.isArray(holidays)) {
         await tx.query('DELETE FROM holidays WHERE calendar_id = $1', [req.params.id]);
-        for (const hol of holidays) {
-          await tx.query(
-            `INSERT INTO holidays (calendar_id, holiday_date, name)
-             VALUES ($1, $2::date, $3)`,
-            [req.params.id, hol.holiday_date, hol.name || 'Holiday'],
-          );
-        }
+        await insertHolidays(tx, String(req.params.id), holidays);
       }
     });
 

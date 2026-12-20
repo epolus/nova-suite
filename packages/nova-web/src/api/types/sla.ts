@@ -34,6 +34,7 @@ export interface HolidayRow {
   id?: string;
   holiday_date: string;
   name: string;
+  recurs_annually?: boolean;
 }
 
 export interface BusinessCalendar {
