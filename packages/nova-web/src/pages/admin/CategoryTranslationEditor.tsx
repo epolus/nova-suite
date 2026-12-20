@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import type { Category, CategoryTranslation } from '../../api/client';
-import CatalogLocaleTabs, { type CatalogEditorLocale } from './CatalogLocaleTabs';
+import CatalogLocaleTabs from './CatalogLocaleTabs';
+import type { CatalogEditorLocale } from './catalogEditorLocale';
 
 type Draft = { locale: Exclude<CatalogEditorLocale, 'en'>; name: string; description: string };
 
@@ -18,7 +19,7 @@ function draftsFrom(category: Category | null): Draft[] {
     }));
 }
 
-export function serializeCategoryTranslations(drafts: Draft[]): CategoryTranslation[] {
+function serializeCategoryTranslations(drafts: Draft[]): CategoryTranslation[] {
   return drafts
     .filter((draft) => draft.name.trim() || draft.description.trim())
     .map((draft) => ({

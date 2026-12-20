@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import type { FormField, ServiceItemTranslation } from '../../api/client';
-import type { CatalogEditorLocale } from './CatalogLocaleTabs';
+import type { CatalogEditorLocale } from './catalogEditorLocale';
 
 export type ItemTranslationDraft = {
   locale: Exclude<CatalogEditorLocale, 'en'>;

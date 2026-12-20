@@ -180,7 +180,7 @@ export default function GlobalSearch() {
         setLoading(false);
       }
     }
-  }, [locale]);
+  }, []);
 
   const localeSearchRef = useRef(locale);
   useEffect(() => {
@@ -188,12 +188,17 @@ export default function GlobalSearch() {
     localeSearchRef.current = locale;
     if (!open || !query.trim()) return;
     const parsedQuery = parseCmd(query);
+    let term = query;
+    let type: string | undefined;
     if (parsedQuery !== null) {
       const cmd = commands.find((entry) => entry.name === parsedQuery.cmd) ?? null;
-      if (cmd && parsedQuery.hasSpace && cmd.type) void doSearch(parsedQuery.term, cmd.type);
-      return;
+      if (!cmd || !parsedQuery.hasSpace || !cmd.type) return;
+      term = parsedQuery.term;
+      type = cmd.type;
     }
-    void doSearch(query);
+    // Defer the refresh so this effect does not set state during render commit.
+    const timer = window.setTimeout(() => { void doSearch(term, type); }, 0);
+    return () => window.clearTimeout(timer);
   }, [locale, open, query, doSearch, commands]);
 
   const handleQueryChange = (q: string) => {
