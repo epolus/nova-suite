@@ -38,17 +38,83 @@ function resolveContextPlaceholders(
   return out;
 }
 
+const MAX_TOOL_JSON_CHARS = 100_000;
+
+function boundedToolJsonLength(text: string): number {
+  return Math.min(text.length, MAX_TOOL_JSON_CHARS);
+}
+
+function isJsonWhitespace(ch: string): boolean {
+  return ch === ' ' || ch === '\n' || ch === '\r' || ch === '\t' || ch === '\f' || ch === '\v';
+}
+
+function skipJsonWhitespace(text: string, index: number, limit: number): number {
+  let i = index;
+  while (i < MAX_TOOL_JSON_CHARS && i < limit && isJsonWhitespace(text[i] ?? '')) i += 1;
+  return i;
+}
+
+function isNullLiteral(text: string, index: number, limit: number): boolean {
+  return index + 3 < limit
+    && text[index] === 'n'
+    && text[index + 1] === 'u'
+    && text[index + 2] === 'l'
+    && text[index + 3] === 'l';
+}
+
 /** Fix common invalid JSON emitted by local models (empty keys, trailing commas). */
 export function repairEmbeddedToolJson(text: string): string {
-  let s = text.trim();
-  s = s.replace(/,\s*""\s*(?::\s*(?:""|null))?\s*(?=[}\]])/g, '');
-  s = s.replace(/,\s*([}\]])/g, '$1');
-  return s;
+  const source = text.trim();
+  const limit = boundedToolJsonLength(source);
+  let out = '';
+  let i = 0;
+  while (i < MAX_TOOL_JSON_CHARS && i < limit) {
+    const ch = source[i] ?? '';
+    if (ch !== ',') {
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    const next = skipJsonWhitespace(source, i + 1, limit);
+    if (next + 1 < limit && source[next] === '"' && source[next + 1] === '"') {
+      let afterKey = skipJsonWhitespace(source, next + 2, limit);
+      if (afterKey < limit && source[afterKey] === ':') {
+        afterKey = skipJsonWhitespace(source, afterKey + 1, limit);
+        if (afterKey + 1 < limit && source[afterKey] === '"' && source[afterKey + 1] === '"') {
+          afterKey += 2;
+        } else if (isNullLiteral(source, afterKey, limit)) {
+          afterKey += 4;
+        } else {
+          out += ch;
+          i += 1;
+          continue;
+        }
+        afterKey = skipJsonWhitespace(source, afterKey, limit);
+      }
+      if (afterKey < limit && (source[afterKey] === '}' || source[afterKey] === ']')) {
+        i = afterKey;
+        continue;
+      }
+    }
+
+    if (next < limit && (source[next] === '}' || source[next] === ']')) {
+      i = next;
+      continue;
+    }
+
+    out += ch;
+    i += 1;
+  }
+  if (source.length > limit) out += source.slice(limit);
+  return out;
 }
 
 function extractBalancedJsonObject(text: string, openBraceIndex: number): string | null {
   let depth = 0;
-  for (let i = openBraceIndex; i < text.length; i++) {
+  const limit = boundedToolJsonLength(text);
+  for (let i = openBraceIndex; i < MAX_TOOL_JSON_CHARS; i++) {
+    if (i >= limit) break;
     const ch = text[i];
     if (ch === '{') depth++;
     else if (ch === '}') {

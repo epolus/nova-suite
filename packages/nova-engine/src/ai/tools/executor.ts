@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import type { PoolClient } from 'pg';
 import { validateAutomationConfig } from '@nova-suite/shared';
+import { coerceAutomationConfig } from '../editor-snapshot';
+import { normalizeAutomationConfig } from '../automation-repair';
 import { createIncidentSchema } from '../../domain/schemas';
 import {
   getCatalogItemDetail,
@@ -209,7 +211,8 @@ async function executeProposeTool(
       };
     }
     case 'propose_automation_config': {
-      const automationConfig = args.automation_config;
+      const automationConfig = normalizeAutomationConfig(args.automation_config)
+        ?? coerceAutomationConfig(args.automation_config);
       const errors = validateAutomationConfig(automationConfig);
       const payload = {
         automation_config: automationConfig,

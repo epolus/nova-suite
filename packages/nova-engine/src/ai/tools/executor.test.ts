@@ -26,4 +26,10 @@ describe('automation proposals', () => {
     };
     expect(validateAutomationConfig(cfg)).toEqual([]);
   });
+
+  it('treats invalid automation as not apply-ready', () => {
+    const errors = validateAutomationConfig({ kind: 'state_machine', schemaVersion: 1 });
+    expect(errors.length).toBeGreaterThan(0);
+  });
+
 });

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   ai,
+  capEditorJson,
+  type AiChatMessageRow,
   type AiConversationContext,
   type AiPendingAction,
   type AiPersona,
@@ -11,7 +13,13 @@ import { useLocaleContext } from '../../context/LocaleContext';
 import { useTranslations } from 'use-intl';
 import { normalizeCatalogLinksInText } from '@nova-suite/shared';
 import ActionConfirmCard from './ActionConfirmCard';
-import type { AiDraftRequest } from './aiAssistantContext';
+import type { AiDraftRequest, AiEditorSession } from './aiAssistantContext';
+import { lastValidAutomationConfig } from './automationApply';
+import {
+  clearStoredConversationId,
+  readStoredConversationId,
+  writeStoredConversationId,
+} from './conversationStorage';
 
 interface ChatMessage {
   id: string;
@@ -22,9 +30,9 @@ interface ChatMessage {
 interface ChatPanelProps {
   persona: AiPersona;
   context?: AiConversationContext;
+  editorSession?: AiEditorSession;
   draftRequest?: AiDraftRequest | null;
   onClose: () => void;
-  onApplyAutomation?: (config: Record<string, unknown>) => void;
 }
 
 const CATALOG_SEGMENT_RE = /(\/catalog\/[a-zA-Z0-9-]+(?:\s*\([^)]+\))?)/g;
@@ -64,7 +72,18 @@ function ChatMessageContent({
   );
 }
 
-export default function ChatPanel({ persona, context, draftRequest, onClose, onApplyAutomation }: ChatPanelProps) {
+function messagesFromHistory(rows: AiChatMessageRow[], greeting: string): ChatMessage[] {
+  const restored = rows
+    .filter((row) => row.content.trim())
+    .map((row) => ({
+      id: row.id,
+      role: row.role,
+      content: row.content,
+    }));
+  return restored.length > 0 ? restored : [{ id: 'greeting', role: 'assistant', content: greeting }];
+}
+
+export default function ChatPanel({ persona, context, editorSession, draftRequest, onClose }: ChatPanelProps) {
   const t = useTranslations('common.ai');
   const { locale } = useLocaleContext();
   const navigate = useNavigate();
@@ -75,11 +94,15 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
   const [loading, setLoading] = useState(false);
   const [initError, setInitError] = useState('');
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [canUndoEditor, setCanUndoEditor] = useState(false);
+  const [sessionNonce, setSessionNonce] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const appliedDraftId = useRef<number | null>(null);
   const contextRef = useRef(context);
   contextRef.current = context;
+  const editorSessionRef = useRef(editorSession);
+  editorSessionRef.current = editorSession;
 
   const greetingForPersona = useCallback(
     () => (persona === 'ess' ? t('greetingEss') : t('greetingAgent')),
@@ -96,18 +119,39 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
     return () => window.clearTimeout(timer);
   }, [draftRequest]);
 
-  // One conversation per panel open — do not recreate when page context object identity changes.
+  const startConversation = useCallback(async (cancelled: () => boolean) => {
+    const { conversation } = await ai.createConversation({
+      persona,
+      context: contextRef.current,
+    });
+    if (cancelled()) return;
+    writeStoredConversationId(persona, conversation.id);
+    setConversationId(conversation.id);
+    setMessages([{ id: 'greeting', role: 'assistant', content: greetingForPersona() }]);
+    setPendingActions([]);
+    setCanUndoEditor(false);
+  }, [greetingForPersona, persona]);
+
   useEffect(() => {
     let cancelled = false;
+    setInitError('');
+    setConversationId(null);
     (async () => {
       try {
-        const { conversation } = await ai.createConversation({
-          persona,
-          context: contextRef.current,
-        });
-        if (cancelled) return;
-        setConversationId(conversation.id);
-        setMessages([{ id: 'greeting', role: 'assistant', content: greetingForPersona() }]);
+        const storedId = readStoredConversationId(persona);
+        if (storedId) {
+          const restored = await ai.getConversationOrNull(storedId);
+          if (cancelled) return;
+          if (restored && restored.conversation.persona === persona) {
+            setConversationId(restored.conversation.id);
+            writeStoredConversationId(persona, restored.conversation.id);
+            setMessages(messagesFromHistory(restored.messages, greetingForPersona()));
+            setPendingActions(restored.pending_actions);
+            return;
+          }
+          clearStoredConversationId(persona);
+        }
+        await startConversation(() => cancelled);
       } catch (err: unknown) {
         if (!cancelled) {
           setInitError(err instanceof Error ? err.message : t('initFailed'));
@@ -117,11 +161,8 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
     return () => {
       cancelled = true;
     };
-    // Create one conversation per persona; greeting text is refreshed separately on locale change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [persona]);
+  }, [persona, sessionNonce, greetingForPersona, startConversation, t]);
 
-  // Refresh welcome text when the user changes UI language (profile / language switcher).
   useEffect(() => {
     setMessages((prev) =>
       prev.map((m) =>
@@ -132,7 +173,38 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, pendingActions]);
+  }, [messages, pendingActions, canUndoEditor]);
+
+  const applyEditorProposal = useCallback(async (actions: AiPendingAction[], currentConversationId: string) => {
+    const session = editorSessionRef.current;
+    const config = lastValidAutomationConfig(actions);
+    if (!session || !config) return actions;
+
+    session.apply(config);
+    setCanUndoEditor(true);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `editor-${Date.now()}`,
+        role: 'assistant',
+        content: t('editorJsonUpdated'),
+      },
+    ]);
+
+    const remaining: AiPendingAction[] = [];
+    for (const action of actions) {
+      if (action.action_type === 'propose_automation_config') {
+        try {
+          await ai.cancelAction(currentConversationId, action.id);
+        } catch {
+          // keep going even if dismiss fails
+        }
+      } else {
+        remaining.push(action);
+      }
+    }
+    return remaining;
+  }, [t]);
 
   const send = useCallback(async () => {
     const text = input.trim();
@@ -144,21 +216,29 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
     const assistantId = `a-${Date.now()}`;
     setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '' }]);
 
+    const snapshot = editorSessionRef.current?.getSnapshot();
+    const editor = snapshot
+      ? { ...snapshot, json: capEditorJson(snapshot.json) }
+      : undefined;
+
     try {
       await ai.sendMessageStream(conversationId, text, {
         context: contextRef.current,
+        editor,
         onToken: (chunk) => {
           setMessages((prev) =>
             prev.map((m) => (m.id === assistantId ? { ...m, content: m.content + chunk } : m)),
           );
         },
         onDone: ({ content, pending_actions }) => {
-          setPendingActions(pending_actions);
           if (content) {
             setMessages((prev) =>
               prev.map((m) => (m.id === assistantId ? { ...m, content } : m)),
             );
           }
+          void applyEditorProposal(pending_actions, conversationId).then((remaining) => {
+            setPendingActions(remaining);
+          });
         },
         onError: (message) => {
           setMessages((prev) =>
@@ -171,7 +251,7 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
     } finally {
       setLoading(false);
     }
-  }, [conversationId, input, loading]);
+  }, [applyEditorProposal, conversationId, input, loading]);
 
   const handleConfirm = async (action: AiPendingAction, payload: Record<string, unknown>) => {
     if (!conversationId) return;
@@ -215,15 +295,44 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
     setPendingActions((prev) => prev.filter((a) => a.id !== action.id));
   };
 
+  const handleNewChat = () => {
+    if (loading) return;
+    clearStoredConversationId(persona);
+    setInitError('');
+    setInput('');
+    setSessionNonce((n) => n + 1);
+  };
+
+  const handleUndoEditor = () => {
+    const undone = editorSessionRef.current?.undo() ?? false;
+    if (!undone) return;
+    setCanUndoEditor(false);
+    setMessages((prev) => [
+      ...prev,
+      { id: `undo-${Date.now()}`, role: 'assistant', content: t('editorJsonUndone') },
+    ]);
+  };
+
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
       <div className="flex items-center justify-between border-b border-border bg-muted px-4 py-3">
         <h2 className="text-sm font-semibold text-foreground">{t('title')}</h2>
-        <button type="button" onClick={onClose} className="p-1 text-gray-400 hover:text-gray-700 rounded-sm" aria-label={t('closeAriaLabel')}>
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={handleNewChat}
+            disabled={loading}
+            className="px-2 py-1 text-xs text-gray-500 hover:text-gray-800 rounded-sm disabled:opacity-50"
+            aria-label={t('newChatAriaLabel')}
+          >
+            {t('newChat')}
+          </button>
+          <button type="button" onClick={onClose} className="p-1 text-gray-400 hover:text-gray-700 rounded-sm" aria-label={t('closeAriaLabel')}>
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
@@ -252,6 +361,15 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
             )}
           </div>
         ))}
+        {canUndoEditor && (
+          <button
+            type="button"
+            onClick={handleUndoEditor}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            {t('undoEditorChange')}
+          </button>
+        )}
         {pendingActions.map((action) => (
           <ActionConfirmCard
             key={action.id}
@@ -260,9 +378,10 @@ export default function ChatPanel({ persona, context, draftRequest, onClose, onA
             onConfirm={(payload) => handleConfirm(action, payload)}
             onDismiss={() => handleDismiss(action)}
             onApplyAutomation={
-              onApplyAutomation
+              editorSession
                 ? (cfg) => {
-                    onApplyAutomation(cfg);
+                    editorSession.apply(cfg);
+                    setCanUndoEditor(true);
                     handleDismiss(action);
                   }
                 : undefined

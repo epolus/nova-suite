@@ -126,12 +126,13 @@ const proposeWorkNote: AiToolDefinition = {
 
 const proposeAutomationConfig: AiToolDefinition = {
   name: 'propose_automation_config',
-  description: 'Propose catalog task automation_config JSON (state_machine) for user review.',
+  description:
+    'Propose a full replacement automation state_machine JSON object for the open workflow editor or catalog task. Keep existing states, rewire transitions, and include required fields such as action.ci.create url, className, name, and success/failure transitions.',
   parameters: {
     type: 'object',
     properties: {
-      automation_config: { type: 'object', description: 'Full automation_config object' },
-      summary: { type: 'string', description: 'Short explanation of the workflow' },
+      automation_config: { type: 'object', description: 'Full replacement state_machine object' },
+      summary: { type: 'string', description: 'Short explanation of the workflow change' },
     },
     required: ['automation_config'],
   },

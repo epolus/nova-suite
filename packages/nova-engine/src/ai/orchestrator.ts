@@ -1,9 +1,21 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import type { PoolClient } from 'pg';
 import { config } from '../config';
-import { enrichCatalogAssistantReply } from '@nova-suite/shared';
+import { enrichCatalogAssistantReply, validateAutomationConfig } from '@nova-suite/shared';
 import { getLlmProvider } from './providers';
 import { buildSystemPrompt } from './prompts';
+import {
+  acceptRecoveredAutomation,
+  looksLikeEditorEditRequest,
+  repairEditorAutomation,
+  afterSuccessStateId,
+  userAskedToCreateCi,
+} from './automation-repair';
+import {
+  extractStateMachineFromTexts,
+  extractValidStateMachineFromTexts,
+  type AiEditorSnapshot,
+} from './editor-snapshot';
 import { getToolsForPersona } from './tools/definitions';
 import { executeTool } from './tools/executor';
 import { enrichChatResultWithEmbeddedToolCalls, isLikelyRawToolOutput } from './tool-call-parse';
@@ -23,6 +35,7 @@ export interface RunChatTurnParams {
   tenantId: string;
   persona: AiPersona;
   context?: AiConversationContext;
+  editor?: AiEditorSnapshot;
   userMessage: string;
   onToken?: (chunk: string) => void;
 }
@@ -33,15 +46,39 @@ export interface RunChatTurnResult {
   usage?: { promptTokens?: number; completionTokens?: number };
 }
 
+export function collectTurnRecoveryTexts(messages: AiChatMessage[], assistantContent: string): string[] {
+  const texts: string[] = [];
+  let lastUser = -1;
+  for (let i = 0; i < messages.length; i += 1) {
+    if (messages[i]?.role === 'user') lastUser = i;
+  }
+  for (let i = lastUser + 1; i < messages.length; i += 1) {
+    const message = messages[i];
+    if (!message || message.role === 'system' || message.role === 'user') continue;
+    if (message.content) texts.push(message.content);
+    for (const toolCall of message.tool_calls ?? []) {
+      texts.push(JSON.stringify(toolCall.arguments));
+      const config = toolCall.arguments.automation_config;
+      if (typeof config === 'string') texts.push(config);
+      else if (config && typeof config === 'object') texts.push(JSON.stringify(config));
+    }
+  }
+  if (assistantContent) texts.push(assistantContent);
+  return texts;
+}
+
+export const RECENT_CHAT_HISTORY_SQL = `SELECT role, content
+     FROM (
+       SELECT role, content, created_at
+       FROM ai_messages
+       WHERE conversation_id = $1 AND role IN ('user', 'assistant')
+       ORDER BY created_at DESC
+       LIMIT 40
+     ) recent
+     ORDER BY created_at ASC`;
+
 async function loadHistory(client: PoolClient, conversationId: string): Promise<AiChatMessage[]> {
-  const res = await client.query(
-    `SELECT role, content
-     FROM ai_messages
-     WHERE conversation_id = $1 AND role IN ('user', 'assistant')
-     ORDER BY created_at ASC
-     LIMIT 40`,
-    [conversationId],
-  );
+  const res = await client.query(RECENT_CHAT_HISTORY_SQL, [conversationId]);
   return res.rows.map((row: { role: string; content: string }) => ({
     role: row.role as 'user' | 'assistant',
     content: row.content ?? '',
@@ -100,7 +137,7 @@ const CATALOG_REPLY_INSTRUCTION =
   'Answer in plain language. For each catalog item, include its path exactly as returned (starts with /catalog/). Never use raw UUIDs alone, external URLs (https://), or manual browse/search steps.';
 
 const AGENT_REPLY_INSTRUCTION =
-  'Answer in plain language using the incident data already loaded. Never output JSON or tool syntax, and never ask the user for an incident id.';
+  'Answer in plain language using the incident data already loaded. If you proposed editor JSON, explain the change without pasting the full JSON. Never output JSON or tool syntax, and never ask the user for an incident id.';
 
 async function prefetchIncidentContext(
   messages: AiChatMessage[],
@@ -148,7 +185,7 @@ function replyRecoveryInstruction(persona: AiPersona): string {
 }
 
 export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTurnResult> {
-  const { client, withClient, conversationId, userId, tenantId, persona, context, userMessage, onToken } = params;
+  const { client, withClient, conversationId, userId, tenantId, persona, context, editor, userMessage, onToken } = params;
   const runWithDb = <T>(fn: (dbClient: PoolClient) => Promise<T>): Promise<T> => {
     if (withClient) return withClient(fn);
     if (!client) throw new Error('runChatTurn requires either client or withClient');
@@ -161,7 +198,7 @@ export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTur
   const messages: AiChatMessage[] = await runWithDb(async (dbClient) => {
     await storeMessage(dbClient, conversationId, 'user', userMessage);
     const msgs: AiChatMessage[] = [
-      { role: 'system', content: buildSystemPrompt(persona, context) },
+      { role: 'system', content: buildSystemPrompt(persona, context, editor) },
       ...(await loadHistory(dbClient, conversationId)),
     ];
     await prefetchIncidentContext(msgs, { client: dbClient, userId, tenantId, persona, context });
@@ -292,6 +329,136 @@ export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTur
     assistantContent = finalizeAssistantReply(final.content || assistantContent, messages);
     if (onToken && assistantContent) onToken(assistantContent);
   }
+
+  const hasValidAutomation = () => pendingActions.some(
+    (action) => action.action_type === 'propose_automation_config' && !(action.validation_errors?.length),
+  );
+
+  const storeAutomationProposal = async (automationConfig: Record<string, unknown>, summary: string) => {
+    pendingActions.push(
+      await runWithDb((dbClient) =>
+        storePendingAction(dbClient, conversationId, 'propose_automation_config', {
+          automation_config: automationConfig,
+          summary,
+          catalog_task_id: context?.catalogTaskId ?? null,
+        }),
+      ),
+    );
+  };
+
+  if (editor && persona === 'agent' && !hasValidAutomation()) {
+    const recoveryTexts = collectTurnRecoveryTexts(messages, assistantContent);
+    const recovered = acceptRecoveredAutomation(
+      extractValidStateMachineFromTexts(recoveryTexts) ?? extractStateMachineFromTexts(recoveryTexts),
+      userMessage,
+    );
+    if (recovered) {
+      await storeAutomationProposal(recovered, 'Recovered from assistant reply');
+    }
+  }
+
+  const applyEditorRepair = async () => {
+    if (!editor || persona !== 'agent' || hasValidAutomation()) return;
+    const lastProposal = [...pendingActions]
+      .reverse()
+      .find((action) => action.action_type === 'propose_automation_config')
+      ?.payload.automation_config;
+    const repaired = repairEditorAutomation({
+      editorJson: editor.json,
+      userMessage,
+      proposal: lastProposal ?? extractStateMachineFromTexts(collectTurnRecoveryTexts(messages, assistantContent)),
+    });
+    if (!repaired || validateAutomationConfig(repaired).length > 0) return;
+    await storeAutomationProposal(repaired, 'Repaired automation from the open editor');
+    if (userAskedToCreateCi(userMessage)) {
+      const afterId = afterSuccessStateId(
+        userMessage,
+        typeof repaired.startAt === 'string' ? repaired.startAt : 'the previous step',
+      );
+      assistantContent = `Added a CI create step after ${afterId} succeeds. Save the workflow to keep this draft.`;
+      await runWithDb((dbClient) => storeMessage(dbClient, conversationId, 'assistant', assistantContent));
+    }
+  };
+
+  await applyEditorRepair();
+
+  if (editor && persona === 'agent' && !hasValidAutomation() && looksLikeEditorEditRequest(userMessage)) {
+    const invalidErrors = pendingActions
+      .filter((action) => action.action_type === 'propose_automation_config')
+      .flatMap((action) => action.validation_errors ?? []);
+    messages.push({
+      role: 'user',
+      content: [
+        'The automation change was not applied because the proposed JSON was invalid.',
+        `Validation errors: ${invalidErrors.join('; ') || 'missing or unparsable automation_config'}.`,
+        'Current editor JSON:',
+        editor.json,
+        'Call propose_automation_config with a complete valid state_machine object based on the current editor JSON.',
+        'Keep every existing state. Pass automation_config as a JSON object.',
+        'Do not ask the user to save or publish yet.',
+      ].join('\n'),
+    });
+    const retry = enrichChatResultWithEmbeddedToolCalls(
+      await provider.chat(messages, tools),
+      tools,
+      context,
+    );
+    if (retry.usage?.promptTokens) totalUsage.promptTokens += retry.usage.promptTokens;
+    if (retry.usage?.completionTokens) totalUsage.completionTokens += retry.usage.completionTokens;
+    if (retry.toolCalls.length) {
+      messages.push({ role: 'assistant', content: retry.content || '', tool_calls: retry.toolCalls });
+      await runWithDb(async (dbClient) => {
+        await storeMessage(
+          dbClient,
+          conversationId,
+          'assistant',
+          retry.content || '',
+          retry.toolCalls.map((tc) => ({ id: tc.id, name: tc.name, arguments: tc.arguments })),
+        );
+        for (const tc of retry.toolCalls) {
+          const toolResult = await executeTool(
+            { client: dbClient, userId, tenantId, persona, conversationContext: context },
+            tc.name,
+            tc.arguments,
+          );
+          messages.push({
+            role: 'tool',
+            content: toolResult.content,
+            tool_call_id: tc.id,
+            name: tc.name,
+          });
+          await storeMessage(dbClient, conversationId, 'tool', toolResult.content, {
+            tool_call_id: tc.id,
+            name: tc.name,
+          });
+          if (toolResult.propose) {
+            pendingActions.push(
+              await storePendingAction(
+                dbClient,
+                conversationId,
+                toolResult.propose.action_type,
+                toolResult.propose.payload,
+                toolResult.propose.validation_errors,
+              ),
+            );
+          }
+        }
+      });
+    } else if (retry.content.trim()) {
+      assistantContent = finalizeAssistantReply(retry.content, messages);
+    }
+
+    if (!hasValidAutomation()) {
+      const recovered = acceptRecoveredAutomation(
+        extractValidStateMachineFromTexts(collectTurnRecoveryTexts(messages, assistantContent))
+          ?? extractStateMachineFromTexts(collectTurnRecoveryTexts(messages, assistantContent)),
+        userMessage,
+      );
+      if (recovered) await storeAutomationProposal(recovered, 'Recovered after automation retry');
+    }
+  }
+
+  await applyEditorRepair();
 
   return { assistantContent, pendingActions, usage: totalUsage };
 }

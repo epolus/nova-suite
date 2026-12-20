@@ -5,9 +5,9 @@ Nova Suite includes a server-side AI assistant with two personas:
 | Persona | Users | Capabilities |
 |---------|-------|----------------|
 | **ESS** | Employee self-service (`user` role) | KB search, **service catalog** search (e.g. find “New Laptop”), draft incidents (confirm to create) |
-| **Agent** | Fulfiller / admin | Incident context, KB suggestions, draft work notes, propose catalog `automation_config` |
+| **Agent** | Fulfiller / admin | Incident context, KB suggestions, draft work notes, edit the open workflow or catalog automation JSON |
 
-All **writes require explicit confirmation** in the chat UI. The LLM never calls Postgres directly—only registered tools under tenant RLS.
+Ticket writes require explicit confirmation in the chat UI. Valid automation JSON is applied to the open editor as a draft; the user still saves. The LLM never calls Postgres directly—only registered tools under tenant RLS.
 
 ## Enable
 
@@ -52,7 +52,7 @@ Restart **nova-engine** after changing AI env vars. Rebuild is not required for 
 | `GET` | `/api/ai/status` | Feature flags (no LLM call) |
 | `POST` | `/api/ai/conversations` | Start thread (`persona`, optional `context`) |
 | `GET` | `/api/ai/conversations/:id` | History + pending actions |
-| `POST` | `/api/ai/conversations/:id/messages` | Send message (`stream: true` for SSE) |
+| `POST` | `/api/ai/conversations/:id/messages` | Send message (`stream: true` for SSE). Optional `editor` snapshot carries the live workflow/catalog JSON for that turn. |
 | `POST` | `/api/ai/conversations/:id/actions/:actionId/confirm` | Execute pending action |
 | `DELETE` | `/api/ai/conversations/:id/actions/:actionId` | Dismiss pending action |
 
@@ -60,7 +60,8 @@ Restart **nova-engine** after changing AI env vars. Rebuild is not required for 
 
 - **ESS**: floating chat button (bottom-right) on all ESS layout pages.
 - **Agent**: same on fulfiller layout; incident and catalog task pages pass `incidentId` / `catalogTaskId` context automatically.
-- **Catalog automation**: valid proposals offer **Apply to editor**; you still **Save** the task manually.
+- Closing the panel keeps the current thread. Reopening it, or reloading the tab, restores messages and unexpired pending actions. **New chat** starts a fresh thread.
+- **Workflow editor** (`/admin/workflows/editor`) and automated catalog tasks send the live JSON with each message. A valid `state_machine` proposal is written into the open editor immediately. Use **Undo editor change** to restore the previous JSON. **Save draft** / **Save** is still required to persist. Invalid proposals are not applied. Local models sometimes return Python-style or truncated JSON; the engine repairs that payload, retries once, and can insert a CI create step from the open editor when the user clearly asks for that change.
 
 ## Database
 

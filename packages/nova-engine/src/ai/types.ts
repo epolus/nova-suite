@@ -49,3 +49,5 @@ export interface AiConversationContext {
   catalogTaskId?: string;
   serviceItemId?: string;
 }
+
+export type { AiEditorKind, AiEditorSnapshot } from './editor-snapshot';

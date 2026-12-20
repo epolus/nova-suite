@@ -1,6 +1,13 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { request, apiFetch } from '../http';
-import type { AiChatMessageRow, AiConversationContext, AiPendingAction, AiPersona, AiStatus } from '../types';
+import type {
+  AiChatMessageRow,
+  AiConversationContext,
+  AiEditorSnapshot,
+  AiPendingAction,
+  AiPersona,
+  AiStatus,
+} from '../types';
 
 export const ai = {
   status: () => request<AiStatus>('/ai/status'),
@@ -15,6 +22,19 @@ export const ai = {
       messages: AiChatMessageRow[];
       pending_actions: AiPendingAction[];
     }>(`/ai/conversations/${id}`),
+  getConversationOrNull: async (id: string) => {
+    const res = await apiFetch(`/ai/conversations/${id}`);
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error(typeof body.error === 'string' ? body.error : 'Failed to load conversation');
+    }
+    return res.json() as Promise<{
+      conversation: { id: string; persona: AiPersona; context: AiConversationContext };
+      messages: AiChatMessageRow[];
+      pending_actions: AiPendingAction[];
+    }>;
+  },
   confirmAction: (conversationId: string, actionId: string) =>
     request<{ result: Record<string, unknown> }>(
       `/ai/conversations/${conversationId}/actions/${actionId}/confirm`,
@@ -27,6 +47,7 @@ export const ai = {
     content: string,
     handlers: {
       context?: AiConversationContext;
+      editor?: AiEditorSnapshot;
       onToken: (chunk: string) => void;
       onDone: (data: { content: string; pending_actions: AiPendingAction[] }) => void;
       onError: (message: string) => void;
@@ -39,6 +60,7 @@ export const ai = {
         content,
         stream: true,
         ...(handlers.context ? { context: handlers.context } : {}),
+        ...(handlers.editor ? { editor: handlers.editor } : {}),
       }),
     });
     if (!res.ok) {

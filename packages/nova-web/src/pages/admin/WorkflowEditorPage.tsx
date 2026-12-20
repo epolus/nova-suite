@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import PageHeader from '../../components/PageHeader';
 import type { UnifiedAutomationDesignerHandle } from '../../components/workflow/UnifiedAutomationDesigner';
@@ -8,7 +8,6 @@ import UnsavedChangesDialog from '../../components/ui/UnsavedChangesDialog';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { useLatestRef } from '../../hooks/useLatestRef';
 import { admin, type WorkflowDefinition } from '../../api/client';
-import { diffObjects } from './workflow-editor/diff';
 import { WorkflowEditorSidePanel, WorkflowEditorToolbar } from './WorkflowEditorToolbar';
 import {
   normalizeLoadedDefinition,
@@ -18,6 +17,8 @@ import {
   type EditorSnapshot,
   type PersistedUnifiedDefinition,
 } from './workflow-editor/definition';
+import { useWorkflowEditorAiSession } from './workflow-editor/useWorkflowEditorAiSession';
+import { useWorkflowEditorDerivedState } from './workflow-editor/useWorkflowEditorDerivedState';
 
 export default function WorkflowEditorPage() {
   const t = useTranslations('pages.admin.workflows.editor');
@@ -40,6 +41,16 @@ export default function WorkflowEditorPage() {
   const designerRef = useRef<UnifiedAutomationDesignerHandle | null>(null);
   const [designerEpoch, setDesignerEpoch] = useState(0);
   const [designerMounted, setDesignerMounted] = useState(true);
+  const remountDesigner = useCallback(() => setDesignerEpoch((n) => n + 1), []);
+  useWorkflowEditorAiSession({
+    automationConfigJson,
+    setAutomationConfigJson,
+    definitionId,
+    definitionName,
+    workflowType,
+    designerRef,
+    onCanvasReplace: remountDesigner,
+  });
 
   const refreshDefinitions = useCallback(() => {
     setLoadingDefinitions(true);
@@ -70,44 +81,20 @@ export default function WorkflowEditorPage() {
     return () => { cancelled = true; };
   }, [t]);
 
-  const parsedAutomationConfig = useMemo(() => {
-    try {
-      const raw = JSON.parse(automationConfigJson || '{}');
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { value: {} as Record<string, unknown>, valid: false };
-      return { value: raw as Record<string, unknown>, valid: true };
-    } catch {
-      return { value: {} as Record<string, unknown>, valid: false };
-    }
-  }, [automationConfigJson]);
-
-  const serializedDraft = useMemo<PersistedUnifiedDefinition>(() => ({
-    kind: 'unified_automation_designer_v1',
+  const {
+    parsedAutomationConfig,
+    serializedDraft,
+    diffChanges,
+    hasPublished,
+    isDirty,
+  } = useWorkflowEditorDerivedState({
+    automationConfigJson,
     workflowType,
-    automationConfig: parsedAutomationConfig.value,
-  }), [workflowType, parsedAutomationConfig.value]);
-
-  const diffChanges = useMemo(() => {
-    if (!loadedPublishedDefinition) return [];
-    return diffObjects(loadedPublishedDefinition, serializedDraft as unknown as Record<string, unknown>);
-  }, [loadedPublishedDefinition, serializedDraft]);
-
-  const hasPublished = loadedPublishedDefinition !== null;
-
-  const currentSnapshot = useMemo<EditorSnapshot>(() => ({
+    loadedPublishedDefinition,
     definitionId,
     definitionName,
-    workflowType,
-    config: stableConfigJson(automationConfigJson),
-  }), [automationConfigJson, definitionId, definitionName, workflowType]);
-
-  const isDirty = Boolean(
-    baseline && (
-      baseline.definitionId !== currentSnapshot.definitionId ||
-      baseline.definitionName !== currentSnapshot.definitionName ||
-      baseline.workflowType !== currentSnapshot.workflowType ||
-      baseline.config !== currentSnapshot.config
-    ),
-  );
+    baseline,
+  });
 
   const saveDraft = useCallback(async (automationConfigOverride?: Record<string, unknown>): Promise<boolean> => {
     if (!definitionName.trim()) {

@@ -254,6 +254,7 @@ const UnifiedAutomationDesignerInner = forwardRef(function UnifiedAutomationDesi
     setPrevConfigJson(initialConfigJson);
     if (initialConfigJson && initialConfigJson === lastEmittedJson) {
       // Echo of our own apply — keep editor mounted.
+      if (skipNextRemount) setSkipNextRemount(false);
     } else if (skipNextRemount) {
       setSkipNextRemount(false);
       setLastEmittedJson(initialConfigJson);
@@ -292,11 +293,18 @@ const UnifiedAutomationDesignerInner = forwardRef(function UnifiedAutomationDesi
         return null;
       }
       setBuilderError('');
+      const json = JSON.stringify(out.config, null, 2);
+      // Snapshot flushes must not arm skipNextRemount when the parent JSON is
+      // already current; otherwise a later assistant apply is treated as an echo.
+      if (json === initialConfigJson) {
+        lastEmittedJsonRef.current = json;
+        return out.config;
+      }
       return applySerializedConfig(out.config);
     } catch {
       return null;
     }
-  }, [applySerializedConfig, formatError, loaded.error]);
+  }, [applySerializedConfig, formatError, initialConfigJson, loaded.error]);
 
   useImperativeHandle(ref, () => ({ flush }), [flush]);
 
