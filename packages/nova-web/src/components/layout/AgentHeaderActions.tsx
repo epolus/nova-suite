@@ -9,6 +9,7 @@ export function AgentHeaderActions({
   cartLabel,
   displayName,
   rolesLabel,
+  rolesTitle,
   settingsLabel,
   logoutLabel,
   onSettings,
@@ -18,13 +19,14 @@ export function AgentHeaderActions({
   cartLabel: string;
   displayName: string;
   rolesLabel: string;
+  rolesTitle: string;
   settingsLabel: string;
   logoutLabel: string;
   onSettings: () => void;
   onLogout: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
       <CreateMenu />
       <NavLink
         to="/cart"
@@ -47,14 +49,18 @@ export function AgentHeaderActions({
           </span>
         )}
       </NavLink>
-      <DarkModeToggle variant="on-dark-header" />
+      <div className="hidden sm:block">
+        <DarkModeToggle variant="on-dark-header" />
+      </div>
       <NotificationBell />
       <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0" style={{ backgroundColor: 'var(--color-primary)' }}>
         {displayName.charAt(0) || '?'}
       </div>
-      <div className="hidden sm:block">
-        <p className="text-sm font-medium text-white leading-none">{displayName}</p>
-        <p className="text-xs text-slate-400 mt-0.5">{rolesLabel}</p>
+      <div className="hidden sm:block min-w-0 max-w-40">
+        <p className="text-sm font-medium text-white leading-none truncate" title={displayName}>{displayName}</p>
+        {rolesLabel ? (
+          <p className="text-xs text-slate-400 mt-0.5 truncate" title={rolesTitle}>{rolesLabel}</p>
+        ) : null}
       </div>
       <button type="button" onClick={onSettings} className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-md transition-colors" title={settingsLabel}>
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

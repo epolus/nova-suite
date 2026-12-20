@@ -286,7 +286,8 @@
     },
     "userMenu": {
       "profileSettings": "Paramètres du profil",
-      "logout": "Déconnexion"
+      "logout": "Déconnexion",
+      "rolesSummary": "{role} +{count}"
     },
     "sidebar": {
       "expandNavigation": "Développer la navigation",

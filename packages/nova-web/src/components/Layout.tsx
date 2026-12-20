@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useApiObjectUrl } from '../hooks/useApiObjectUrl';
 import GlobalSearch from './GlobalSearch';
 import { AgentHeaderActions } from './layout/AgentHeaderActions';
+import { summarizeHeaderRoles } from '../utils/headerRoles';
 import {
   agentNav,
   catalogDesignerNav,
@@ -172,6 +173,8 @@ export default function Layout() {
   const restName = appNameParts.slice(1).join(' ');
 
   const isAdmin = isAdminRole(user?.roles);
+  const headerRoles = summarizeHeaderRoles(user?.roles);
+  const rolesLabel = headerRoles.extra > 0 ? tCommon('userMenu.rolesSummary', { role: headerRoles.primary, count: headerRoles.extra }) : headerRoles.primary;
   const localizedNav: NavItemDef[] = agentNav
     .filter((item) => {
       if (item.to === '/reports') return hasReportingViewRole(user?.roles);
@@ -275,7 +278,7 @@ export default function Layout() {
     <AiAssistantProvider persona="agent">
     <div className="flex flex-col h-full">
       {/* ── Top header ── */}
-      <header className="shrink-0 h-14 flex items-center justify-between px-4 border-b border-white/10 z-10" style={{ backgroundColor: 'var(--color-sidebar-bg)' }}>
+      <header className="shrink-0 h-14 flex items-center justify-between gap-2 sm:gap-3 px-2 sm:px-4 border-b border-white/10 z-10" style={{ backgroundColor: 'var(--color-sidebar-bg)' }}>
         <button
           type="button"
           className="md:hidden p-2 -ml-1 text-slate-300 hover:text-white hover:bg-white/10 rounded-md"
@@ -289,9 +292,9 @@ export default function Layout() {
           </svg>
         </button>
         {/* Logo + name */}
-        <button onClick={() => navigate('/')} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
+        <button onClick={() => navigate('/')} className="flex items-center gap-3 hover:opacity-80 transition-opacity shrink-0 min-w-0">
           {logoSrc && <img src={logoSrc} alt="" className="w-7 h-7 object-contain rounded-sm" />}
-          <span className="text-lg font-bold tracking-tight text-white">
+          <span className="hidden sm:inline text-lg font-bold tracking-tight text-white whitespace-nowrap">
             <span style={{ color: 'var(--color-primary)' }}>{firstName}</span>
             {restName ? ` ${restName}` : ''}
           </span>
@@ -308,7 +311,8 @@ export default function Layout() {
           cartCount={cartCount}
           cartLabel={tCommon('cart.label')}
           displayName={user?.display_name || '?'}
-          rolesLabel={user?.roles?.join(', ') || ''}
+          rolesLabel={rolesLabel}
+          rolesTitle={headerRoles.title}
           settingsLabel={tCommon('userMenu.profileSettings')}
           logoutLabel={tCommon('userMenu.logout')}
           onSettings={() => navigate('/profile/settings')}
