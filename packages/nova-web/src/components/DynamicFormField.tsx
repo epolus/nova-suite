@@ -6,6 +6,7 @@ import { cmdb } from '../api/client';
 import UserDateInput from './UserDateInput';
 import { UserRefPicker } from './UserRefPicker';
 import { LocationRefPicker } from './LocationRefPicker';
+import { CostCenterRefPicker } from './CostCenterRefPicker';
 import { useFieldControl } from './ui/fieldControl';
 
 interface Props {
@@ -113,6 +114,15 @@ export default function DynamicFormField({ field, value, onChange }: Props) {
         />
       ) : field.type === 'location_ref' ? (
         <LocationRefPicker
+          id={fieldControl.id}
+          name={fieldControl.name}
+          ariaLabel={labelText}
+          value={value}
+          onChange={onChange}
+          placeholder={field.placeholder}
+        />
+      ) : field.type === 'cost_center_ref' ? (
+        <CostCenterRefPicker
           id={fieldControl.id}
           name={fieldControl.name}
           ariaLabel={labelText}

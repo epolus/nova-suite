@@ -4697,15 +4697,19 @@
       "searchCiSuffix": " ({class})",
       "searchUser": "Search users...",
       "searchLocation": "Search locations...",
+      "searchCostCenter": "Rechercher des centres de coûts...",
       "noCiFound": "No CIs found",
       "noCiMatching": "No CIs matching \"{query}\"",
       "noUserFound": "No users found",
       "noUserMatching": "No users matching \"{query}\"",
       "noLocationFound": "No locations found",
       "noLocationMatching": "No locations matching \"{query}\"",
+      "noCostCenterFound": "Aucun centre de coûts trouvé",
+      "noCostCenterMatching": "Aucun centre de coûts correspondant à \"{query}\"",
       "searching": "Searching...",
       "loadingUsers": "Loading users...",
       "loadingLocations": "Loading locations...",
+      "loadingCostCenters": "Chargement des centres de coûts...",
       "selected": "Selected: {name}"
     },
     "formBuilder": {
@@ -4720,7 +4724,8 @@
         "multiselect": "Multi-select",
         "cmdbRef": "CMDB Reference",
         "userRef": "User Reference",
-        "locationRef": "Location Reference"
+        "locationRef": "Location Reference",
+        "costCenterRef": "Référence centre de coûts"
       },
       "addField": "Add Field",
       "editField": "Edit Field",

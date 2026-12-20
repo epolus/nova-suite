@@ -384,6 +384,15 @@ router.post(
               throw BadRequest(`${field.label || field.name}: Referenced location not found`);
             }
           }
+          if (field.type === 'cost_center_ref') {
+            const costCenterCheck = await client.query(
+              'SELECT id FROM cost_centers WHERE id = $1 AND is_active = true',
+              [val],
+            );
+            if (costCenterCheck.rows.length === 0) {
+              throw BadRequest(`${field.label || field.name}: Referenced cost center not found`);
+            }
+          }
         }
       }
 
@@ -530,6 +539,15 @@ router.post(
                 );
                 if (locationCheck.rows.length === 0) {
                   throw BadRequest(`${serviceItem.name} - ${field.label || field.name}: Referenced location not found`);
+                }
+              }
+              if (field.type === 'cost_center_ref') {
+                const costCenterCheck = await client.query(
+                  'SELECT id FROM cost_centers WHERE id = $1 AND is_active = true',
+                  [val],
+                );
+                if (costCenterCheck.rows.length === 0) {
+                  throw BadRequest(`${serviceItem.name} - ${field.label || field.name}: Referenced cost center not found`);
                 }
               }
             }

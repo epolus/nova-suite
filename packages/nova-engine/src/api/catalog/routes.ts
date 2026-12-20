@@ -406,6 +406,19 @@ router.get('/locations', async (req: Request, res: Response, next: NextFunction)
   }
 });
 
+// ─── GET /api/catalog/cost-centers (for cost_center_ref fields) ───
+router.get('/cost-centers', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const result = await client.query(
+      'SELECT id, code, name, is_active FROM cost_centers ORDER BY code, name',
+    );
+    res.json({ cost_centers: result.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ─── POST /api/catalog/categories ───
 router.post(
   '/categories',

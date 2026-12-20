@@ -20,7 +20,7 @@ export interface Category {
 export interface FormField {
   name: string;
   label?: string;
-  type: 'text' | 'textarea' | 'date' | 'number' | 'email' | 'checkbox' | 'select' | 'multiselect' | 'cmdb_ref' | 'user_ref' | 'location_ref';
+  type: 'text' | 'textarea' | 'date' | 'number' | 'email' | 'checkbox' | 'select' | 'multiselect' | 'cmdb_ref' | 'user_ref' | 'location_ref' | 'cost_center_ref';
   required?: boolean;
   options?: string[];
   option_labels?: Record<string, string>;

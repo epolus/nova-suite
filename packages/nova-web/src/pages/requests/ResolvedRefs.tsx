@@ -40,6 +40,17 @@ export function ResolvedLocationRef({ locationId }: { locationId: string }) {
   return <span>{label}</span>;
 }
 
+export function ResolvedCostCenterRef({ costCenterId }: { costCenterId: string }) {
+  const [label, setLabel] = useState<string>(costCenterId);
+  useEffect(() => {
+    catalog.costCenters().then((res) => {
+      const center = res.cost_centers.find((row) => row.id === costCenterId);
+      if (center) setLabel(`${center.code} — ${center.name}`);
+    }).catch(() => {});
+  }, [costCenterId]);
+  return <span>{label}</span>;
+}
+
 export function FormFieldValue({
   type,
   value,
@@ -53,6 +64,7 @@ export function FormFieldValue({
   if (type === 'cmdb_ref' && value) return <ResolvedCmdbRef ciId={String(value)} />;
   if (type === 'user_ref' && value) return <ResolvedUserRef userId={String(value)} />;
   if (type === 'location_ref' && value) return <ResolvedLocationRef locationId={String(value)} />;
+  if (type === 'cost_center_ref' && value) return <ResolvedCostCenterRef costCenterId={String(value)} />;
   if (type === 'checkbox') return <>{String(value) === 'true' ? tStates('yes') : tStates('no')}</>;
   if (optionLabels) {
     if (Array.isArray(value)) {

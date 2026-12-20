@@ -95,7 +95,7 @@ Delivered within a week.",
                 {
                   "label": "Cost center",
                   "name": "cost_center",
-                  "type": "text",
+                  "type": "cost_center_ref",
                 },
                 {
                   "label": "Contact email",
@@ -463,9 +463,9 @@ throw new Error('ServiceNow script step "run_script" has not been ported yet');
             "subject": "section_label",
           },
           {
-            "code": "reference_unsupported",
-            "message": "Reference to cmn_cost_center has no Nova equivalent; converted to text.",
-            "severity": "warning",
+            "code": "cost_center_reference",
+            "message": "Reference to cmn_cost_center mapped to a Nova cost center.",
+            "severity": "info",
             "subject": "cost_center",
           },
           {
