@@ -10,11 +10,13 @@ import {
 } from '../../api/client';
 import Card from '../../components/Card';
 import Badge from '../../components/Badge';
+import Spinner from '../../components/Spinner';
 import { Button } from '../../components/ui/button';
 import {
   ArticleContentSection,
   ArticleDetailsSection,
   ArticleEditorEmpty,
+  ArticleEditorNotFound,
   ArticleMetaFooter,
 } from './articleEditorParts';
 import { FeedbackBlock } from './FeedbackBlock';
@@ -23,6 +25,8 @@ import type { KnowledgeForm } from './knowledgeSections';
 export function ArticleEditorPanel({
   selectedId,
   selected,
+  articleLoading,
+  onClearSelection,
   form,
   setForm,
   isReadOnlyView,
@@ -53,6 +57,8 @@ export function ArticleEditorPanel({
 }: {
   selectedId: string | 'new' | null;
   selected: KnowledgeArticleDetail | null;
+  articleLoading: boolean;
+  onClearSelection: () => void;
   form: KnowledgeForm;
   setForm: Dispatch<SetStateAction<KnowledgeForm>>;
   isReadOnlyView: boolean;
@@ -88,6 +94,19 @@ export function ArticleEditorPanel({
 
   if (!selectedId) {
     return <ArticleEditorEmpty isReadOnlyView={isReadOnlyView} openNew={openNew} />;
+  }
+
+  if (selectedId !== 'new' && !selected) {
+    if (articleLoading) {
+      return (
+        <div className="lg:col-span-3">
+          <Card>
+            <Spinner />
+          </Card>
+        </div>
+      );
+    }
+    return <ArticleEditorNotFound onBack={onClearSelection} />;
   }
 
   return (
