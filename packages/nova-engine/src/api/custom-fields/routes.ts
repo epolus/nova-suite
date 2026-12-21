@@ -2,7 +2,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { authenticate, getRequestClient, releaseTenantClient, setTenantRLS } from '../../middleware/auth';
 import { AppError, NotFound } from '../../middleware/errorHandler';
-import { hasAnyRole } from '../roles';
+import { assertAssetReadable } from '../assets/access';
 import {
   isCustomFieldEntityType,
   listFieldDefinitions,
@@ -61,17 +61,7 @@ router.get('/:entityType/:entityId/values', async (req: Request, res: Response, 
     }
     const client = getRequestClient(req);
     if (entityType === 'asset') {
-      const canReadAsset = hasAnyRole(req, [
-        'admin',
-        'fulfiller',
-        'configuration_manager',
-        'change_manager',
-        'problem',
-        'problem_manager',
-      ]);
-      if (!canReadAsset) throw new AppError(403, 'Insufficient permissions');
-      const parent = await client.query('SELECT 1 FROM assets WHERE id = $1', [entityId]);
-      if (parent.rows.length === 0) throw NotFound('Asset not found');
+      await assertAssetReadable(client, req, entityId);
     } else if (entityType === 'incident') {
       const parent = await client.query('SELECT 1 FROM incidents WHERE id = $1', [entityId]);
       if (parent.rows.length === 0) throw NotFound('Incident not found');

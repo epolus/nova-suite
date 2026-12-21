@@ -117,7 +117,7 @@ export const incidents = {
       body: JSON.stringify(body),
     }),
   aiSuggestions: (id: string) =>
-    request<{ suggestions: IncidentAiSuggestion[] }>(`/incidents/${id}/ai-suggestions`),
+    request<{ enabled?: boolean; suggestions: IncidentAiSuggestion[] }>(`/incidents/${id}/ai-suggestions`),
   acceptAiSuggestion: (incidentId: string, suggestionId: string) =>
     request<{ suggestion_id: string; status: string; incident: Incident }>(
       `/incidents/${incidentId}/ai-suggestions/${suggestionId}/accept`,

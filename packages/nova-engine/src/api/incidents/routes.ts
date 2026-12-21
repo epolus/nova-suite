@@ -31,6 +31,7 @@ import {
 import { AppError } from '../../middleware/errorHandler';
 import { createEssIncident } from '../../domain/incidents/create-ess-incident';
 import { schedulePostCreateAiAssist } from '../../ai/post-create';
+import { loadTenantAiSettings } from '../../ai/tenant-ai-settings';
 import {
   enqueueIncidentEscalationStartJob,
   enqueueNotificationDispatchStartJob,
@@ -601,8 +602,11 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const client = getRequestClient(req);
-      const suggestions = await listAiSuggestions(client, String(req.params.id));
-      res.json({ suggestions });
+      const settings = await loadTenantAiSettings(client);
+      const suggestions = settings.ai_triage_on_create
+        ? await listAiSuggestions(client, String(req.params.id))
+        : [];
+      res.json({ enabled: settings.ai_triage_on_create, suggestions });
     } catch (err) {
       next(err);
     }

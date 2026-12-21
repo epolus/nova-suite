@@ -11,27 +11,21 @@ import {
   updateAssetSchema,
 } from '../../domain/schemas';
 import { parameterizedSet } from '../../data/parameterized-set';
-import { hasAnyRole, hasChangeRole, hasProblemRole, isAdminRole } from '../roles';
+import { hasChangeRole, hasProblemRole, isAdminRole } from '../roles';
 import { loadCustomFieldsMap, upsertCustomFields } from '../../domain/custom-fields';
 import {
   assignAsset,
   listAssetAssignments,
   returnAsset,
 } from '../../domain/asset-assignments';
+import {
+  assertAssetReadable,
+  assertLinkedCiReadable,
+  canReadAllAssets,
+} from './access';
 
 const router = Router();
 router.use(authenticate, setTenantRLS, releaseTenantClient);
-
-function canReadAssets(req: Request): boolean {
-  return hasAnyRole(req, [
-    'admin',
-    'fulfiller',
-    'configuration_manager',
-    'change_manager',
-    'problem',
-    'problem_manager',
-  ]);
-}
 
 function canManageAssets(req: Request): boolean {
   return isAdminRole(req) || hasChangeRole(req) || hasProblemRole(req);
@@ -39,13 +33,26 @@ function canManageAssets(req: Request): boolean {
 
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    if (!canReadAssets(req)) throw new AppError(403, 'Insufficient permissions');
     const client = getRequestClient(req);
     const conditions = ['a.tenant_id = current_tenant_id()'];
     const params: unknown[] = [];
-    if (typeof req.query.linked_ci_id === 'string' && req.query.linked_ci_id) {
-      params.push(req.query.linked_ci_id);
+    const linkedCiId = typeof req.query.linked_ci_id === 'string' ? req.query.linked_ci_id : '';
+    if (linkedCiId) {
+      if (!canReadAllAssets(req)) {
+        await assertLinkedCiReadable(client, req, linkedCiId);
+      }
+      params.push(linkedCiId);
       conditions.push(`a.linked_ci_id = $${params.length}`);
+    } else if (!canReadAllAssets(req)) {
+      params.push(req.user!.id);
+      conditions.push(`(
+        a.owner_user_id = $${params.length}
+        OR EXISTS (
+          SELECT 1 FROM configuration_items ci_owned
+          WHERE ci_owned.id = a.linked_ci_id
+            AND (ci_owned.managed_by = $${params.length} OR ci_owned.assigned_to = $${params.length})
+        )
+      )`);
     }
     const rows = await client.query(
       `SELECT a.*, u.display_name AS owner_name, ci.display_name AS linked_ci_name
@@ -121,8 +128,8 @@ router.post('/', validateBody(createAssetSchema), async (req: Request, res: Resp
 
 router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    if (!canReadAssets(req)) throw new AppError(403, 'Insufficient permissions');
     const client = getRequestClient(req);
+    await assertAssetReadable(client, req, String(req.params.id));
     const row = await client.query(
       `SELECT a.*, u.display_name AS owner_name, ci.display_name AS linked_ci_name
        FROM assets a
@@ -182,6 +189,7 @@ router.patch('/:id', validateBody(updateAssetSchema), async (req: Request, res: 
 router.get('/:id/assignments', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
+    await assertAssetReadable(client, req, String(req.params.id));
     const assignments = await listAssetAssignments(client, String(req.params.id));
     res.json({ assignments });
   } catch (err) {

@@ -217,7 +217,7 @@ export function registerCoreGaps(registry: OpenAPIRegistry): void {
   }, { params: uuidParam, ...jsonBody(incidentLinkMajorIncidentSchema) });
 
   registerOp(registry, 'get', '/incidents/{id}/ai-suggestions', 'Incidents', 'List AI triage suggestions', {
-    200: { description: 'Suggestions' },
+    200: { description: 'Suggestions and whether AI triage is enabled for the tenant' },
   }, { params: uuidParam });
 
   registerOp(registry, 'post', '/incidents/{id}/ai-suggestions/{suggestionId}/accept', 'Incidents', 'Accept AI suggestion', {
