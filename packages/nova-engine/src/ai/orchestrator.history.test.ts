@@ -1,6 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, it } from 'vitest';
-import { collectTurnRecoveryTexts, RECENT_CHAT_HISTORY_SQL } from './orchestrator';
+import {
+  applyPrefetchedIncidentContext,
+  collectTurnRecoveryTexts,
+  RECENT_CHAT_HISTORY_SQL,
+} from './orchestrator';
 
 describe('recent chat history query', () => {
   it('loads the latest 40 user and assistant messages in chronological order', () => {
@@ -35,6 +39,21 @@ describe('recent chat history query', () => {
       '{"kind":"state_machine"}',
       '{"validation_errors":["bad"]}',
       'final summary',
+    ]);
+  });
+
+  it('appends prefetched incident context to the system prompt', () => {
+    const messages = [
+      { role: 'system' as const, content: 'You are Nova.' },
+      { role: 'user' as const, content: 'What is going on?' },
+    ];
+    applyPrefetchedIncidentContext(messages, 'INC-12 laptop VPN');
+    expect(messages).toEqual([
+      {
+        role: 'system',
+        content: 'You are Nova.\n\nIncident context already loaded:\nINC-12 laptop VPN',
+      },
+      { role: 'user', content: 'What is going on?' },
     ]);
   });
 });
