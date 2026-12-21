@@ -34,6 +34,13 @@ export function validateScheduleRange(start: unknown, end: unknown): void {
   }
 }
 
+const CHANGE_TYPE_EDITABLE_STATUSES = new Set(['draft', 'assessment']);
+
+/** Type and standard template stay mutable only before approval. */
+export function canEditChangeClassification(status: unknown): boolean {
+  return CHANGE_TYPE_EDITABLE_STATUSES.has(String(status || ''));
+}
+
 function asNullableString(value: unknown): string | null {
   if (value == null || value === '') return null;
   return String(value);
@@ -307,6 +314,30 @@ export async function updateChange(
   if (updates.assignment_group_id !== undefined) {
     const ok = await isChangeEnabledGroup(client, String(updates.assignment_group_id));
     if (!ok) throw new AppError(400, 'Assignment group is not enabled for Change Management');
+  }
+  const nextTypeId = updates.change_type_id !== undefined
+    ? asNullableString(updates.change_type_id)
+    : asNullableString(current.change_type_id);
+  const typeChanged = updates.change_type_id !== undefined
+    && String(updates.change_type_id || '') !== String(current.change_type_id || '');
+  const templateChanged = updates.standard_change_id !== undefined
+    && String(updates.standard_change_id || '') !== String(current.standard_change_id || '');
+  if ((typeChanged || templateChanged) && !canEditChangeClassification(current.status)) {
+    throw new AppError(409, 'Change type cannot be changed after the change has left assessment');
+  }
+  if (typeChanged) {
+    if (!nextTypeId) throw new AppError(400, 'Invalid change type');
+    const typeRes = await client.query(
+      `SELECT id, name FROM change_types
+         WHERE tenant_id = current_tenant_id()
+           AND id = $1
+           AND is_active = true`,
+      [nextTypeId],
+    );
+    if (typeRes.rows.length === 0) throw new AppError(400, 'Invalid change type');
+    if (String(typeRes.rows[0].name) !== 'standard') {
+      updates.standard_change_id = null;
+    }
   }
   {
     const nextStatus = asString(updates.status ?? current.status);

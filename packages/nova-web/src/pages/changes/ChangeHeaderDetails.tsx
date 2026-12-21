@@ -20,6 +20,7 @@ export function ChangeHeaderDetails({
   customFields,
   setCustomFields,
   applyTemplate,
+  classificationLocked,
 }: {
   change: Detail['change'];
   isNew: boolean;
@@ -31,6 +32,7 @@ export function ChangeHeaderDetails({
   customFields: Detail['customFields'];
   setCustomFields: Detail['setCustomFields'];
   applyTemplate: (templateId: string) => void;
+  classificationLocked: boolean;
 }) {
   const tChanges = useTranslations('pages.changes');
   const fieldLabel = useFieldLabel();
@@ -50,14 +52,27 @@ export function ChangeHeaderDetails({
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 [&>*]:min-w-0">
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-500">{tChanges('changeType')} <span className="text-red-500">*</span></label>
-          <select value={form.change_type_id} onChange={(e) => setForm((p) => ({ ...p, change_type_id: e.target.value, standard_change_id: '' }))} className={selectCls}>
+          <select
+            value={form.change_type_id}
+            onChange={(e) => setForm((p) => ({ ...p, change_type_id: e.target.value, standard_change_id: '' }))}
+            className={selectCls}
+            disabled={classificationLocked}
+          >
             <option value="">{tChanges('selectType')}</option>
             {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
+          {classificationLocked && (
+            <p className="mt-1 text-xs text-gray-500">{tChanges('changeTypeLocked')}</p>
+          )}
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-500">{tChanges('standardTemplate')}</label>
-          <select value={form.standard_change_id} onChange={(e) => applyTemplate(e.target.value)} className={selectCls}>
+          <select
+            value={form.standard_change_id}
+            onChange={(e) => applyTemplate(e.target.value)}
+            className={selectCls}
+            disabled={classificationLocked}
+          >
             <option value="">{tChanges('noTemplate')}</option>
             {templateOptions.map((t) => (
               <option key={t.id} value={t.id}>
