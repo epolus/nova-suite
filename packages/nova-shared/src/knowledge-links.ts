@@ -8,6 +8,9 @@ export interface KnowledgeArticleLink {
 
 const ARTICLE_ID =
   /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const ARTICLE_ID_TOKEN = /^[0-9a-f-]{36}$/i;
+const KNOWLEDGE_PATH_PREFIX = '/knowledge?articleid=';
+const MARKDOWN_HOST = /^[^/\s)]+$/;
 
 export function knowledgeArticlePath(id: string): string {
   return `/knowledge?articleId=${id}`;
@@ -54,22 +57,100 @@ function articlePathForId(
   return known?.get(id.toLowerCase())?.path ?? knowledgeArticlePath(id);
 }
 
+function articleIdFromKnowledgePath(path: string): string | null {
+  if (path.length !== KNOWLEDGE_PATH_PREFIX.length + 36) return null;
+  if (path.slice(0, KNOWLEDGE_PATH_PREFIX.length).toLowerCase() !== KNOWLEDGE_PATH_PREFIX) {
+    return null;
+  }
+  const id = path.slice(KNOWLEDGE_PATH_PREFIX.length);
+  return ARTICLE_ID_TOKEN.test(id) ? id : null;
+}
+
+function articleIdFromMarkdownKnowledgeHref(href: string): string | null {
+  const lower = href.toLowerCase();
+  let path = href;
+  if (lower.startsWith('https://') || lower.startsWith('http://')) {
+    const schemeLen = lower.startsWith('https://') ? 8 : 7;
+    const slash = href.indexOf('/', schemeLen);
+    if (slash < 0) return null;
+    const host = href.slice(schemeLen, slash);
+    if (!MARKDOWN_HOST.test(host)) return null;
+    path = href.slice(slash);
+  }
+  return articleIdFromKnowledgePath(path);
+}
+
+function createForwardFinder(text: string): (needle: string, from: number) => number {
+  const cache = new Map<string, { from: number; index: number }>();
+  return (needle, from) => {
+    const cached = cache.get(needle);
+    if (cached) {
+      if (cached.index === -1 && cached.from <= from) return -1;
+      if (cached.index >= from) return cached.index;
+    }
+    const index = text.indexOf(needle, from);
+    cache.set(needle, { from, index });
+    return index;
+  };
+}
+
+/** Linear scan so unmatched `[` prefixes cannot trigger polynomial regex backtracking. */
+function replaceMarkdownKnowledgeLinks(
+  text: string,
+  knownArticles?: ReadonlyMap<string, KnowledgeArticleLink>,
+): string {
+  const find = createForwardFinder(text);
+  let out = '';
+  let cursor = 0;
+
+  while (cursor < text.length) {
+    const open = find('[', cursor);
+    if (open < 0) {
+      out += text.slice(cursor);
+      break;
+    }
+
+    const closeLabel = find(']', open + 1);
+    if (closeLabel < 0) {
+      out += text.slice(cursor);
+      break;
+    }
+
+    if (closeLabel === open + 1 || text[closeLabel + 1] !== '(') {
+      out += text.slice(cursor, open + 1);
+      cursor = open + 1;
+      continue;
+    }
+
+    const closeHref = find(')', closeLabel + 2);
+    if (closeHref < 0) {
+      out += text.slice(cursor);
+      break;
+    }
+
+    const id = articleIdFromMarkdownKnowledgeHref(text.slice(closeLabel + 2, closeHref));
+    if (!id) {
+      out += text.slice(cursor, open + 1);
+      cursor = open + 1;
+      continue;
+    }
+
+    const label = text.slice(open + 1, closeLabel);
+    const article = knownArticles?.get(id.toLowerCase());
+    out += text.slice(cursor, open);
+    out += `${articlePathForId(id, knownArticles)} (${article?.title || label.trim()})`;
+    cursor = closeHref + 1;
+  }
+
+  return out;
+}
+
 /** Rewrite markdown and invented knowledge URLs to in-app `/knowledge?articleId=` paths. */
 export function normalizeKnowledgeLinksInText(
   text: string,
   knownArticles?: ReadonlyMap<string, KnowledgeArticleLink>,
 ): string {
-  let out = text;
-
-  out = out.replace(
-    /\[([^\]]+)\]\((?:https?:\/\/[^/\s)]+)?\/knowledge\?articleId=([0-9a-f-]{36})\)/gi,
-    (_, label: string, id: string) => {
-      const article = knownArticles?.get(id.toLowerCase());
-      const path = articlePathForId(id, knownArticles);
-      const title = article?.title || label.trim();
-      return `${path} (${title})`;
-    },
-  );
+  let out = replaceMarkdownKnowledgeLinks(text, knownArticles);
 
   out = out.replace(
     /<?https?:\/\/[^/\s<>)"]+\/knowledge\?articleId=([0-9a-f-]{36})>?/gi,

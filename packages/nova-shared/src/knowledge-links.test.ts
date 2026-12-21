@@ -22,6 +22,18 @@ describe('normalizeKnowledgeLinksInText', () => {
     const input = `See https://nova.example/knowledge?articleId=${articleId}`;
     expect(normalizeKnowledgeLinksInText(input)).toBe(`See ${path}`);
   });
+
+  it('rewrites markdown links that use an absolute knowledge URL', () => {
+    const input = `[Printer Paper jam](https://nova.example/knowledge?articleId=${articleId})`;
+    expect(normalizeKnowledgeLinksInText(input)).toBe(`${path} (Printer Paper jam)`);
+  });
+
+  it('leaves long unmatched markdown prefixes unchanged', () => {
+    const input = `[${'[\\'.repeat(20_000)}`;
+    const started = performance.now();
+    expect(normalizeKnowledgeLinksInText(input)).toBe(input);
+    expect(performance.now() - started).toBeLessThan(250);
+  });
 });
 
 describe('enrichKnowledgeAssistantReply', () => {
