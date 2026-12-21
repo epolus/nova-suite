@@ -10,6 +10,8 @@ export interface AiChatMessage {
   tool_call_id?: string;
   name?: string;
   tool_calls?: AiToolCall[];
+  /** Opaque Gemini thought signature for a text assistant turn. */
+  thoughtSignature?: string;
 }
 
 export interface AiToolDefinition {
@@ -22,12 +24,16 @@ export interface AiToolCall {
   id: string;
   name: string;
   arguments: Record<string, unknown>;
+  /** Opaque Gemini thought signature that must be replayed with this call. */
+  thoughtSignature?: string;
 }
 
 export interface AiChatResult {
   content: string;
   toolCalls: AiToolCall[];
   usage?: { promptTokens?: number; completionTokens?: number };
+  /** Opaque Gemini thought signature attached to the final text part. */
+  thoughtSignature?: string;
 }
 
 export type AiPendingActionType =

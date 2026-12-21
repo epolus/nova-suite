@@ -78,6 +78,8 @@ AI_AGENT_ENABLED=true
 OPENAI_API_KEY=
 OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=llama3.1
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
 
 # Notification mail delivery (nova-worker)
 MAIL_NOTIFICATIONS_ENABLED=false
@@ -141,7 +143,7 @@ should reach the published ports. Run `./scripts/setup.sh` before `docker compos
 - `VITE_*` values are injected at frontend build time; rebuild `nova-web` after changing them.
 - **Cloudflare + CSP** — `packages/nova-web/Caddyfile` sets `script-src 'self' 'nonce-{http.request.uuid}'`. Cloudflare JavaScript Detections reads that header nonce and applies it to `/cdn-cgi/challenge-platform/` injections. Do not move the CSP into a `<meta>` tag (Cloudflare will not rewrite those). Rebuild/redeploy `nova-web` after changing the Caddyfile.
 - **`VITE_HIDE_DEMO_LOGIN_CREDENTIALS`** — when `true`, hides the demo quick-login buttons (Admin / Fulfiller / User) on the login page. Default is `false` (shown). Set to `true` in production deployments.
-- **AI assistant** — see [AI_ASSISTANT.md](./AI_ASSISTANT.md). Set `AI_ENABLED=true` and configure `OPENAI_*`, Azure OpenAI, or `OLLAMA_*`. ESS/agent toggles: `AI_ESS_ENABLED`, `AI_AGENT_ENABLED`.
+- **AI assistant** — see [AI_ASSISTANT.md](./AI_ASSISTANT.md). Set `AI_ENABLED=true` and configure `OPENAI_*`, Azure OpenAI, `OLLAMA_*`, or `GEMINI_*`. ESS/agent toggles: `AI_ESS_ENABLED`, `AI_AGENT_ENABLED`.
 - **Slack and Teams** — see [SLACK_TEAMS.md](./SLACK_TEAMS.md). `NOVA_INBOUND_WEBHOOK_SECRET` authenticates non-Slack callers of `POST /api/webhooks/inbound/chat` and alert ingest at `POST /api/webhooks/inbound/events` for the **primary tenant only**; other tenants must configure their own secret. Leave it empty until you connect a channel. Do not store that secret in tenant settings.
 - **`NOVA_PRIMARY_TENANT_ID`** — fallback tenant when the request host or `X-Tenant-Slug` does not match a tenant. Login, SSO, and the public theme use the resolved tenant. A tenant subdomain is the leftmost label of a host with at least four labels, for example `acme.nova.example.com`. A tenant `host` value matches the request hostname exactly. Suspended and offboarded tenants cannot sign in. Defaults to the seeded tenant `a0000000-0000-0000-0000-000000000001`; must be a UUID.
 - **Tenant provider settings** — tenant admins can store OIDC, SMTP, and AI configuration in `tenant_provider_settings` through `PUT /api/settings/providers/:kind`. SSO uses the tenant OIDC values when they are present, otherwise the process environment.

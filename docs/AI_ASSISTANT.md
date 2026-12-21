@@ -15,7 +15,7 @@ In `.env` (see `.env.example`):
 
 ```bash
 AI_ENABLED=true
-AI_DEFAULT_PROVIDER=openai   # openai | azure_openai | ollama
+AI_DEFAULT_PROVIDER=openai   # openai | azure_openai | ollama | gemini
 OPENAI_API_KEY=sk-...
 OPENAI_MODEL=gpt-4o-mini
 ```
@@ -42,6 +42,16 @@ AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com
 AZURE_OPENAI_API_KEY=...
 AZURE_OPENAI_DEPLOYMENT=your-deployment
 ```
+
+For **Gemini** (Google AI Studio / Gemini Developer API, native `generateContent`):
+
+```bash
+AI_DEFAULT_PROVIDER=gemini
+GEMINI_API_KEY=...
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+Create the key in [Google AI Studio](https://aistudio.google.com/apikey). Keep it on **nova-engine** only. Tool calling needs a current Gemini model that supports function calling. Optional: `GEMINI_BASE_URL` if you proxy the API (default `https://generativelanguage.googleapis.com/v1beta`). Restart the engine after changing these values. The engine must be able to reach the Gemini API over HTTPS.
 
 Restart **nova-engine** after changing AI env vars. Rebuild is not required for engine-only changes.
 

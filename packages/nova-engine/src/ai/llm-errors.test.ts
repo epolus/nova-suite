@@ -23,4 +23,20 @@ describe('friendlyLlmError', () => {
     );
     expect(friendlyLlmErrorFromUnknown(err)).toContain('usage limit');
   });
+
+  it('maps Gemini numeric error codes without throwing', () => {
+    const body = JSON.stringify({
+      error: {
+        code: 404,
+        message: 'models/gemini-missing is not found',
+        status: 'NOT_FOUND',
+      },
+    });
+    expect(friendlyLlmError(404, body)).toContain('model could not be found');
+  });
+
+  it('maps a missing Gemini API key to a configuration message', () => {
+    expect(friendlyLlmErrorFromUnknown(new Error('GEMINI_API_KEY is not configured')))
+      .toContain('not fully configured');
+  });
 });

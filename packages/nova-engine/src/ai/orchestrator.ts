@@ -139,6 +139,17 @@ const CATALOG_REPLY_INSTRUCTION =
 const AGENT_REPLY_INSTRUCTION =
   'Answer in plain language using the incident data already loaded. If you proposed editor JSON, explain the change without pasting the full JSON. Never output JSON or tool syntax, and never ask the user for an incident id.';
 
+/** Put prefetched incident data in the system prompt so providers never see an unsigned tool call. */
+export function applyPrefetchedIncidentContext(messages: AiChatMessage[], incidentContext: string): void {
+  const block = `Incident context already loaded:\n${incidentContext}`;
+  const system = messages.find((message) => message.role === 'system');
+  if (system) {
+    system.content = `${system.content}\n\n${block}`.trim();
+    return;
+  }
+  messages.push({ role: 'user', content: block });
+}
+
 async function prefetchIncidentContext(
   messages: AiChatMessage[],
   ctx: {
@@ -152,7 +163,6 @@ async function prefetchIncidentContext(
   const incidentId = ctx.context?.incidentId;
   if (ctx.persona !== 'agent' || !incidentId) return;
 
-  const tcId = `prefetch_incident_${Date.now()}`;
   const toolResult = await executeTool(
     {
       client: ctx.client,
@@ -165,17 +175,7 @@ async function prefetchIncidentContext(
     { incident_id: incidentId },
   );
 
-  messages.push({
-    role: 'assistant',
-    content: '',
-    tool_calls: [{ id: tcId, name: 'get_incident_context', arguments: { incident_id: incidentId } }],
-  });
-  messages.push({
-    role: 'tool',
-    content: toolResult.content,
-    tool_call_id: tcId,
-    name: 'get_incident_context',
-  });
+  applyPrefetchedIncidentContext(messages, toolResult.content);
 }
 
 function replyRecoveryInstruction(persona: AiPersona): string {
@@ -253,6 +253,7 @@ export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTur
       role: 'assistant',
       content: result.content || '',
       tool_calls: result.toolCalls,
+      thoughtSignature: result.thoughtSignature,
     });
 
     await runWithDb(async (dbClient) => {
@@ -406,7 +407,12 @@ export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTur
     if (retry.usage?.promptTokens) totalUsage.promptTokens += retry.usage.promptTokens;
     if (retry.usage?.completionTokens) totalUsage.completionTokens += retry.usage.completionTokens;
     if (retry.toolCalls.length) {
-      messages.push({ role: 'assistant', content: retry.content || '', tool_calls: retry.toolCalls });
+      messages.push({
+        role: 'assistant',
+        content: retry.content || '',
+        tool_calls: retry.toolCalls,
+        thoughtSignature: retry.thoughtSignature,
+      });
       await runWithDb(async (dbClient) => {
         await storeMessage(
           dbClient,

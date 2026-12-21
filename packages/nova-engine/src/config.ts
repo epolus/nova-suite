@@ -146,7 +146,7 @@ export const config = {
 
   ai: {
     enabled: process.env.AI_ENABLED === 'true',
-    defaultProvider: env('AI_DEFAULT_PROVIDER', 'openai') as 'openai' | 'azure_openai' | 'ollama',
+    defaultProvider: env('AI_DEFAULT_PROVIDER', 'openai') as 'openai' | 'azure_openai' | 'ollama' | 'gemini',
     essEnabled: process.env.AI_ESS_ENABLED !== 'false',
     agentEnabled: process.env.AI_AGENT_ENABLED !== 'false',
     maxContextArticles: envInt('AI_MAX_CONTEXT_ARTICLES', 6),
@@ -167,6 +167,11 @@ export const config = {
     ollama: {
       baseUrl: env('OLLAMA_BASE_URL', 'http://localhost:11434'),
       model: env('OLLAMA_MODEL', 'llama3.1'),
+    },
+    gemini: {
+      apiKey: env('GEMINI_API_KEY', ''),
+      baseUrl: env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+      model: env('GEMINI_MODEL', 'gemini-3.5-flash'),
     },
   },
 } as const;

@@ -51,4 +51,11 @@ describe('validateEnv', () => {
       'CREDENTIALS_MASTER_KEY must be at least 16 characters',
     ]);
   });
+
+  it('accepts gemini as an AI provider and a Gemini base URL', () => {
+    expect(validateEnv({
+      AI_DEFAULT_PROVIDER: 'gemini',
+      GEMINI_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta',
+    })).toEqual([]);
+  });
 });

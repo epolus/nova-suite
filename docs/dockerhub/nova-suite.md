@@ -95,7 +95,7 @@ Everything else has a working default. The most commonly changed settings:
 | `AUTH_LOCAL_LOGIN_ENABLED` | `true` | Set `false` for SSO-only mode. |
 | `OIDC_ISSUER` and related | — | OpenID Connect SSO with auto-provisioning. Tested with Google and Microsoft Entra ID. |
 | `MAIL_NOTIFICATIONS_ENABLED`, `SMTP_*` | `false` | Email notifications. In-app notifications work without SMTP. |
-| `AI_ENABLED` | `false` | Optional AI assistant. Supports OpenAI, Azure OpenAI, and local models via Ollama. |
+| `AI_ENABLED` | `false` | Optional AI assistant. Supports OpenAI, Azure OpenAI, Gemini, and local models via Ollama. |
 | `NOVA_LOAD_DEMO_DATA` | `false` | Scenario demo data, applied on first database initialization only. |
 
 The full reference is [`docs/ENVIRONMENT.md`](https://github.com/epolus/nova-suite/blob/main/docs/ENVIRONMENT.md), and [`.env.deploy.example`](https://github.com/epolus/nova-suite/blob/main/.env.deploy.example) is the annotated baseline.

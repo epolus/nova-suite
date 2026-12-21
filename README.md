@@ -191,7 +191,7 @@ The AI assistant is **disabled by default**. Enable it in `.env` and restart `no
 
 ```bash
 AI_ENABLED=true
-AI_DEFAULT_PROVIDER=openai   # openai | azure_openai | ollama
+AI_DEFAULT_PROVIDER=openai   # openai | azure_openai | ollama | gemini
 OPENAI_API_KEY=sk-...
 OPENAI_MODEL=gpt-4o-mini
 ```
@@ -204,7 +204,7 @@ OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=llama3.2
 ```
 
-See [docs/AI_ASSISTANT.md](docs/AI_ASSISTANT.md) for Azure OpenAI, Docker Compose, personas, API, and security notes.
+See [docs/AI_ASSISTANT.md](docs/AI_ASSISTANT.md) for Azure OpenAI, Gemini, Docker Compose, personas, API, and security notes.
 
 ### Optional Google OIDC setup
 

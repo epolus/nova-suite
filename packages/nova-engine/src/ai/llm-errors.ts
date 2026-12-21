@@ -4,7 +4,8 @@ type ProviderErrorBody = {
   error?: {
     message?: string;
     type?: string;
-    code?: string;
+    status?: string;
+    code?: string | number;
   };
 };
 
@@ -17,10 +18,14 @@ function parseProviderError(body: string): ProviderErrorBody['error'] | undefine
   }
 }
 
+function errorToken(value: string | number | undefined): string {
+  return value === undefined ? '' : String(value).toLowerCase();
+}
+
 /** Map HTTP status + provider body to a short, user-safe message (no raw JSON). */
 export function friendlyLlmError(status: number, body: string): string {
   const err = parseProviderError(body);
-  const code = (err?.code ?? err?.type ?? '').toLowerCase();
+  const code = errorToken(err?.code) || errorToken(err?.type) || errorToken(err?.status);
   const message = (err?.message ?? '').toLowerCase();
 
   if (status === 429) {
@@ -35,10 +40,10 @@ export function friendlyLlmError(status: number, body: string): string {
   }
 
   if (status === 404) {
-    if (message.includes('model') || code.includes('model')) {
-      return 'The configured AI model could not be found on Ollama. Pull it with `ollama pull <model>` and ensure OLLAMA_MODEL matches `ollama list`.';
+    if (message.includes('model') || code.includes('model') || code.includes('not_found')) {
+      return 'The configured AI model could not be found. Check the model name for this provider.';
     }
-    return 'The AI service endpoint was not found. For Ollama, use OLLAMA_BASE_URL without /v1 (e.g. http://ollama:11434).';
+    return 'The AI service endpoint was not found. Check the provider base URL.';
   }
 
   if (status >= 500) {
@@ -71,7 +76,11 @@ export function friendlyLlmErrorFromUnknown(err: unknown): string {
     return 'The assistant could not reach the AI service. Check that the provider is running and reachable, then try again.';
   }
 
-  if (raw.includes('not configured') || raw.includes('OPENAI_API_KEY')) {
+  if (
+    raw.includes('not configured')
+    || raw.includes('OPENAI_API_KEY')
+    || raw.includes('GEMINI_API_KEY')
+  ) {
     return 'The AI assistant is not fully configured yet. Your administrator needs to set up the API connection.';
   }
 

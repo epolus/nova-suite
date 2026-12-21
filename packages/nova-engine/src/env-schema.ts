@@ -66,7 +66,7 @@ const envSchema = z.looseObject({
   AI_ENABLED: bool,
   AI_ESS_ENABLED: bool,
   AI_AGENT_ENABLED: bool,
-  AI_DEFAULT_PROVIDER: optional(z.enum(['openai', 'azure_openai', 'ollama'])),
+  AI_DEFAULT_PROVIDER: optional(z.enum(['openai', 'azure_openai', 'ollama', 'gemini'])),
   AI_MAX_CONTEXT_ARTICLES: int(1, 50),
   AI_RATE_LIMIT_PER_USER_PER_MIN: int(1),
   AI_PENDING_ACTION_TTL_MINUTES: int(1),
@@ -74,6 +74,7 @@ const envSchema = z.looseObject({
   OPENAI_BASE_URL: url,
   AZURE_OPENAI_ENDPOINT: url,
   OLLAMA_BASE_URL: url,
+  GEMINI_BASE_URL: url,
 
   MAIL_NOTIFICATIONS_ENABLED: bool,
   SMTP_PORT: port,
