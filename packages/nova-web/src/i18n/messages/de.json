@@ -979,6 +979,7 @@
       "assessmentHintBody": "- Scheduled Start and Scheduled End must be set · - Service/CI context: set Service or Configuration Item · - Save changes",
       "assessmentHintReady": "All required fields are set in the form. Click Save Changes to enable Request Approval.",
       "changeType": "Change Type",
+      "changeTypeLocked": "Change type cannot be changed after assessment.",
       "selectType": "Select type",
       "standardTemplate": "Standard Template",
       "noTemplate": "No template",

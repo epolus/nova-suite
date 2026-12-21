@@ -39,7 +39,7 @@ function hasInvalidScheduleRange(start: string, end: string): boolean {
 
 export function useChangeDetail() {
   const { id } = useParams<{ id: string }>();
-  const isNew = id === 'new';
+  const isNew = !id || id === 'new';
   const navigate = useNavigate();
   const location = useLocation();
   const listParams = useMemo<Record<string, string>>(

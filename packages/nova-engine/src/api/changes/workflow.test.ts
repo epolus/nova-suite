@@ -8,7 +8,7 @@ import {
   stampedTaskStatus,
 } from './tasks';
 import { suggestRiskLevelFromScore } from './risk';
-import { validateScheduleRange } from './mutations';
+import { canEditChangeClassification, validateScheduleRange } from './mutations';
 
 const SCHEDULED = { scheduled_start: '2026-01-01T00:00:00Z', scheduled_end: '2026-01-02T00:00:00Z' };
 
@@ -91,6 +91,17 @@ describe('change phase tasks', () => {
     expect(autoActionAfterPhase({ status: 'implemented' })).toBe('start_review');
     expect(autoActionAfterPhase({ status: 'pending_approval' })).toBeNull();
     expect(autoActionAfterPhase({ status: 'reviewing' })).toBeNull();
+  });
+});
+
+describe('canEditChangeClassification', () => {
+  it('allows type and template changes only in draft or assessment', () => {
+    expect(canEditChangeClassification('draft')).toBe(true);
+    expect(canEditChangeClassification('assessment')).toBe(true);
+    expect(canEditChangeClassification('approved')).toBe(false);
+    expect(canEditChangeClassification('planning')).toBe(false);
+    expect(canEditChangeClassification('pending_approval')).toBe(false);
+    expect(canEditChangeClassification('scheduled')).toBe(false);
   });
 });
 

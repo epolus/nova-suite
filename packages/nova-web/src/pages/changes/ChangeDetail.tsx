@@ -79,6 +79,7 @@ export default function ChangeDetailPage() {
   const tasks = change?.tasks || [];
   const selectedType = types.find((item) => item.id === (change?.change_type_id || form.change_type_id));
   const hideAssessmentAndApproval = Boolean(selectedType?.auto_approve && selectedType.name === 'standard');
+  const classificationLocked = !isNew && !['draft', 'assessment'].includes(String(change?.status || ''));
 
   const createTask = async (data: { phase: ChangeTaskPhase; title: string; description: string; assignment_group_id: string }) => {
     if (!id || isNew) return;
@@ -261,6 +262,7 @@ export default function ChangeDetailPage() {
             customFields={customFields}
             setCustomFields={setCustomFields}
             applyTemplate={applyTemplate}
+            classificationLocked={classificationLocked}
           />
         }
         secondary={
