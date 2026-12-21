@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import {
   incidents as incidentsApi,
-  settings as settingsApi,
   type IncidentAiSuggestion,
 } from '../../api/client';
 
@@ -12,11 +11,6 @@ type Props = {
   readonly: boolean;
   onApplied?: () => Promise<void> | void;
 };
-
-function parseEnabledFlag(raw: string | undefined): boolean {
-  if (raw == null || raw === '') return true;
-  return raw === 'true' || raw === '1' || raw === 'yes';
-}
 
 export function AiTriageSuggestions({ incidentId, readonly, onApplied }: Props) {
   const t = useTranslations('pages.incidents');
@@ -40,29 +34,14 @@ export function AiTriageSuggestions({ incidentId, readonly, onApplied }: Props) 
     let cancelled = false;
     (async () => {
       try {
-        const res = await settingsApi.get();
-        if (cancelled) return;
-        setTriageEnabled(parseEnabledFlag(res.settings.ai_triage_on_create));
-      } catch {
-        if (!cancelled) setTriageEnabled(true);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
-
-  useEffect(() => {
-    if (triageEnabled !== true) {
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
         const res = await incidentsApi.aiSuggestions(incidentId);
         if (cancelled) return;
+        setTriageEnabled(res.enabled !== false);
         setSuggestions(res.suggestions);
         setError('');
       } catch (err: unknown) {
         if (cancelled) return;
+        setTriageEnabled(true);
         setSuggestions([]);
         setError(err instanceof Error ? err.message : t('aiTriageLoadFailed'));
       } finally {
@@ -70,7 +49,7 @@ export function AiTriageSuggestions({ incidentId, readonly, onApplied }: Props) 
       }
     })();
     return () => { cancelled = true; };
-  }, [triageEnabled, incidentId, t, reloadToken]);
+  }, [incidentId, t, reloadToken]);
 
   if (triageEnabled !== true) {
     return null;
