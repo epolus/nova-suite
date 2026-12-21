@@ -18,6 +18,12 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('JSON object');
   });
 
+  it('tells ESS to cite in-app knowledge article paths', () => {
+    const prompt = buildSystemPrompt('ess');
+    expect(prompt).toContain('/knowledge?articleId=<id>');
+    expect(prompt).toContain('Do not wrap that path in markdown');
+  });
+
   it('does not add editor instructions for ESS', () => {
     const prompt = buildSystemPrompt('ess', undefined, {
       kind: 'workflow_editor',

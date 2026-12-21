@@ -68,7 +68,7 @@ export async function getPublishedArticleSummary(
   client: PoolClient,
   articleId: string,
   maxChars = 4000,
-): Promise<{ id: string; number: string; title: string; content: string } | null> {
+): Promise<{ id: string; number: string; title: string; content: string; path: string } | null> {
   const res = await client.query(
     `SELECT id, number, title, content
      FROM knowledge_articles
@@ -79,7 +79,13 @@ export async function getPublishedArticleSummary(
   if (res.rows.length === 0) return null;
   const row = res.rows[0] as { id: string; number: string; title: string; content: string | null };
   const content = (row.content ?? '').slice(0, maxChars);
-  return { id: row.id, number: row.number, title: row.title, content };
+  return {
+    id: row.id,
+    number: row.number,
+    title: row.title,
+    content,
+    path: `/knowledge?articleId=${row.id}`,
+  };
 }
 
 export async function suggestKbForIncident(
