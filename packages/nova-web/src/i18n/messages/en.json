@@ -334,6 +334,7 @@
       "workNoteAdded": "Work note added to the incident.",
       "actionFailed": "Action failed.",
       "catalogOpenLink": "Open in catalog",
+      "knowledgeOpenLink": "Open article",
       "newChat": "New chat",
       "newChatAriaLabel": "Start a new chat",
       "editorJsonUpdated": "Updated the editor JSON. Save to keep it.",

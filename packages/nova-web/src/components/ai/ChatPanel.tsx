@@ -11,8 +11,8 @@ import {
 } from '../../api/client';
 import { useLocaleContext } from '../../context/LocaleContext';
 import { useTranslations } from 'use-intl';
-import { normalizeCatalogLinksInText } from '@nova-suite/shared';
 import ActionConfirmCard from './ActionConfirmCard';
+import { splitAssistantChatLinks } from './chatMessageLinks';
 import type { AiDraftRequest, AiEditorSession } from './aiAssistantContext';
 import { lastValidAutomationConfig } from './automationApply';
 import {
@@ -35,39 +35,32 @@ interface ChatPanelProps {
   onClose: () => void;
 }
 
-const CATALOG_SEGMENT_RE = /(\/catalog\/[a-zA-Z0-9-]+(?:\s*\([^)]+\))?)/g;
-
 function ChatMessageContent({
   content,
   linkClassName,
   catalogLinkLabel,
+  knowledgeLinkLabel,
 }: {
   content: string;
   linkClassName: string;
   catalogLinkLabel: string;
+  knowledgeLinkLabel: string;
 }) {
-  const normalized = normalizeCatalogLinksInText(content);
-  const parts = normalized.split(CATALOG_SEGMENT_RE);
+  const parts = splitAssistantChatLinks(content, {
+    catalog: catalogLinkLabel,
+    knowledge: knowledgeLinkLabel,
+  });
   return (
     <>
-      {parts.map((part, i) => {
-        const named = part.match(/^(\/catalog\/[a-zA-Z0-9-]+)\s*\(([^)]+)\)$/);
-        if (named?.[1] && named[2]) {
-          return (
-            <Link key={i} to={named[1]} className={linkClassName} onClick={(e) => e.stopPropagation()}>
-              {named[2]}
-            </Link>
-          );
-        }
-        if (part.startsWith('/catalog/')) {
-          return (
-            <Link key={i} to={part} className={linkClassName} onClick={(e) => e.stopPropagation()}>
-              {catalogLinkLabel}
-            </Link>
-          );
-        }
-        return <span key={i}>{part}</span>;
-      })}
+      {parts.map((part, i) => (
+        part.type === 'link' ? (
+          <Link key={i} to={part.to} className={linkClassName} onClick={(e) => e.stopPropagation()}>
+            {part.label}
+          </Link>
+        ) : (
+          <span key={i}>{part.value}</span>
+        )
+      ))}
     </>
   );
 }
@@ -347,11 +340,12 @@ export default function ChatPanel({ persona, context, editorSession, draftReques
             }`}
           >
             {m.content ? (
-              m.role === 'assistant' && persona === 'ess' ? (
+              m.role === 'assistant' ? (
                 <ChatMessageContent
                   content={m.content}
                   linkClassName="text-primary underline font-medium hover:text-primary/80"
                   catalogLinkLabel={t('catalogOpenLink')}
+                  knowledgeLinkLabel={t('knowledgeOpenLink')}
                 />
               ) : (
                 m.content

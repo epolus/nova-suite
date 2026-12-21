@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import type { PoolClient } from 'pg';
 import { config } from '../config';
-import { enrichCatalogAssistantReply, validateAutomationConfig } from '@nova-suite/shared';
+import { enrichCatalogAssistantReply, enrichKnowledgeAssistantReply, validateAutomationConfig } from '@nova-suite/shared';
 import { getLlmProvider } from './providers';
 import { buildSystemPrompt } from './prompts';
 import {
@@ -130,7 +130,7 @@ async function storePendingAction(
 }
 
 function finalizeAssistantReply(content: string, messages: AiChatMessage[]): string {
-  return enrichCatalogAssistantReply(content, messages);
+  return enrichKnowledgeAssistantReply(enrichCatalogAssistantReply(content, messages), messages);
 }
 
 const CATALOG_REPLY_INSTRUCTION =

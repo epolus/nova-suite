@@ -334,6 +334,7 @@
       "workNoteAdded": "Note de travail ajoutée à l'incident.",
       "actionFailed": "Échec de l'action.",
       "catalogOpenLink": "Ouvrir dans le catalogue",
+      "knowledgeOpenLink": "Ouvrir l'article",
       "newChat": "Nouveau chat",
       "newChatAriaLabel": "Démarrer un nouveau chat",
       "editorJsonUpdated": "JSON de l'éditeur mis à jour. Enregistrez pour conserver la modification.",
