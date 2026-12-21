@@ -21,6 +21,25 @@ const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm foc
 const labelCls = 'block text-xs font-medium text-gray-500 mb-1';
 const toolbarBtnCls = 'px-2 py-1 text-xs border border-gray-300 rounded-md hover:bg-gray-50 transition-colors font-mono text-gray-700';
 
+export function ArticleEditorNotFound({
+  onBack,
+}: {
+  onBack: () => void;
+}) {
+  const t = useTranslations('pages.knowledge');
+  return (
+    <div className="lg:col-span-3">
+      <Card>
+        <div className="flex flex-col items-center justify-center py-20 text-center">
+          <p className="text-sm font-medium text-gray-600 mb-1">{t('notFoundTitle')}</p>
+          <p className="text-xs text-gray-400 mb-4 max-w-md">{t('notFoundMessage')}</p>
+          <Button variant="outline" onClick={onBack}>{t('backToKnowledge')}</Button>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 export function ArticleEditorEmpty({
   isReadOnlyView,
   openNew,

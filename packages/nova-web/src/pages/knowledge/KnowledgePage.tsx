@@ -124,6 +124,8 @@ export default function KnowledgePage() {
         <ArticleEditorPanel
           selectedId={page.selectedId}
           selected={page.selected}
+          articleLoading={page.articleLoading}
+          onClearSelection={page.clearSelectedArticle}
           form={page.form}
           setForm={page.setForm}
           isReadOnlyView={page.isReadOnlyView && !page.canEditSelected}

@@ -56,6 +56,7 @@ export function useKnowledgePage(
   const isReadOnlyView = !canAuthor;
   const [selectedId, setSelectedId] = useState<string | 'new' | null>(null);
   const [selected, setSelected] = useState<KnowledgeArticleDetail | null>(null);
+  const [articleLoading, setArticleLoading] = useState(false);
   const [form, setForm] = useState(EMPTY_KNOWLEDGE_FORM);
   const [baseline, setBaseline] = useState(EMPTY_KNOWLEDGE_FORM);
   const [loading, setLoading] = useState(true);
@@ -172,6 +173,7 @@ export function useKnowledgePage(
       setSearchParams({}, { replace: true });
       setSelectedId('new');
       setSelected(null);
+      setArticleLoading(false);
       const next = { ...EMPTY_KNOWLEDGE_FORM, knowledge_base_id: selectedBaseId !== 'all' ? selectedBaseId : (bases.find((base) => base.name === 'Knowledge')?.id || bases[0]?.id || '') };
       setForm(next);
       setBaseline(next);
@@ -186,6 +188,8 @@ export function useKnowledgePage(
       setError('');
       setSearchParams({ articleId: id }, { replace: true });
       setSelectedId(id);
+      setSelected(null);
+      setArticleLoading(true);
       try {
         const detail = await knowledge.article(id);
         if (seq !== openSeq.current) return;
@@ -196,7 +200,11 @@ export function useKnowledgePage(
       } catch (err: unknown) {
         if (seq !== openSeq.current) return;
         setSelected(null);
+        setForm(EMPTY_KNOWLEDGE_FORM);
+        setBaseline(EMPTY_KNOWLEDGE_FORM);
         setError(err instanceof Error ? err.message : t('loadArticleFailed'));
+      } finally {
+        if (seq === openSeq.current) setArticleLoading(false);
       }
     });
   }, [requestArticleSwitch, setSearchParams, t]);
@@ -205,10 +213,15 @@ export function useKnowledgePage(
   if (!articleIdParam && selectedId && selectedId !== 'new') {
     setSelectedId(null);
     setSelected(null);
+    setArticleLoading(false);
     setForm(EMPTY_KNOWLEDGE_FORM);
     setBaseline(EMPTY_KNOWLEDGE_FORM);
     setError('');
   }
+
+  const clearSelectedArticle = useCallback(() => {
+    setSearchParams({}, { replace: true });
+  }, [setSearchParams]);
   const openedArticleParam = useRef<string | null>(null);
   useEffect(() => {
     if (!articleIdParam) {
@@ -358,6 +371,8 @@ export function useKnowledgePage(
     canEditSelected,
     selectedId,
     selected,
+    articleLoading,
+    clearSelectedArticle,
     form,
     setForm,
     saving,
