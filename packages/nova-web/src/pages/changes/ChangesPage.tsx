@@ -90,12 +90,16 @@ export default function ChangesPage() {
   const [confirmClose, setConfirmClose] = useState(false);
   const invalidateChanges = useInvalidateChanges();
   const navigate = useNavigate();
-  const status = params.filters.status || 'all';
+  const rawStatus = params.filters.status || '';
+  const status = rawStatus || 'active';
   const risk = params.filters.risk_level || 'all';
 
   const apiParams = useMemo(() => {
     const p: Record<string, string> = {};
-    if (status !== 'all') p.status = status;
+    if (status === 'active') {
+      p.is_active = 'true';
+      p.status_not_in = 'cancelled,rejected';
+    } else if (status !== 'all') p.status = status;
     if (risk !== 'all') p.risk_level = risk;
     if (params.search) p.search = params.search;
     if (params.sort) {
@@ -115,7 +119,7 @@ export default function ChangesPage() {
   const [selectedIds, setSelectedIds] = useResettingState<string[]>([], selectionKey);
 
   const columns = useMemo(() => buildColumns(apiParams, listLabels), [apiParams, listLabels]);
-  const hasActiveFilter = !!params.search || status !== 'all' || risk !== 'all' || Object.values(params.columnFilters).some(Boolean);
+  const hasActiveFilter = !!params.search || status !== 'active' || risk !== 'all' || Object.values(params.columnFilters).some(Boolean);
   const handleBulkClose = async () => {
     if (selectedIds.length === 0) return;
     setBulkLoading(true);
@@ -144,7 +148,7 @@ export default function ChangesPage() {
       {isAgent && (
         <FilterPresetsBar
           storageKey={PRESETS_KEY}
-          current={{ search: params.search, status, risk_level: risk, columnFilters: params.columnFilters }}
+          current={{ search: params.search, status: rawStatus, risk_level: risk, columnFilters: params.columnFilters }}
           hasActiveFilter={hasActiveFilter}
           onApply={(preset) => update({
             search: preset.search,
@@ -162,7 +166,7 @@ export default function ChangesPage() {
           {CHANGE_STATUS_OPTIONS.map((s) => (
             <button
               key={s}
-              onClick={() => setFilter('status', s === 'all' ? '' : s)}
+              onClick={() => setFilter('status', s === 'active' ? '' : s)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${status === s ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
             >
               {s === 'all' ? tList('allStatuses') : statusLabel(s)}

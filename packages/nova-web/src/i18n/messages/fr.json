@@ -1099,6 +1099,10 @@
       "processTasks": "{closed}/{total} tâches clôturées",
       "processCancelled": "Annulé",
       "processRejected": "Rejeté",
+      "cancelConfirmTitle": "Annuler ce changement ?",
+      "cancelConfirmMessage": "L'annulation arrête le changement immédiatement et ne peut pas être annulée.",
+      "cancelConfirmAction": "Annuler le changement",
+      "keepChange": "Conserver le changement",
       "stages": {
         "request": "Demande",
         "assessment": "Évaluation",

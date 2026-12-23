@@ -53,6 +53,31 @@ describe('buildChangeListFilters', () => {
     expect(f.conditions.join(' ')).not.toContain('bogus');
   });
 
+  it('filters active changes by is_active and can hide cancelled work', () => {
+    const active = buildChangeListFilters(
+      { is_active: 'true', status_not_in: 'cancelled,rejected' },
+      USER,
+      { hasChangeRole: true, includeAssignmentGroup: true },
+    );
+    expect(active.conditions).toContain('c.is_active = true');
+    expect(active.params).toEqual(['cancelled', 'rejected']);
+
+    const viaStatus = buildChangeListFilters(
+      { status: 'active' },
+      USER,
+      { hasChangeRole: true, includeAssignmentGroup: true },
+    );
+    expect(viaStatus.conditions).toContain('c.is_active = true');
+    expect(viaStatus.conditions.some((c) => c.includes('c.status ='))).toBe(false);
+
+    const inactive = buildChangeListFilters(
+      { is_active: 'false' },
+      USER,
+      { hasChangeRole: true, includeAssignmentGroup: true },
+    );
+    expect(inactive.conditions).toContain('c.is_active = false');
+  });
+
   it('scopes assigned_to_me and my_groups and hides closed work by default', () => {
     const mine = buildChangeListFilters(
       { assigned_to_me: 'true' },

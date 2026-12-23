@@ -17,6 +17,8 @@ describe('normalizeStatusAndStage', () => {
     expect(normalizeStatusAndStage('request_approval')).toEqual({ stage: 'approval', status: 'pending_approval' });
     expect(normalizeStatusAndStage('close')).toEqual({ stage: 'review', status: 'closed' });
     expect(normalizeStatusAndStage('cancel')).toEqual({ stage: 'request', status: 'cancelled' });
+    expect(normalizeStatusAndStage('cancel', 'planning')).toEqual({ stage: 'planning', status: 'cancelled' });
+    expect(normalizeStatusAndStage('cancel', 'implementation')).toEqual({ stage: 'implementation', status: 'cancelled' });
     expect(normalizeStatusAndStage('nope')).toEqual({ stage: 'request', status: 'draft' });
   });
 });
