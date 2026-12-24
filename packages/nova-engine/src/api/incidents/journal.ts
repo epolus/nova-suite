@@ -4,8 +4,7 @@
 import type { PoolClient } from 'pg';
 import { NotFound } from '../../middleware/errorHandler';
 import { enqueueNotificationDispatchStartJob } from '../../temporal/workflow-start-queue';
-import { logger } from '../../logger';
-import { replyIncidentStatus } from '../../notifications/chat-threads';
+import { scheduleIncidentStatusReply } from '../../notifications/chat-threads';
 import {
   clearPendingAndResumeSla,
   markIncidentResponded,
@@ -165,15 +164,11 @@ export async function addJournalEntry(
         'Status changed from pending to in_progress after caller response',
       ],
     );
-    try {
-      await replyIncidentStatus(client, {
+      scheduleIncidentStatusReply(actor.tenant_id, {
         id: incidentId,
         number: String(incident.rows[0].number),
         status: 'in_progress',
       });
-    } catch (err) {
-      logger.warn({ err, incidentId }, 'Chat status reply failed');
-    }
 
     const assignedTo = incident.rows[0].assigned_to as string | null;
     const assignmentGroupId = incident.rows[0].assignment_group_id as string | null;
@@ -267,15 +262,11 @@ export async function addJournalEntry(
              VALUES (current_tenant_id(), $1, $2, 'state_change', $3)`,
         [incidentId, actor.id, `Status changed from ${status} to in_progress`],
       );
-      try {
-        await replyIncidentStatus(client, {
-          id: incidentId,
-          number: String(incident.rows[0].number),
-          status: 'in_progress',
-        });
-      } catch (err) {
-        logger.warn({ err, incidentId }, 'Chat status reply failed');
-      }
+      scheduleIncidentStatusReply(actor.tenant_id, {
+        id: incidentId,
+        number: String(incident.rows[0].number),
+        status: 'in_progress',
+      });
     }
     if (status === 'pending' || current.rows[0]?.sla_paused_at) {
       await clearPendingAndResumeSla(client, {

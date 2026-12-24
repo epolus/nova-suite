@@ -6,6 +6,7 @@ const {
   scanProblemRecurrenceForAllTenants,
 } = proxyActivities<typeof activities>({
   startToCloseTimeout: '10 minutes',
+  heartbeatTimeout: '2 minutes',
   retry: { maximumAttempts: 3, initialInterval: '10 seconds' },
 });
 

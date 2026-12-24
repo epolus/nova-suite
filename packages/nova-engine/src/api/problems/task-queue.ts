@@ -64,6 +64,26 @@ export function buildProblemTaskQueueFilters(
   return { conditions, params, whereClause: `WHERE ${conditions.join(' AND ')}` };
 }
 
+const PROBLEM_TASK_QUEUE_FROM = `FROM problem_tasks t
+    JOIN problems p ON p.id = t.problem_id
+    LEFT JOIN users u ON u.id = t.assigned_to
+    LEFT JOIN assignment_groups ag ON ag.id = COALESCE(t.assignment_group_id, p.assignment_group_id)`;
+
+export async function countProblemTaskQueue(
+  client: PoolClient,
+  userId: string,
+  query: Record<string, unknown>,
+): Promise<number> {
+  const { params, whereClause } = buildProblemTaskQueueFilters(query, userId);
+  const count = await client.query(
+    `SELECT count(*)::int AS total FROM problem_tasks t
+     JOIN problems p ON p.id = t.problem_id
+     ${whereClause}`,
+    params,
+  );
+  return Number(count.rows[0]?.total || 0);
+}
+
 export async function listProblemTaskQueue(
   client: PoolClient,
   userId: string,
@@ -72,12 +92,8 @@ export async function listProblemTaskQueue(
   limit: number,
 ) {
   const { params, whereClause } = buildProblemTaskQueueFilters(query, userId);
-  const from = `FROM problem_tasks t
-    JOIN problems p ON p.id = t.problem_id
-    LEFT JOIN users u ON u.id = t.assigned_to
-    LEFT JOIN assignment_groups ag ON ag.id = COALESCE(t.assignment_group_id, p.assignment_group_id)`;
-  const count = await client.query(`SELECT count(*)::int AS total ${from} ${whereClause}`, params);
-  const total = Number(count.rows[0]?.total || 0);
+  const from = PROBLEM_TASK_QUEUE_FROM;
+  const total = await countProblemTaskQueue(client, userId, query);
   const sortCol = typeof query.sort_by === 'string' && SORT_COLS[query.sort_by]
     ? SORT_COLS[query.sort_by]
     : 't.due_date';

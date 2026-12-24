@@ -20,26 +20,33 @@ export function UserRefPicker({ id, name, ariaLabel, value, onChange, placeholde
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    auth.users().then((res) => {
-      const all = res.users.map((u: { id: string; display_name?: string; email: string }) => ({
-        id: u.id,
-        display_name: u.display_name || u.email,
-        email: u.email,
-      }));
-      setUsers(all);
-      setLoaded(true);
-      if (value) {
-        const found = all.find((u) => u.id === value);
-        if (found) {
-          const label = `${found.display_name} (${found.email})`;
-          setSelectedLabel(label);
-          setInputText(label);
-        }
-      }
-    }).catch(() => setLoaded(true));
-    // Load the user list once on mount; the initial value is resolved here too
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!value) return;
+    auth.users({ ids: [value] }).then((res) => {
+      const found = res.users[0];
+      if (!found) return;
+      const label = `${found.display_name || found.email} (${found.email})`;
+      setSelectedLabel(label);
+      setInputText(label);
+    }).catch(() => {});
+  }, [value]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handle = window.setTimeout(() => {
+      setLoaded(false);
+      auth.users({ q: inputText && inputText !== selectedLabel ? inputText : '', limit: 20 })
+        .then((res) => {
+          setUsers(res.users.map((u) => ({
+            id: u.id,
+            display_name: u.display_name || u.email,
+            email: u.email,
+          })));
+        })
+        .catch(() => setUsers([]))
+        .finally(() => setLoaded(true));
+    }, 200);
+    return () => window.clearTimeout(handle);
+  }, [inputText, open, selectedLabel]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -52,10 +59,6 @@ export function UserRefPicker({ id, name, ariaLabel, value, onChange, placeholde
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [value, selectedLabel]);
-
-  const filtered = inputText && open
-    ? users.filter((u) => u.display_name.toLowerCase().includes(inputText.toLowerCase()) || u.email.toLowerCase().includes(inputText.toLowerCase()))
-    : users;
 
   const handleFocus = () => {
     setOpen(true);
@@ -100,12 +103,12 @@ export function UserRefPicker({ id, name, ariaLabel, value, onChange, placeholde
         <div className="absolute z-20 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-lg">
           {!loaded ? (
             <div className="px-3 py-3 text-xs text-gray-400 text-center">{t('loadingUsers')}</div>
-          ) : filtered.length === 0 ? (
+          ) : users.length === 0 ? (
             <div className="px-3 py-3 text-xs text-gray-400 text-center">
               {inputText ? t('noUserMatching', { query: inputText }) : t('noUserFound')}
             </div>
           ) : (
-            filtered.slice(0, 25).map((u) => (
+            users.map((u) => (
               <button
                 key={u.id}
                 onMouseDown={(e) => e.preventDefault()}

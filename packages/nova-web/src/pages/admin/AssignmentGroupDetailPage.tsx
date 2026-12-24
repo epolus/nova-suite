@@ -17,6 +17,8 @@ import Card from '../../components/Card';
 import Spinner from '../../components/Spinner';
 import ChecklistFieldset from './assignment-groups/ChecklistFieldset';
 import { sortAssignmentGroups } from './assignment-groups/groupListSort';
+import { UserRefPicker } from '../../components/UserRefPicker';
+import { loadUsersWithSelected } from '../../utils/mergeUsers';
 
 function parseOlaHours(value: string): number | null | 'invalid' {
   const trimmed = value.trim();
@@ -66,11 +68,10 @@ export default function AssignmentGroupDetailPage() {
   const fetchGroupData = useCallback(() => {
     return Promise.allSettled([
       admin.assignmentGroups(),
-      auth.users(),
       admin.costCenters(),
       admin.processes(),
       admin.roles(),
-    ]).then(([agRes, uRes, ccRes, pRes, rolesRes]) => {
+    ]).then(([agRes, ccRes, pRes, rolesRes]) => {
       setLoadError('');
       if (agRes.status === 'fulfilled') {
         setGroups(agRes.value.assignment_groups);
@@ -78,9 +79,6 @@ export default function AssignmentGroupDetailPage() {
         setGroups([]);
         setLoadError(agRes.reason instanceof Error ? agRes.reason.message : t('loadFailed'));
       }
-
-      if (uRes.status === 'fulfilled') setUsers(uRes.value.users);
-      else setUsers([]);
 
       if (ccRes.status === 'fulfilled') setCostCenters(ccRes.value.cost_centers);
       else setCostCenters([]);
@@ -138,6 +136,23 @@ export default function AssignmentGroupDetailPage() {
   const [olaResolutionHours, setOlaResolutionHours] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [memberQuery, setMemberQuery] = useState('');
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      loadUsersWithSelected(auth.users, { q: memberQuery, ids: memberIds, limit: 20 })
+        .then((rows) => {
+          const q = memberQuery.trim().toLowerCase();
+          setUsers(q
+            ? rows.filter((user) =>
+              `${user.display_name} ${user.email}`.toLowerCase().includes(q),
+            )
+            : rows);
+        })
+        .catch(() => setUsers([]));
+    }, 200);
+    return () => window.clearTimeout(handle);
+  }, [memberIds, memberQuery]);
 
   const syncKey = isNew ? 'new' : (currentGroup?.id ?? null);
   const [prevSyncKey, setPrevSyncKey] = useState<string | null | undefined>(undefined);
@@ -345,12 +360,14 @@ export default function AssignmentGroupDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-600 mb-1">{tFields('manager')}</label>
-                <select value={managerId} onChange={(e) => setManagerId(e.target.value)} className={selectCls}>
-                  <option value="">{noneOption}</option>
-                  {users.map((u) => (
-                    <option key={u.id} value={u.id}>{u.display_name}</option>
-                  ))}
-                </select>
+                <UserRefPicker
+                  id="assignment-group-manager"
+                  name="manager_id"
+                  ariaLabel={tFields('manager')}
+                  value={managerId}
+                  onChange={setManagerId}
+                  placeholder={noneOption}
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-600 mb-1">{tFields('costCenter')}</label>
@@ -373,6 +390,14 @@ export default function AssignmentGroupDetailPage() {
             </div>
           </fieldset>
 
+          <div className="mb-2">
+            <input
+              value={memberQuery}
+              onChange={(e) => setMemberQuery(e.target.value)}
+              placeholder={tFields('search')}
+              className={inputCls}
+            />
+          </div>
           <ChecklistFieldset
             legend={t('members', { count: memberIds.length })}
             options={users.map((u) => ({ id: u.id, label: u.display_name, secondary: u.email }))}

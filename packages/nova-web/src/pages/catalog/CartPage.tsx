@@ -26,8 +26,8 @@ export default function CartPage() {
 
   useEffect(() => {
     if (selectedUser) {
-      auth.users().then((res) => {
-        const user = res.users.find((u) => u.id === selectedUser);
+      auth.users({ ids: [selectedUser] }).then((res) => {
+        const user = res.users[0];
         if (user) setSelectedUserName(user.display_name);
       });
     }

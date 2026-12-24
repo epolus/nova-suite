@@ -3,6 +3,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { AppError, NotFound } from '../../middleware/errorHandler';
 import { authenticate, getRequestClient, releaseTenantClient, setTenantRLS } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
+import { appendPrefixColumnFilters, paginationMeta, sqlSortDirection } from '../../domain/list-query';
 import {
   ASSET_UPDATE_COLUMNS,
   assignAssetSchema,
@@ -31,6 +32,26 @@ function canManageAssets(req: Request): boolean {
   return isAdminRole(req) || hasChangeRole(req) || hasProblemRole(req);
 }
 
+const ASSET_SORT_COLS: Record<string, string> = {
+  asset_tag: 'a.asset_tag',
+  name: 'a.name',
+  category: 'a.category',
+  status: 'a.status',
+  owner_name: 'u.display_name',
+  linked_ci_name: 'ci.display_name',
+  updated_at: 'a.updated_at',
+};
+
+const ASSET_CF_MAP: Record<string, string> = {
+  asset_tag: 'a.asset_tag',
+  name: 'a.name',
+  category: 'a.category::text',
+  status: 'a.status::text',
+  owner_name: 'u.display_name',
+  linked_ci_name: 'ci.display_name',
+  updated_at: 'a.updated_at::text',
+};
+
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
@@ -54,16 +75,61 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         )
       )`);
     }
-    const rows = await client.query(
-      `SELECT a.*, u.display_name AS owner_name, ci.display_name AS linked_ci_name
-       FROM assets a
+
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    if (search) {
+      params.push(`%${search}%`);
+      conditions.push(`(
+        a.asset_tag ILIKE $${params.length}
+        OR a.name ILIKE $${params.length}
+        OR a.category::text ILIKE $${params.length}
+        OR a.status::text ILIKE $${params.length}
+        OR u.display_name ILIKE $${params.length}
+        OR ci.display_name ILIKE $${params.length}
+      )`);
+    }
+    appendPrefixColumnFilters(
+      req.query as Record<string, unknown>,
+      ASSET_CF_MAP,
+      conditions,
+      params,
+      params.length + 1,
+    );
+
+    const fromSql = `FROM assets a
        LEFT JOIN users u ON u.id = a.owner_user_id
        LEFT JOIN configuration_items ci ON ci.id = a.linked_ci_id
-       WHERE ${conditions.join(' AND ')}
-       ORDER BY a.updated_at DESC`,
-      params,
+       WHERE ${conditions.join(' AND ')}`;
+    const sortCol = ASSET_SORT_COLS[String(req.query.sort_by || '')] || 'a.updated_at';
+    const sortDir = req.query.sort_by ? sqlSortDirection(req.query.sort_dir) : 'DESC';
+
+    // CI detail asks for every asset on one CI; the assets queue is paged.
+    if (linkedCiId) {
+      const rows = await client.query(
+        `SELECT a.*, u.display_name AS owner_name, ci.display_name AS linked_ci_name
+         ${fromSql}
+         ORDER BY ${sortCol} ${sortDir}`,
+        params,
+      );
+      res.json({ assets: rows.rows });
+      return;
+    }
+
+    const rawPage = Number(req.query.page ?? 1);
+    const rawLimit = Number(req.query.limit ?? 20);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.trunc(rawPage) : 1;
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(Math.trunc(rawLimit), 100) : 20;
+    const countRes = await client.query(`SELECT count(*)::int AS count ${fromSql}`, params);
+    const total = Number(countRes.rows[0]?.count || 0);
+    const listParams = [...params, limit, (page - 1) * limit];
+    const rows = await client.query(
+      `SELECT a.*, u.display_name AS owner_name, ci.display_name AS linked_ci_name
+       ${fromSql}
+       ORDER BY ${sortCol} ${sortDir}
+       LIMIT $${listParams.length - 1} OFFSET $${listParams.length}`,
+      listParams,
     );
-    res.json({ assets: rows.rows });
+    res.json({ assets: rows.rows, pagination: paginationMeta(page, limit, total) });
   } catch (err) {
     next(err);
   }

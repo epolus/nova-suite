@@ -154,6 +154,7 @@ export default function Layout() {
   useEffect(() => {
     let cancelled = false;
     const load = () => {
+      if (document.hidden) return;
       todoApi.summary('me')
         .then((summary) => {
           if (!cancelled) setTodoCount(summary.total);
@@ -162,11 +163,16 @@ export default function Layout() {
     };
     load();
     const id = window.setInterval(load, 60_000);
+    const onVisible = () => {
+      if (!document.hidden) load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
       window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [user?.id, location.pathname]);
+  }, [user?.id]);
 
   const appNameParts = (theme.app_name || 'Nova Suite').split(' ');
   const firstName = appNameParts[0];

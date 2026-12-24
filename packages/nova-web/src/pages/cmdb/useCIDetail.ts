@@ -81,7 +81,11 @@ export function useCIDetail() {
 
         if (neededTables.has('users')) {
           try {
-            const res = await auth.users();
+            const ids = refAttrs
+              .filter(([, def]) => def.reference_table === 'users')
+              .map(([key]) => String(ciRes.attributes[key] || ''))
+              .filter(Boolean);
+            const res = ids.length ? await auth.users({ ids }) : { users: [] };
             const map: Record<string, string> = {};
             for (const u of res.users) map[u.id] = u.display_name || u.email;
             lookups.users = map;
@@ -187,7 +191,11 @@ export function useCIDetail() {
 
         if (neededTables.has('users')) {
           try {
-            const res = await auth.users();
+            const ids = refAttrs
+              .filter(([, def]) => def.reference_table === 'users')
+              .map(([key]) => String(ciRes.attributes[key] || ''))
+              .filter(Boolean);
+            const res = ids.length ? await auth.users({ ids }) : { users: [] };
             const map: Record<string, string> = {};
             for (const u of res.users) map[u.id] = u.display_name || u.email;
             lookups.users = map;

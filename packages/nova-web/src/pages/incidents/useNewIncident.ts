@@ -19,6 +19,7 @@ import type {
   KnownErrorSuggestion,
   IncidentCategory,
 } from '../../api/client';
+import { loadUsersWithSelected } from '../../utils/mergeUsers';
 import { useAuth } from '../../context/AuthContext';
 import { isAgentRole } from '../../utils/roles';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
@@ -59,6 +60,7 @@ export function useNewIncident(tIncidents: (key: string) => string) {
   const [loadingSidebar, setLoadingSidebar] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [users, setUsers] = useState<UserListItem[]>([]);
+  const [assigneeUsers, setAssigneeUsers] = useState<UserListItem[]>([]);
   const [assignmentGroups, setAssignmentGroups] = useState<AssignmentGroupItem[]>([]);
   const [services, setServices] = useState<ServiceListItem[]>([]);
   const [cis, setCis] = useState<CI[]>([]);
@@ -106,7 +108,7 @@ export function useNewIncident(tIncidents: (key: string) => string) {
 
   useEffect(() => {
     if (!user) return;
-    incidentsApi.callers().then((res) => setUsers(res.users)).catch(() => {
+    loadUsersWithSelected(incidentsApi.callers, { ids: callerId ? [callerId] : [], limit: 20 }).then(setUsers).catch(() => {
       setUsers([{
         id: user.id,
         email: user.email,
@@ -115,28 +117,43 @@ export function useNewIncident(tIncidents: (key: string) => string) {
         roles: user.roles || [],
       }]);
     });
-    if (!isEss) {
-      adminApi.assignmentGroups().then((res) => setAssignmentGroups(res.assignment_groups)).catch(() => {});
-      incidentsApi.services().then((res) => setServices(res.services)).catch(() => {});
-      cmdbApi.items({ status: 'installed' }, 1, 100).then((res) => setCis(res.items)).catch(() => {});
-      problemsApi.list({}, 1, 100).then((res) => setProblems(res.problems)).catch(() => {});
-      incidentsApi.categories().then((res) => setIncidentCategories(res.categories)).catch(() => {});
-      incidentsApi.templates().then((res) => setTemplates(res.templates)).catch(() => {});
-    }
-  }, [user, isEss]);
+  }, [user, callerId]);
+
+  useEffect(() => {
+    if (!user || isEss) return;
+    adminApi.assignmentGroups().then((res) => setAssignmentGroups(res.assignment_groups)).catch(() => {});
+    incidentsApi.services().then((res) => setServices(res.services)).catch(() => {});
+    cmdbApi.items({ status: 'installed' }, 1, 100).then((res) => setCis(res.items)).catch(() => {});
+    problemsApi.list({}, 1, 100).then((res) => setProblems(res.problems)).catch(() => {});
+    incidentsApi.categories().then((res) => setIncidentCategories(res.categories)).catch(() => {});
+    incidentsApi.templates().then((res) => setTemplates(res.templates)).catch(() => {});
+    loadUsersWithSelected(incidentsApi.callers, { ids: assignedTo ? [assignedTo] : [], limit: 20 })
+      .then(setAssigneeUsers)
+      .catch(() => setAssigneeUsers([]));
+  }, [user, isEss, assignedTo]);
 
   if (user && !callerId) {
     setCallerId(user.id);
   }
 
   const selectedCaller = users.find((u) => u.id === callerId);
+  const searchCallers = useCallback((q: string) => {
+    loadUsersWithSelected(incidentsApi.callers, { q, ids: callerId ? [callerId] : [], limit: 20 })
+      .then(setUsers)
+      .catch(() => {});
+  }, [callerId]);
   const groupMembers = useMemo(() => {
-    if (!assignmentGroupId) return users;
+    if (!assignmentGroupId) return assigneeUsers;
     const group = assignmentGroups.find((g) => g.id === assignmentGroupId);
-    if (!group || !group.members.length) return users;
-    const memberIds = new Set(group.members.map((m) => m.id));
-    return users.filter((u) => memberIds.has(u.id));
-  }, [assignmentGroupId, assignmentGroups, users]);
+    if (!group || !group.members.length) return assigneeUsers;
+    return group.members.map((member) => ({
+      id: member.id,
+      display_name: member.display_name,
+      email: '',
+      user_id: null,
+      roles: [],
+    }));
+  }, [assignmentGroupId, assignmentGroups, assigneeUsers]);
 
   const formSnapshot = useMemo<NewIncidentFormState>(() => ({
     title,
@@ -383,6 +400,7 @@ export function useNewIncident(tIncidents: (key: string) => string) {
     knownErrors,
     loadingSidebar,
     users,
+    searchCallers,
     assignmentGroups,
     services,
     cis,

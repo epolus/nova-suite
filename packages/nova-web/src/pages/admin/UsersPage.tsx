@@ -31,6 +31,8 @@ export default function UsersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [total, setTotal] = useState(0);
+  const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
@@ -51,10 +53,30 @@ export default function UsersPage() {
     }, { replace: true });
   }, [setSearchParams]);
 
+  const listQuery = useMemo(() => {
+    const query: Record<string, string> = {
+      page: String(params.page),
+      limit: String(pageSize),
+    };
+    if (activeFilter && activeFilter !== 'all') query.active = activeFilter;
+    if (params.search) query.search = params.search;
+    if (params.sort) {
+      query.sort_by = params.sort;
+      query.sort_dir = params.dir;
+    }
+    for (const [col, val] of Object.entries(params.columnFilters)) {
+      if (val) query[`cf.${col}`] = val;
+    }
+    return query;
+  }, [activeFilter, pageSize, params.columnFilters, params.dir, params.page, params.search, params.sort]);
+
   const loadData = useCallback(() => {
-    admin.users()
+    setLoading(true);
+    admin.users(listQuery)
       .then((usersRes) => {
         setUsers(usersRes.users);
+        setTotal(usersRes.pagination?.total ?? usersRes.users.length);
+        setPages(usersRes.pagination?.total_pages ?? 1);
       })
       .catch((err) => {
         console.error('Failed to load admin data:', err);
@@ -62,67 +84,15 @@ export default function UsersPage() {
       .finally(() => {
         setLoading(false);
       });
-  }, []);
+  }, [listQuery]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  const filtered = useMemo(() => {
-    let list = users;
-    if (activeFilter === 'active') list = list.filter((u) => u.is_active);
-    else if (activeFilter === 'inactive') list = list.filter((u) => !u.is_active);
-    if (params.search) {
-      const q = params.search.toLowerCase();
-      list = list.filter(
-        (u) =>
-          u.display_name.toLowerCase().includes(q) ||
-          u.email.toLowerCase().includes(q) ||
-          (u.first_name && u.first_name.toLowerCase().includes(q)) ||
-          (u.last_name && u.last_name.toLowerCase().includes(q)) ||
-          (u.user_id && u.user_id.toLowerCase().includes(q)) ||
-          (u.employee_number && u.employee_number.toLowerCase().includes(q)) ||
-          (u.title && u.title.toLowerCase().includes(q)) ||
-          (u.location && u.location.toLowerCase().includes(q)) ||
-          u.roles.some((r) => r.toLowerCase().includes(q)) ||
-          (u.department_name && u.department_name.toLowerCase().includes(q)),
-      );
-    }
-    for (const [col, val] of Object.entries(params.columnFilters)) {
-      if (!val) continue;
-      const lower = val.toLowerCase();
-      list = list.filter((u) => {
-        if (col === '_status') return (u.is_active ? 'active' : 'inactive').startsWith(lower);
-        if (col === 'user') return u.display_name.toLowerCase().startsWith(lower) || u.email.toLowerCase().startsWith(lower);
-        if (col === 'roles') return u.roles.some((r) => r.toLowerCase().startsWith(lower));
-        const raw = (u as unknown as Record<string, unknown>)[col];
-        return raw != null && String(raw).toLowerCase().startsWith(lower);
-      });
-    }
-    return list;
-  }, [users, activeFilter, params.search, params.columnFilters]);
-
-  const sorted = useMemo(() => {
-    if (!params.sort) return filtered;
-    return [...filtered].sort((a, b) => {
-      const aVal = getSortValue(a, params.sort);
-      const bVal = getSortValue(b, params.sort);
-      const cmp = compareValues(aVal, bVal);
-      return params.dir === 'desc' ? -cmp : cmp;
-    });
-  }, [filtered, params.sort, params.dir]);
-
-  const total = sorted.length;
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  const page = Math.min(params.page, pages);
-  const pageRows = useMemo(
-    () => sorted.slice((page - 1) * pageSize, page * pageSize),
-    [sorted, page, pageSize],
-  );
-
   useEffect(() => {
-    if (params.page !== page) setPage(page);
-  }, [params.page, page, setPage]);
+    if (pages > 0 && params.page > pages) setPage(pages);
+  }, [params.page, pages, setPage]);
 
   const getListParams = useCallback((): Record<string, string> => {
     const lp: Record<string, string> = {};
@@ -191,7 +161,7 @@ export default function UsersPage() {
 
       <DataTable
         columns={columns}
-        data={pageRows}
+        data={users}
         visibleColumns={params.cols}
         onColumnsChange={setCols}
         sortKey={params.sort}
@@ -202,7 +172,7 @@ export default function UsersPage() {
         emptyMessage={params.search ? tPage('emptySearch', { query: params.search }) : tPage('empty')}
         onRowClick={(u) => navigate(`/admin/users/${u.id}`, { state: { listParams: getListParams() } })}
         pagination={{
-          page,
+          page: params.page,
           pages,
           total,
           onPageChange: setPage,
@@ -213,18 +183,4 @@ export default function UsersPage() {
       />
     </>
   );
-}
-
-function getSortValue(user: AdminUser, key: string): unknown {
-  if (key === 'user') return user.display_name;
-  if (key === '_status') return user.is_active ? 0 : 1;
-  return (user as unknown as Record<string, unknown>)[key];
-}
-
-function compareValues(a: unknown, b: unknown): number {
-  if (a == null && b == null) return 0;
-  if (a == null) return -1;
-  if (b == null) return 1;
-  if (typeof a === 'number' && typeof b === 'number') return a - b;
-  return String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 }

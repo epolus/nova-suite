@@ -28,7 +28,13 @@ export const incidents = {
     const qs = new URLSearchParams({ current: currentId, ...params });
     return request<{ prev_id: string | null; next_id: string | null }>(`/incidents/nav?${qs}`);
   },
-  callers: () => request<{ users: UserListItem[] }>('/incidents/callers'),
+  callers: (params: { q?: string; ids?: string[]; limit?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set('q', params.q);
+    if (params.ids?.length) qs.set('ids', params.ids.join(','));
+    qs.set('limit', String(params.limit ?? (params.ids?.length || 20)));
+    return request<{ users: UserListItem[] }>(`/incidents/callers?${qs}`);
+  },
   services: () => request<{ services: ServiceListItem[] }>('/incidents/services'),
   companies: () => request<{ companies: Array<{ id: string; name: string }> }>('/incidents/companies'),
   linkedProblems: (incidentId: string) =>

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useTranslations } from 'use-intl';
 import Card from '../../components/Card';
+import { UserRefPicker } from '../../components/UserRefPicker';
 import type { CIAttrDef } from './cmdbHelpers';
 
 export type UserOption = { id: string; display_name: string; email: string };
@@ -65,7 +66,15 @@ export function CiAttributeFields({ classAttrs, className, attributes, setAttrib
                     : attrType})
                 </span>
               </label>
-              {attrType === 'reference' && refTable ? (
+              {attrType === 'reference' && refTable === 'users' ? (
+                <UserRefPicker
+                  id={`ci-attr-${attrName}`}
+                  name={attrName}
+                  ariaLabel={attrName}
+                  value={attributes[attrName] || ''}
+                  onChange={(next) => setAttributes({ ...attributes, [attrName]: next })}
+                />
+              ) : attrType === 'reference' && refTable ? (
                 <select
                   value={attributes[attrName] || ''}
                   onChange={(e) => setAttributes({ ...attributes, [attrName]: e.target.value })}

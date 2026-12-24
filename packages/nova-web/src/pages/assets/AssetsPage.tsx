@@ -13,60 +13,54 @@ import { useListParams } from '@/hooks/useListParams';
 import { formatDateTime } from '@/utils/dateTime';
 
 const DEFAULT_COLS = ['asset_tag', 'name', 'category', 'status', 'owner_name', 'linked_ci_name', 'updated_at'];
-
-function columnValue(asset: Asset, key: string): string {
-  if (key === 'updated_at') return asset.updated_at || '';
-  const raw = (asset as unknown as Record<string, unknown>)[key];
-  return raw == null ? '' : String(raw);
-}
+const PAGE_SIZE = 20;
 
 export default function AssetsPage() {
   const navigate = useNavigate();
   const t = useTranslations('pages.assets');
   const tTable = useTranslations('common.table');
-  const { params, setSearch, setSort, setCols, setColumnFilter } = useListParams({
+  const { params, setSearch, setSort, setCols, setPage, setColumnFilter } = useListParams({
     defaultCols: DEFAULT_COLS,
     storageKey: 'assets',
   });
   const [items, setItems] = useState<Asset[]>([]);
+  const [total, setTotal] = useState(0);
+  const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    assets.list()
-      .then((res) => setItems(res.assets))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : t('loadFailed')))
-      .finally(() => setLoading(false));
-  }, [t]);
-
-  const filtered = useMemo(() => {
-    let list = items;
-    if (params.search) {
-      const q = params.search.toLowerCase();
-      list = list.filter((asset) => (
-        asset.asset_tag.toLowerCase().includes(q)
-        || asset.name.toLowerCase().includes(q)
-        || asset.category.toLowerCase().includes(q)
-        || asset.status.toLowerCase().includes(q)
-        || (asset.owner_name || '').toLowerCase().includes(q)
-        || (asset.linked_ci_name || '').toLowerCase().includes(q)
-      ));
+  const listQuery = useMemo(() => {
+    const query: Record<string, string> = {
+      page: String(params.page),
+      limit: String(PAGE_SIZE),
+    };
+    if (params.search) query.search = params.search;
+    if (params.sort) {
+      query.sort_by = params.sort;
+      query.sort_dir = params.dir;
     }
     for (const [col, val] of Object.entries(params.columnFilters)) {
-      if (!val) continue;
-      const lower = val.toLowerCase();
-      list = list.filter((asset) => columnValue(asset, col).toLowerCase().startsWith(lower));
+      if (val) query[`cf.${col}`] = val;
     }
-    return list;
-  }, [items, params.search, params.columnFilters]);
+    return query;
+  }, [params.columnFilters, params.dir, params.page, params.search, params.sort]);
 
-  const sorted = useMemo(() => {
-    if (!params.sort) return filtered;
-    return [...filtered].sort((a, b) => {
-      const cmp = columnValue(a, params.sort).localeCompare(columnValue(b, params.sort), undefined, { sensitivity: 'base', numeric: true });
-      return params.dir === 'desc' ? -cmp : cmp;
-    });
-  }, [filtered, params.sort, params.dir]);
+  useEffect(() => {
+    setLoading(true);
+    assets.list(listQuery)
+      .then((res) => {
+        setItems(res.assets);
+        setTotal(res.pagination?.total ?? res.assets.length);
+        setPages(res.pagination?.pages ?? 1);
+        setError('');
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : t('loadFailed')))
+      .finally(() => setLoading(false));
+  }, [listQuery, t]);
+
+  useEffect(() => {
+    if (pages > 0 && params.page > pages) setPage(pages);
+  }, [params.page, pages, setPage]);
 
   const columns = useMemo((): DataColumnDef<Asset>[] => [
     {
@@ -144,12 +138,12 @@ export default function AssetsPage() {
           <SearchBar value={params.search} onChange={setSearch} placeholder={t('searchPlaceholder')} />
         </div>
         <div className="ml-auto text-sm text-gray-500 self-center">
-          {t('count', { count: sorted.length })}
+          {t('count', { count: total })}
         </div>
       </div>
       <DataTable
         columns={columns}
-        data={sorted}
+        data={items}
         visibleColumns={params.cols}
         onColumnsChange={setCols}
         sortKey={params.sort}
@@ -159,6 +153,16 @@ export default function AssetsPage() {
         onColumnFilter={setColumnFilter}
         emptyMessage={params.search ? t('emptySearch', { query: params.search }) : t('empty')}
         onRowClick={(asset) => navigate(`/assets/${asset.id}`)}
+        pagination={
+          pages > 1
+            ? {
+                page: params.page,
+                pages,
+                total,
+                onPageChange: setPage,
+              }
+            : undefined
+        }
       />
     </>
   );

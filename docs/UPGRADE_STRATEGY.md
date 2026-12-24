@@ -9,7 +9,7 @@
 
 ## Database Migration Strategy
 
-Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.64`). Those files **do not re-run** on an existing volume.
+Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.65`). Those files **do not re-run** on an existing volume.
 
 Later schema changes for **existing** volumes are numbered SQL files under `infra/postgres/migrations/` (`vNN.NN.NN__slug.sql`). Each file is incremental DDL for databases that already have an older ledger. A wiped volume does not re-apply those files; it already matches `init.sql`.
 
@@ -391,6 +391,14 @@ Apply `infra/postgres/migrations/v00.01.64__recurring_holidays.sql` before marki
 - Adds `holidays.recurs_annually`. Existing holidays stay one-time dates.
 - SLA clocks and on-call calendars treat a recurring holiday as closed on that month and day every year. 29 February applies only in leap years.
 - Set `DB_SCHEMA_VERSION=v00.01.64`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
+
+## Query performance (`v00.01.65`)
+
+Apply `infra/postgres/migrations/v00.01.65__query_performance.sql` before deploying engine builds that search knowledge with `search_vector` or rely on the new incident indexes.
+
+- Adds tenant-leading incident indexes, a description trigram index, the missing OLA resolution index, and `incident_journal(incident_id, author_id, entry_type)`.
+- Adds stored `knowledge_articles.search_vector` with a GIN index so suggestion and relevance queries stop computing `to_tsvector` per row.
+- Set `DB_SCHEMA_VERSION=v00.01.65`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
 
 
 Spreadsheet import accepts `.xlsx` and `.csv`. Legacy `.xls` files must be saved as `.xlsx` before upload.

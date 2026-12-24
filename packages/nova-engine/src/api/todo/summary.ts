@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import type { PoolClient } from 'pg';
 import { countPendingApprovals } from '../approvals/pending';
-import { listChanges } from '../changes/list';
-import { listChangeTaskQueue } from '../changes/tasks';
-import { listIncidents } from '../incidents/list';
-import { listProblemTaskQueue } from '../problems/task-queue';
-import { listRequestTaskQueue } from '../requests/task-queue';
+import { countChanges } from '../changes/list';
+import { countChangeTaskQueue } from '../changes/tasks';
+import { countIncidents } from '../incidents/list';
+import { countProblemTaskQueue } from '../problems/task-queue';
+import { countRequestTaskQueue } from '../requests/task-queue';
 
 export type TodoScope = 'me' | 'group';
 
@@ -61,21 +61,17 @@ export async function getTodoSummary(
     improvements,
     releases,
   ] = await Promise.all([
-    listIncidents(client, incidentFilter, { id: args.userId }, {
+    countIncidents(client, incidentFilter, { id: args.userId }, {
       isFulfiller: args.canReadAllIncidents,
-      page: 1,
-      limit: 1,
-    }).then((r) => r.pagination.total),
-    listRequestTaskQueue(client, args.userId, taskFilter, 1, 1).then((r) => r.pagination.total),
+    }),
+    countRequestTaskQueue(client, args.userId, taskFilter),
     args.hasChangeRole
-      ? listChanges(client, changeFilter, { id: args.userId }, {
+      ? countChanges(client, changeFilter, { id: args.userId }, {
         hasChangeRole: args.hasChangeRole,
-        page: 1,
-        limit: 1,
-      }).then((r) => r.pagination.total)
+      })
       : Promise.resolve(0),
     args.hasChangeRole
-      ? listChangeTaskQueue(client, args.userId, changeTaskFilter, 1, 1).then((r) => r.pagination.total)
+      ? countChangeTaskQueue(client, args.userId, changeTaskFilter)
       : Promise.resolve(0),
     countPendingApprovals(client, { groupOnly: !mine }),
     args.hasProblemRole
@@ -91,7 +87,7 @@ export async function getTodoSummary(
       )
       : Promise.resolve(0),
     args.hasProblemRole
-      ? listProblemTaskQueue(client, args.userId, problemTaskFilter, 1, 1).then((r) => r.pagination.total)
+      ? countProblemTaskQueue(client, args.userId, problemTaskFilter)
       : Promise.resolve(0),
     countQuery(
       client,

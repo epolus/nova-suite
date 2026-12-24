@@ -10,6 +10,7 @@ WITH open_inc AS (
   FROM incidents i
   WHERE i.tenant_id = current_tenant_id()
     AND i.status NOT IN ('resolved', 'closed', 'cancelled')
+    AND i.created_at > now() - interval '90 days'
     AND (i.configuration_item_id IS NOT NULL OR i.service_id IS NOT NULL)
     AND NOT EXISTS (
       SELECT 1 FROM problem_incidents pi

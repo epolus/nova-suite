@@ -36,10 +36,7 @@ export function NewIncidentForm({ state }: { state: NewIncidentState }) {
                 onClear={() => state.setCallerId('')}
                 getItemId={(u) => u.id}
                 getDisplayText={(u) => u.display_name}
-                filterFn={(u, q) => {
-                  const s = q.toLowerCase();
-                  return u.display_name.toLowerCase().includes(s) || u.email.toLowerCase().includes(s);
-                }}
+                onSearch={state.searchCallers}
                 placeholder={tIncidents('searchUser')}
                 renderItem={(u) => (
                   <>

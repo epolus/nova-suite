@@ -132,7 +132,7 @@ router.get('/companies', requireRole('admin', 'fulfiller', 'incident_manager', '
 router.get('/callers', requireRole('admin', 'fulfiller', 'incident_manager', 'major_incident_manager', 'incident_read'), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
-    const users = await listCallers(client);
+    const users = await listCallers(client, req.query as Record<string, unknown>);
     res.json({ users });
   } catch (err) {
     next(err);

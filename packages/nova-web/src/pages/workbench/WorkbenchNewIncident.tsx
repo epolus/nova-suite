@@ -55,12 +55,17 @@ function NewIncidentForm({
   const fieldLabel = useFieldLabel();
   const levelLabel = useImpactUrgencyLabel();
   const groups = useReferenceAssignmentGroups(true);
-  const callers = useQuery({
-    queryKey: queryKeys.incidents.callers(),
-    queryFn: () => incidentsApi.callers().then((res) => res.users),
-  });
   const [callerQuery, setCallerQuery] = useState('');
   const [callerId, setCallerId] = useState('');
+  const callers = useQuery({
+    queryKey: [...queryKeys.incidents.callers(), callerQuery, callerId] as const,
+    queryFn: async () => {
+      const res = await incidentsApi.callers({ q: callerQuery, limit: 20 });
+      if (!callerId || res.users.some((user) => user.id === callerId)) return res.users;
+      const selected = await incidentsApi.callers({ ids: [callerId] });
+      return [...selected.users, ...res.users];
+    },
+  });
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [impact, setImpact] = useState<(typeof LEVELS)[number]>('medium');

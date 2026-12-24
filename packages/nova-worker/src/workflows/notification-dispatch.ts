@@ -4,7 +4,7 @@ import type * as activities from '../activities';
 import type { NotificationDispatchInput } from '../activities/notification-activities';
 
 const { dispatchConfiguredNotifications } = proxyActivities<typeof activities>({
-  startToCloseTimeout: '30 seconds',
+  startToCloseTimeout: '2 minutes',
   retry: { maximumAttempts: 3, initialInterval: '1 second' },
 });
 
