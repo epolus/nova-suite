@@ -36,7 +36,7 @@ import {
 import { catalogWorkflowForItem } from '../catalog/item-fulfillment';
 import { isAdminRole, isFulfillerRole } from '../roles';
 import { listRequestTaskQueue } from './task-queue';
-import { keysetNeighborClauses } from '../../domain/keyset-nav';
+import { currentSortValueSql, keysetNeighborClauses } from '../../domain/keyset-nav';
 import { getRequestApprovalTrigger } from '../../notifications/triggers';
 import { openCatalogIncidentForRequest } from '../../domain/incidents/create-catalog-incident';
 
@@ -190,7 +190,7 @@ router.get(
         ? allowedSortCols[req.query.sort_by]
         : 'r.created_at';
       const sortDir = sqlSortDirection(req.query.sort_dir);
-      const orderBy = `${sortBy} ${sortDir}, r.id ASC`;
+      const orderBy = `${sortBy} ${sortDir} NULLS LAST, r.id ${sortDir}`;
 
       const countResult = await client.query(
         `SELECT count(*) FROM requests r
@@ -302,16 +302,24 @@ router.get('/nav', async (req: Request, res: Response, next: NextFunction) => {
        LEFT JOIN users rf ON rf.id = r.requested_for`;
     const idClause = whereClause ? `${whereClause} AND r.id = $${params.length + 1}` : `WHERE r.id = $${params.length + 1}`;
     const current = await client.query(
-      `SELECT ${sortBy} AS sort_value, r.id ${fromSql} ${idClause}`,
+      `SELECT (${sortBy} IS NULL) AS sort_is_null, r.id ${fromSql} ${idClause}`,
       [...params, currentId],
     );
     if (current.rows.length === 0) {
       res.json({ prev_id: null, next_id: null });
       return;
     }
-    const clauses = keysetNeighborClauses(sortBy, 'r.id', sortDir, `$${params.length + 1}`, `$${params.length + 2}`);
+    const idParam = `$${params.length + 1}`;
+    const clauses = keysetNeighborClauses(
+      sortBy,
+      'r.id',
+      sortDir,
+      currentSortValueSql(sortBy, fromSql, 'r.id', idParam),
+      idParam,
+      Boolean(current.rows[0].sort_is_null),
+    );
     const neighborWhere = whereClause ? `${whereClause} AND` : 'WHERE';
-    const neighborParams = [...params, current.rows[0].sort_value, currentId];
+    const neighborParams = [...params, currentId];
     const [prev, next] = await Promise.all([
       client.query(`SELECT r.id ${fromSql} ${neighborWhere} ${clauses.prevWhere} ${clauses.prevOrder} LIMIT 1`, neighborParams),
       client.query(`SELECT r.id ${fromSql} ${neighborWhere} ${clauses.nextWhere} ${clauses.nextOrder} LIMIT 1`, neighborParams),
