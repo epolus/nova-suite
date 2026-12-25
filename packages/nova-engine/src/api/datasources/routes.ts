@@ -8,6 +8,7 @@ import {
   setTenantRLS,
   releaseTenantClient,
   getRequestClient,
+  releaseRequestClientNow,
 } from '../../middleware/auth';
 import { AppError, BadRequest } from '../../middleware/errorHandler';
 import { ENTITY_DEFS } from '../import/entity-defs';
@@ -22,7 +23,7 @@ import {
   UnsafeHttpUrlError,
 } from '@nova-suite/shared/node';
 import { createIntuneConnector } from '../../discovery/intune';
-import { syncDiscoveredDevices } from '../../discovery/sync';
+import { persistDiscoveredDevices } from '../../discovery/sync';
 
 const router = Router();
 router.use(authenticate, requireRole('admin'), setTenantRLS, releaseTenantClient);
@@ -423,12 +424,29 @@ router.post('/discovery/intune/sync', async (req: Request, res: Response, next: 
       clientId: body.client_id || '',
       clientSecret,
     });
-    const result = await syncDiscoveredDevices(getRequestClient(req), connector, {
-      dryRun,
-      createAssets,
-      className,
-      fullSync: body.full_sync === true,
-    });
+    await releaseRequestClientNow(req);
+    const devices = await connector.fetchDevices({ dryRun });
+    if (dryRun) {
+      res.json({
+        connector: connector.name,
+        dryRun: true,
+        fetched: devices.length,
+        cisUpserted: 0,
+        assetsUpserted: 0,
+        cisRetired: 0,
+        assetsRetired: 0,
+        errors: [],
+        sample: devices.slice(0, 5),
+      });
+      return;
+    }
+    const result = await db.withTenantContext(req.user!.tenant_id, req.user!.id, req.user!.roles.join(','), (client) =>
+      persistDiscoveredDevices(client, connector.name, devices, {
+        createAssets,
+        className,
+        fullSync: body.full_sync === true,
+      }),
+    );
     res.json(result);
   } catch (err) {
     next(err);
@@ -801,12 +819,27 @@ router.post('/:id/run', async (req: Request, res: Response, next: NextFunction):
       cfg = await resolveCredentialForDataSourcePreview(cfg, tenantId, req.user!.id);
       const dryRun = req.body?.dry_run === true;
       const connector = intuneConnectorFromConfig(cfg);
-      const result = await syncDiscoveredDevices(getRequestClient(req), connector, {
-        dryRun,
-        createAssets: cfg.create_assets !== false,
-        className: cfg.class_name || 'laptop',
-        fullSync: ds.import_mode === 'full_sync',
-      });
+      await releaseRequestClientNow(req);
+      const devices = await connector.fetchDevices({ dryRun });
+      const result = dryRun
+        ? {
+            connector: connector.name,
+            dryRun: true,
+            fetched: devices.length,
+            cisUpserted: 0,
+            assetsUpserted: 0,
+            cisRetired: 0,
+            assetsRetired: 0,
+            errors: [] as string[],
+            sample: devices.slice(0, 5),
+          }
+        : await db.withTenantContext(tenantId, req.user!.id, req.user!.roles.join(','), (client) =>
+            persistDiscoveredDevices(client, connector.name, devices, {
+              createAssets: cfg.create_assets !== false,
+              className: cfg.class_name || 'laptop',
+              fullSync: ds.import_mode === 'full_sync',
+            }),
+          );
       await db.query(
         `UPDATE data_sources
          SET last_run_at = now(), last_run_status = $2

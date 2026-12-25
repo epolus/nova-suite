@@ -43,7 +43,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
       : 20;
     const typeFilter: string | null = req.query.type ? String(req.query.type) : null;
 
-    if (!q || q.length < 1) {
+    if (!q || q.length < 2) {
       res.json({ results: [] });
       return;
     }
@@ -62,7 +62,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
           WITH ranked AS (
 
             -- ── Incidents ──────────────────────────────────────────
-            SELECT
+            (SELECT
               'incident'::text              AS type,
               i.id::text                    AS id,
               i.number                      AS identifier,
@@ -87,11 +87,13 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
               OR i.number % $1
             )
             AND ($4::boolean OR i.caller_id = current_user_id())
+            ORDER BY score DESC
+            LIMIT 25)
 
             UNION ALL
 
             -- ── Changes ────────────────────────────────────────────
-            SELECT
+            (SELECT
               'change'::text,
               c.id::text,
               c.number,
@@ -116,11 +118,13 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
               OR c.number % $1
             )
             AND $4::boolean
+            ORDER BY 7 DESC
+            LIMIT 25)
 
             UNION ALL
 
             -- ── Problems ───────────────────────────────────────────
-            SELECT
+            (SELECT
               'problem'::text,
               p.id::text,
               p.number,
@@ -144,11 +148,13 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
               OR p.title  % $1
               OR p.number % $1
             )
+            ORDER BY 7 DESC
+            LIMIT 25)
 
             UNION ALL
 
             -- ── Knowledge Articles ──────────────────────────────────
-            SELECT
+            (SELECT
               'knowledge'::text,
               ka.id::text,
               ka.number,
@@ -176,11 +182,13 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
             AND ka.status = 'published'
             AND (ka.valid_to IS NULL OR ka.valid_to >= CURRENT_DATE)
             AND knowledge_article_readable(ka.id, ka.status, ka.valid_to, ka.knowledge_base_id)
+            ORDER BY 7 DESC
+            LIMIT 25)
 
             UNION ALL
 
             -- ── Configuration Items ─────────────────────────────────
-            SELECT
+            (SELECT
               'ci'::text,
               ci.id::text,
               ci.name,
@@ -213,11 +221,13 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
               OR ci.assigned_to = current_user_id()
             )
             AND ($4::boolean OR ci.is_active = true)
+            ORDER BY 7 DESC
+            LIMIT 25)
 
             UNION ALL
 
             -- ── Service Catalog Items ───────────────────────────────
-            SELECT
+            (SELECT
               'catalog'::text,
               si.id::text,
               COALESCE(si.external_key, si.name),
@@ -271,6 +281,8 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
             )
             AND si.is_active = true
             AND sc.is_active = true
+            ORDER BY 7 DESC
+            LIMIT 25)
 
           )
           SELECT type, id, identifier, title, subtitle, path, score

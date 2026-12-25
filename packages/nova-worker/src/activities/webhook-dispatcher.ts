@@ -11,6 +11,7 @@ export type WebhookDispatchResult = {
   ok: boolean;
   status?: number;
   error?: string;
+  threadId?: string | null;
 };
 
 type WebhookRow = {
@@ -27,13 +28,13 @@ export type IncidentChatRef = {
   entityNumber: string;
 };
 
-/** Post to all active tenant webhooks. Incident refs are stored as chat threads. */
-export async function dispatchTenantWebhookNotifications(
+export type LoadedWebhookTarget = WebhookRow & { threadId: string | null };
+
+export async function loadTenantWebhookTargets(
   client: PoolClient,
   channels: NotificationWebhookChannel | NotificationWebhookChannel[],
-  message: NotificationWebhookMessage,
   incident?: IncidentChatRef,
-): Promise<WebhookDispatchResult[]> {
+): Promise<LoadedWebhookTarget[]> {
   const channelList = Array.isArray(channels) ? channels : [channels];
   if (channelList.length === 0) return [];
 
@@ -46,7 +47,7 @@ export async function dispatchTenantWebhookNotifications(
     [channelList],
   );
 
-  const results: WebhookDispatchResult[] = [];
+  const targets: LoadedWebhookTarget[] = [];
   for (const row of rows.rows) {
     let threadId: string | null = null;
     if (incident) {
@@ -61,32 +62,24 @@ export async function dispatchTenantWebhookNotifications(
       );
       threadId = existing.rows[0]?.external_thread_id || null;
     }
+    targets.push({ ...row, threadId });
+  }
+  return targets;
+}
+
+export async function postLoadedWebhookTargets(
+  targets: LoadedWebhookTarget[],
+  message: NotificationWebhookMessage,
+): Promise<WebhookDispatchResult[]> {
+  const results: WebhookDispatchResult[] = [];
+  for (const row of targets) {
     const posted = await postChatWebhook({
       channel: row.channel,
       webhookUrl: row.webhook_url,
-      threadId,
+      threadId: row.threadId,
       apiToken: row.api_token,
       replyChannelId: row.reply_channel_id,
     }, message);
-    if (incident && posted.ok) {
-      try {
-        await client.query(
-          `INSERT INTO chat_threads (
-             tenant_id, webhook_id, channel, entity_type, entity_id, entity_number, external_thread_id
-           ) VALUES (
-             current_tenant_id(), $1, $2::notification_webhook_channel, 'incident', $3, $4, $5
-           )
-           ON CONFLICT (tenant_id, webhook_id, entity_type, entity_id)
-           DO UPDATE SET
-             entity_number = EXCLUDED.entity_number,
-             external_thread_id = COALESCE(chat_threads.external_thread_id, EXCLUDED.external_thread_id),
-             updated_at = now()`,
-          [row.id, row.channel, incident.entityId, incident.entityNumber, posted.threadId || null],
-        );
-      } catch (err) {
-        log.warn('Chat thread was not stored', { webhookId: row.id, incidentId: incident.entityId, err });
-      }
-    }
     results.push({
       webhookId: row.id,
       name: row.name,
@@ -94,6 +87,7 @@ export async function dispatchTenantWebhookNotifications(
       ok: posted.ok,
       status: posted.status,
       error: posted.error,
+      threadId: posted.threadId || row.threadId,
     });
     if (!posted.ok) {
       log.warn('Notification webhook delivery failed', {
@@ -104,5 +98,46 @@ export async function dispatchTenantWebhookNotifications(
       });
     }
   }
+  return results;
+}
+
+export async function persistWebhookChatThreads(
+  client: PoolClient,
+  results: WebhookDispatchResult[],
+  incident?: IncidentChatRef,
+): Promise<void> {
+  if (!incident) return;
+  for (const posted of results) {
+    if (!posted.ok) continue;
+    try {
+      await client.query(
+        `INSERT INTO chat_threads (
+           tenant_id, webhook_id, channel, entity_type, entity_id, entity_number, external_thread_id
+         ) VALUES (
+           current_tenant_id(), $1, $2::notification_webhook_channel, 'incident', $3, $4, $5
+         )
+         ON CONFLICT (tenant_id, webhook_id, entity_type, entity_id)
+         DO UPDATE SET
+           entity_number = EXCLUDED.entity_number,
+           external_thread_id = COALESCE(chat_threads.external_thread_id, EXCLUDED.external_thread_id),
+           updated_at = now()`,
+        [posted.webhookId, posted.channel, incident.entityId, incident.entityNumber, posted.threadId || null],
+      );
+    } catch (err) {
+      log.warn('Chat thread was not stored', { webhookId: posted.webhookId, incidentId: incident.entityId, err });
+    }
+  }
+}
+
+/** Post to all active tenant webhooks. Incident refs are stored as chat threads. */
+export async function dispatchTenantWebhookNotifications(
+  client: PoolClient,
+  channels: NotificationWebhookChannel | NotificationWebhookChannel[],
+  message: NotificationWebhookMessage,
+  incident?: IncidentChatRef,
+): Promise<WebhookDispatchResult[]> {
+  const targets = await loadTenantWebhookTargets(client, channels, incident);
+  const results = await postLoadedWebhookTargets(targets, message);
+  await persistWebhookChatThreads(client, results, incident);
   return results;
 }

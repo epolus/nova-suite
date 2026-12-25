@@ -98,10 +98,10 @@ describe('buildChangeListFilters', () => {
 
   it('whitelists sort columns and defaults to updated_at DESC', () => {
     const opts = { hasChangeRole: true, includeAssignmentGroup: true };
-    expect(buildChangeListFilters(FULL_QUERY, USER, opts).orderClause).toBe('ORDER BY c.risk_level DESC');
-    expect(buildChangeListFilters({ sort_by: 'title' }, USER, opts).orderClause).toBe('ORDER BY c.title ASC');
+    expect(buildChangeListFilters(FULL_QUERY, USER, opts).orderClause).toBe('ORDER BY c.risk_level DESC NULLS LAST, c.id DESC');
+    expect(buildChangeListFilters({ sort_by: 'title' }, USER, opts).orderClause).toBe('ORDER BY c.title ASC NULLS LAST, c.id ASC');
     expect(buildChangeListFilters({ sort_by: 'DROP TABLE' }, USER, opts).orderClause).toBe(
-      'ORDER BY c.updated_at DESC',
+      'ORDER BY c.updated_at DESC NULLS LAST, c.id DESC',
     );
   });
 });
@@ -126,13 +126,21 @@ describe('listChanges / getChangeNav', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it('computes prev/next from the ordered id list', async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] });
+  it('computes prev/next from keyset neighbours', async () => {
+    const query = vi.fn(async (sql: string) => {
+      if (sql.includes('AS sort_is_null')) return { rows: [{ sort_is_null: false, id: 'b' }] };
+      if (sql.includes('NULLS FIRST')) return { rows: [{ id: 'a' }] };
+      return { rows: [{ id: 'c' }] };
+    });
     const client = { query } as unknown as PoolClient;
     const mid = await getChangeNav(client, { current: 'b' }, USER, { hasChangeRole: true });
     expect(mid).toEqual({ prev_id: 'a', next_id: 'c' });
-    const first = await getChangeNav(client, { current: 'a' }, USER, { hasChangeRole: true });
-    expect(first).toEqual({ prev_id: null, next_id: 'b' });
+    expect(query.mock.calls.some((call) => String(call[0]).includes('LIMIT 1'))).toBe(true);
+
+    query.mockImplementation(async (sql: string) => {
+      if (sql.includes('AS sort_is_null')) return { rows: [] };
+      return { rows: [] };
+    });
     const missing = await getChangeNav(client, { current: 'zz' }, USER, { hasChangeRole: true });
     expect(missing).toEqual({ prev_id: null, next_id: null });
   });

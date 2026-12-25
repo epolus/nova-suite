@@ -170,16 +170,13 @@ export function DeliveryStep({ delivery, setDelivery, orderForSelf, setOrderForS
   const [userSearch, setUserSearch] = useState('');
 
   useEffect(() => {
-    auth.users().then((res) => setUsers(res.users));
-  }, []);
+    const handle = window.setTimeout(() => {
+      auth.users({ q: userSearch, limit: 20 }).then((res) => setUsers(res.users)).catch(() => setUsers([]));
+    }, 200);
+    return () => window.clearTimeout(handle);
+  }, [userSearch]);
 
-  const filteredUsers = userSearch
-    ? users.filter(
-        (u) =>
-          u.display_name.toLowerCase().includes(userSearch.toLowerCase()) ||
-          u.email.toLowerCase().includes(userSearch.toLowerCase()),
-      )
-    : users;
+  const filteredUsers = users;
 
   return (
     <div className="space-y-6">

@@ -2,9 +2,10 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'use-intl';
-import { assets, auth } from '@/api/client';
+import { assets } from '@/api/client';
 import type { Asset } from '@/api/client';
 import Card from '@/components/Card';
+import { UserRefPicker } from '@/components/UserRefPicker';
 import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/utils/dateTime';
 
@@ -35,16 +36,10 @@ export default function AssetAssignmentCard({
     queryKey: assignmentsKey,
     queryFn: () => assets.assignments(assetId).then((r) => r.assignments),
   });
-  const usersQuery = useQuery({
-    queryKey: ['auth-users'],
-    queryFn: () => auth.users().then((r) => r.users),
-  });
-
   const assignments = useMemo(
     () => assignmentsQuery.data ?? [],
     [assignmentsQuery.data],
   );
-  const users = usersQuery.data ?? [];
   const loading = assignmentsQuery.isLoading;
   const loadError = assignmentsQuery.error instanceof Error
     ? assignmentsQuery.error.message
@@ -109,18 +104,16 @@ export default function AssetAssignmentCard({
       <div className="mb-4 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
         <label className="block text-xs font-medium text-gray-600">
           {t('assignee')}
-          <select
-            className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-            value={userId}
-            onChange={(e) => setUserId(e.target.value)}
-          >
-            <option value="">{t('selectUser')}</option>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.display_name || u.email}
-              </option>
-            ))}
-          </select>
+          <div className="mt-1">
+            <UserRefPicker
+              id="asset-assignee"
+              name="asset_assignee"
+              ariaLabel={t('assignee')}
+              value={userId}
+              onChange={setUserId}
+              placeholder={t('selectUser')}
+            />
+          </div>
         </label>
         <label className="block text-xs font-medium text-gray-600">
           {t('notes')}

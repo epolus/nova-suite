@@ -91,6 +91,22 @@ export function buildRequestTaskQueueFilters(
   return { conditions, params, whereClause };
 }
 
+export async function countRequestTaskQueue(
+  client: PoolClient,
+  userId: string,
+  query: Record<string, unknown>,
+): Promise<number> {
+  const { params, whereClause } = buildRequestTaskQueueFilters(query, userId);
+  const countResult = await client.query(
+    `SELECT count(*) FROM request_tasks rt
+     JOIN requests r ON r.id = rt.request_id
+     JOIN service_items si ON si.id = r.service_item_id
+     ${whereClause}`,
+    params,
+  );
+  return parseInt(String(countResult.rows[0]?.count ?? '0'), 10);
+}
+
 export async function listRequestTaskQueue(
   client: PoolClient,
   userId: string,
@@ -102,14 +118,7 @@ export async function listRequestTaskQueue(
   pagination: { page: number; limit: number; total: number; pages: number };
 }> {
   const { params, whereClause } = buildRequestTaskQueueFilters(query, userId);
-  const countResult = await client.query(
-    `SELECT count(*) FROM request_tasks rt
-     JOIN requests r ON r.id = rt.request_id
-     JOIN service_items si ON si.id = r.service_item_id
-     ${whereClause}`,
-    params,
-  );
-  const total = parseInt(String(countResult.rows[0]?.count ?? '0'), 10);
+  const total = await countRequestTaskQueue(client, userId, query);
   const offset = (page - 1) * limit;
   const listParams = [...params, limit, offset];
   const sortCol = typeof query.sort_by === 'string' && TASK_SORT_COLUMNS[query.sort_by]

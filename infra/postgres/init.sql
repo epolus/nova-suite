@@ -763,7 +763,8 @@ CREATE TABLE incidents (
 
 CREATE INDEX idx_incidents_tenant ON incidents(tenant_id);
 CREATE INDEX idx_incidents_status ON incidents(tenant_id, status);
-CREATE INDEX idx_incidents_assigned ON incidents(assigned_to);
+CREATE INDEX idx_incidents_assigned ON incidents(tenant_id, assigned_to);
+CREATE INDEX idx_incidents_tenant_ci ON incidents(tenant_id, configuration_item_id) WHERE configuration_item_id IS NOT NULL;
 CREATE INDEX idx_incidents_assignment_group ON incidents(assignment_group_id);
 CREATE INDEX idx_incidents_sla ON incidents(tenant_id, sla_breached, sla_due_at);
 CREATE INDEX idx_incidents_response_due ON incidents(tenant_id, response_breached, response_due_at);
@@ -795,6 +796,7 @@ CREATE TABLE incident_journal (
 );
 
 CREATE INDEX idx_journal_incident ON incident_journal(incident_id);
+CREATE INDEX idx_journal_incident_author_type ON incident_journal(incident_id, author_id, entry_type);
 
 -- ============================================================
 -- MAJOR INCIDENTS
@@ -1332,7 +1334,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.61', 'notification_locale_preference_read'),
   ('v00.01.62', 'service_health'),
   ('v00.01.63', 'catalog_localization'),
-  ('v00.01.64', 'recurring_holidays');
+  ('v00.01.64', 'recurring_holidays'),
+  ('v00.01.65', 'query_performance');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -3485,6 +3488,9 @@ CREATE TABLE knowledge_articles (
   author_id     uuid REFERENCES users(id) ON DELETE SET NULL,
   view_count    integer NOT NULL DEFAULT 0,
   meta_data     jsonb NOT NULL DEFAULT '{}'::jsonb,
+  search_vector tsvector GENERATED ALWAYS AS (
+    to_tsvector('simple', COALESCE(title, '') || ' ' || COALESCE(content, ''))
+  ) STORED,
   created_at    timestamptz NOT NULL DEFAULT now(),
   updated_at    timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT knowledge_articles_tenant_number_key UNIQUE (tenant_id, number)
@@ -3497,6 +3503,7 @@ CREATE INDEX idx_kb_articles_meta_data_gin ON knowledge_articles USING gin (meta
 CREATE INDEX idx_kb_articles_number_trgm ON knowledge_articles USING gin (number gin_trgm_ops);
 CREATE INDEX idx_kb_articles_title_trgm ON knowledge_articles USING gin (title gin_trgm_ops);
 CREATE INDEX idx_kb_articles_content_trgm ON knowledge_articles USING gin (content gin_trgm_ops);
+CREATE INDEX idx_kb_articles_search_vector ON knowledge_articles USING gin (search_vector);
 CREATE UNIQUE INDEX uq_knowledge_categories_base_parent_name
   ON knowledge_categories(tenant_id, knowledge_base_id, parent_id, name)
   WHERE parent_id IS NOT NULL;
@@ -5592,6 +5599,10 @@ CREATE INDEX IF NOT EXISTS idx_incidents_tenant_caller ON incidents(tenant_id, c
 CREATE INDEX IF NOT EXISTS idx_incidents_tenant_created ON incidents(tenant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_incidents_number_trgm ON incidents USING gin (number gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_incidents_title_trgm ON incidents USING gin (title gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_incidents_description_trgm ON incidents USING gin (description gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_incidents_ola_resolution
+  ON incidents(tenant_id, ola_resolution_due_at)
+  WHERE ola_resolution_due_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_requests_tenant_requested_for ON requests(tenant_id, requested_for);
 CREATE INDEX IF NOT EXISTS idx_requests_tenant_created ON requests(tenant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_request_tasks_tenant_assigned_status ON request_tasks(tenant_id, assigned_to, status);

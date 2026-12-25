@@ -22,6 +22,11 @@ export async function replyIncidentStatus(
   client: Sql,
   incident: { id: string; number: string; status: string },
 ): Promise<void> {
+  const targets = await loadIncidentStatusReplyTargets(client, incident.id);
+  await postIncidentStatusReplies(targets, incident);
+}
+
+async function loadIncidentStatusReplyTargets(client: Sql, incidentId: string): Promise<ThreadTarget[]> {
   const rows = await client.query(
     `SELECT t.id, t.channel, t.external_thread_id, w.webhook_url, w.api_token, w.reply_channel_id
      FROM chat_threads t
@@ -30,10 +35,18 @@ export async function replyIncidentStatus(
        AND t.entity_type = 'incident'
        AND t.entity_id = $1
        AND w.is_active = true`,
-    [incident.id],
+    [incidentId],
   );
+  return rows.rows as ThreadTarget[];
+}
+
+async function postIncidentStatusReplies(
+  targets: ThreadTarget[],
+  incident: { id: string; number: string; status: string },
+): Promise<Array<{ id: string; threadId: string }>> {
   const message = incidentStatusReply(incident.number, incident.status);
-  for (const row of rows.rows as ThreadTarget[]) {
+  const stored: Array<{ id: string; threadId: string }> = [];
+  for (const row of targets) {
     const posted = await postChatWebhook({
       channel: row.channel,
       webhookUrl: row.webhook_url,
@@ -49,14 +62,39 @@ export async function replyIncidentStatus(
       continue;
     }
     if (posted.threadId && !row.external_thread_id) {
-      await client.query(
-        `UPDATE chat_threads
-         SET external_thread_id = $2, updated_at = now()
-         WHERE id = $1 AND external_thread_id IS NULL`,
-        [row.id, posted.threadId],
-      );
+      stored.push({ id: row.id, threadId: posted.threadId });
     }
   }
+  return stored;
+}
+
+/** Post chat status replies on a short-lived client so the request pool is not held across Slack/Teams I/O. */
+export function scheduleIncidentStatusReply(
+  tenantId: string,
+  incident: { id: string; number: string; status: string },
+): void {
+  void db
+    .withTenantContext(tenantId, '00000000-0000-0000-0000-000000000000', 'system', async (client) => {
+      return loadIncidentStatusReplyTargets(client, incident.id);
+    })
+    .then(async (targets) => {
+      if (targets.length === 0) return;
+      const stored = await postIncidentStatusReplies(targets, incident);
+      if (stored.length === 0) return;
+      await db.withTenantContext(tenantId, '00000000-0000-0000-0000-000000000000', 'system', async (client) => {
+        for (const row of stored) {
+          await client.query(
+            `UPDATE chat_threads
+             SET external_thread_id = $2, updated_at = now()
+             WHERE id = $1 AND external_thread_id IS NULL`,
+            [row.id, row.threadId],
+          );
+        }
+      });
+    })
+    .catch((err) => {
+      logger.warn({ err, incidentId: incident.id }, 'Chat status reply failed');
+    });
 }
 
 export type RecordedChat =

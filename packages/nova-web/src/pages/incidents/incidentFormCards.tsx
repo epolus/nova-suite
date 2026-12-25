@@ -200,7 +200,7 @@ export function IncidentSummaryCard({ d }: { d: IncidentDetailState }) {
 
 export function IncidentCallerCard({ d }: { d: IncidentDetailState }) {
   const {
-    inc, readonly, fields, setField, requiredFieldMissing, users, callerInfo,
+    inc, readonly, fields, setField, requiredFieldMissing, users, searchUsers, callerInfo,
     customFields, setCustomFields,
   } = d;
   const tIncidents = useTranslations('pages.incidents');
@@ -229,10 +229,7 @@ export function IncidentCallerCard({ d }: { d: IncidentDetailState }) {
               onClear={() => setField('callerId', '')}
               getItemId={(u) => u.id}
               getDisplayText={(u) => u.display_name}
-              filterFn={(u, q) => {
-                const s = q.toLowerCase();
-                return u.display_name.toLowerCase().includes(s) || u.email.toLowerCase().includes(s);
-              }}
+              onSearch={searchUsers}
               fallbackDisplayText={inc.caller_name || ''}
               placeholder={tIncidents('searchUser')}
               renderItem={(u) => (

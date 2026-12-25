@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, it, vi } from 'vitest';
 import type { PoolClient } from 'pg';
-import { buildIncidentListFilters, getIncidentNav, listIncidents } from './list';
+import { buildIncidentListFilters, getIncidentNav, incidentListCountFrom, listIncidents } from './list';
 
 const USER = { id: 'user-1' };
 
@@ -151,16 +151,16 @@ describe('buildIncidentListFilters', () => {
   it('builds list vs nav sort clauses', () => {
     const q = { sort_by: 'priority', sort_dir: 'desc' };
     expect(buildIncidentListFilters(q, USER, { isFulfiller: true, sort: 'list' }).sortClause)
-      .toBe('ORDER BY i.priority DESC');
+      .toBe('ORDER BY i.priority DESC NULLS LAST, i.id DESC');
     expect(buildIncidentListFilters(q, USER, { isFulfiller: true, sort: 'nav' }).sortClause)
       .toBe('ORDER BY i.priority DESC NULLS LAST, i.id DESC');
     expect(buildIncidentListFilters({}, USER, { isFulfiller: true, sort: 'list' }).sortClause)
-      .toBe('ORDER BY i.created_at DESC');
+      .toBe('ORDER BY i.created_at DESC NULLS LAST, i.id DESC');
     expect(buildIncidentListFilters({}, USER, { isFulfiller: true, sort: 'nav' }).sortClause)
       .toBe('ORDER BY i.created_at DESC NULLS LAST, i.id DESC');
     expect(
       buildIncidentListFilters({ sort_by: 'nope' }, USER, { isFulfiller: true, sort: 'list' }).sortClause,
-    ).toBe('ORDER BY i.created_at DESC');
+    ).toBe('ORDER BY i.created_at DESC NULLS LAST, i.id DESC');
   });
 });
 
@@ -171,7 +171,9 @@ describe('listIncidents / getIncidentNav share the same filter params', () => {
     const query = vi.fn(async (sql: string, params: unknown[] = []) => {
       calls.push({ sql, params: [...params] });
       if (sql.includes('count(*)')) return { rows: [{ count: '7' }] };
-      if (sql.includes('prev_id')) return { rows: [{ prev_id: 'a', next_id: 'b' }] };
+      if (sql.includes('AS sort_is_null')) return { rows: [{ sort_is_null: false, id: 'cur' }] };
+      if (sql.includes('NULLS FIRST')) return { rows: [{ id: 'a' }] };
+      if (sql.includes('LIMIT 1')) return { rows: [{ id: 'b' }] };
       return { rows: [] };
     });
     return { client: { query } as unknown as PoolClient, calls };
@@ -197,5 +199,19 @@ describe('listIncidents / getIncidentNav share the same filter params', () => {
     expect(nav.prev_id).toBe('a');
     expect(nav.next_id).toBe('b');
     expect(nav.filterCount).toBe(3);
+    expect(navMock.calls[1].sql).toContain('LIMIT 1');
+    expect(navMock.calls[1].sql).toContain('SELECT i.created_at FROM incidents i');
+    expect(navMock.calls[2].sql).toContain('LIMIT 1');
+    expect(listMock.calls[0].sql).toContain('FROM incidents i');
+    expect(listMock.calls[0].sql).not.toContain('LEFT JOIN');
+    expect(listMock.calls[1].sql).toContain('SELECT i.id, i.number');
+    expect(listMock.calls[1].sql).not.toContain('i.*');
+    expect(listMock.calls[1].sql).not.toMatch(/i\.description,/);
+  });
+
+  it('joins only the aliases needed by column filters on COUNT', () => {
+    expect(incidentListCountFrom({})).toBe('FROM incidents i');
+    expect(incidentListCountFrom({ 'cf.assigned_to_name': 'Ann' })).toContain('LEFT JOIN users a');
+    expect(incidentListCountFrom({ 'cf.company_name': 'Acme' })).toContain('LEFT JOIN companies co');
   });
 });

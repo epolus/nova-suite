@@ -12,6 +12,7 @@ interface Props<T> {
   getDisplayText: (item: T) => string;
   renderItem: (item: T) => ReactNode;
   filterFn?: (item: T, search: string) => boolean;
+  onSearch?: (query: string) => void;
   fallbackDisplayText?: string;
   placeholder?: string;
   className?: string;
@@ -29,6 +30,7 @@ export function SearchableDropdown<T>({
   getDisplayText,
   renderItem,
   filterFn,
+  onSearch,
   fallbackDisplayText,
   placeholder,
   className,
@@ -46,15 +48,19 @@ export function SearchableDropdown<T>({
 
   const selectedItem = items.find((i) => getItemId(i) === selectedId) ?? null;
 
+  const matchesSearch = (item: T) =>
+    filterFn
+      ? filterFn(item, search)
+      : getDisplayText(item).toLowerCase().includes(search.toLowerCase());
   const filtered = search
-    ? items
-        .filter((i) =>
-          filterFn
-            ? filterFn(i, search)
-            : getDisplayText(i).toLowerCase().includes(search.toLowerCase()),
-        )
-        .slice(0, 20)
+    ? items.filter(matchesSearch).slice(0, 20)
     : items.slice(0, 20);
+
+  useEffect(() => {
+    if (!onSearch || !open) return;
+    const handle = window.setTimeout(() => onSearch(search), 200);
+    return () => window.clearTimeout(handle);
+  }, [onSearch, open, search]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {

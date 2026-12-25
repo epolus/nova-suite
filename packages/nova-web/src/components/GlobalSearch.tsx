@@ -160,7 +160,7 @@ export default function GlobalSearch() {
   // Debounced API search
   const doSearch = useCallback(async (q: string, type?: string) => {
     const seq = ++searchSeqRef.current;
-    if (q.length < 1) {
+    if (q.length < 2) {
       setResults([]);
       setLoading(false);
       return;

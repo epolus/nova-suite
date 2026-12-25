@@ -18,8 +18,9 @@ import {
   useReferenceIncidentResolutionCodes,
   useReferenceIncidentServices,
   useReferenceProblemPicker,
-  useReferenceUsers,
 } from '../../hooks/queries';
+import { incidents as incidentsApi } from '../../api/client';
+import { loadUsersWithSelected } from '../../utils/mergeUsers';
 import {
   EMPTY_FIELDS,
   SIDEBAR_STORAGE_KEY,
@@ -68,7 +69,8 @@ export function useIncidentDetail() {
   const { data: assignmentGroups = [] } = useReferenceAssignmentGroups(isFulfiller);
   const { data: services = [] } = useReferenceIncidentServices(isFulfiller);
   const { data: ciOptions = [] } = useReferenceCmdbItems({ status: 'installed' }, 1, 100, isFulfiller);
-  const { data: users = [] } = useReferenceUsers(isFulfiller);
+  const [users, setUsers] = useState<import('../../api/client').UserListItem[]>([]);
+  const [assigneeUsers, setAssigneeUsers] = useState<import('../../api/client').UserListItem[]>([]);
   const { data: pickerProblems = [] } = useReferenceProblemPicker(isFulfiller);
   const { data: incidentCategories = [] } = useReferenceIncidentCategories(isFulfiller, true);
   const { data: resolutionCodes = [] } = useReferenceIncidentResolutionCodes(isFulfiller, true);
@@ -90,6 +92,22 @@ export function useIncidentDetail() {
 
   // Edit fields — all grouped
   const [fields, setFields] = useState(EMPTY_FIELDS);
+  const searchUsers = useCallback((q: string) => {
+    const ids = [fields.callerId, fields.assignedTo].filter(Boolean);
+    loadUsersWithSelected(incidentsApi.callers, { q, ids, limit: 20 })
+      .then(setUsers)
+      .catch(() => setUsers([]));
+  }, [fields.assignedTo, fields.callerId]);
+  useEffect(() => {
+    if (!isFulfiller) return;
+    const ids = [fields.callerId, fields.assignedTo].filter(Boolean);
+    loadUsersWithSelected(incidentsApi.callers, { ids, limit: 20 })
+      .then(setUsers)
+      .catch(() => setUsers([]));
+    loadUsersWithSelected(incidentsApi.callers, { ids: fields.assignedTo ? [fields.assignedTo] : [], limit: 20 })
+      .then(setAssigneeUsers)
+      .catch(() => setAssigneeUsers([]));
+  }, [fields.assignedTo, fields.callerId, isFulfiller]);
   const [customFields, setCustomFields] = useState<Record<string, unknown>>({});
   const setField = useCallback((key: keyof typeof EMPTY_FIELDS, val: string) => {
     setFields((prev) => ({ ...prev, [key]: val }));
@@ -231,12 +249,17 @@ export function useIncidentDetail() {
         : null;
 
   const groupMembers = useMemo(() => {
-    if (!fields.assignmentGroupId) return users;
+    if (!fields.assignmentGroupId) return assigneeUsers;
     const group = assignmentGroups.find((g) => g.id === fields.assignmentGroupId);
-    if (!group || !group.members.length) return users;
-    const memberIds = new Set(group.members.map((m) => m.id));
-    return users.filter((u) => memberIds.has(u.id));
-  }, [fields.assignmentGroupId, assignmentGroups, users]);
+    if (!group || !group.members.length) return assigneeUsers;
+    return group.members.map((member) => ({
+      id: member.id,
+      display_name: member.display_name,
+      email: '',
+      user_id: null,
+      roles: [],
+    }));
+  }, [fields.assignmentGroupId, assignmentGroups, assigneeUsers]);
 
   const requiredFieldMissing = !readonly
     ? {
@@ -347,6 +370,7 @@ export function useIncidentDetail() {
     services,
     ciOptions,
     users,
+    searchUsers,
     problemOptions,
     incidentCategories,
     resolutionCodes,

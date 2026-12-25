@@ -13,7 +13,13 @@ import {
 } from '@nova-suite/shared';
 import { withTenantContext } from '../db';
 import { getEmailProvider } from './email-provider';
-import { dispatchTenantWebhookNotifications } from './webhook-dispatcher';
+import {
+  loadTenantWebhookTargets,
+  persistWebhookChatThreads,
+  postLoadedWebhookTargets,
+  type LoadedWebhookTarget,
+} from './webhook-dispatcher';
+import type { NotificationWebhookMessage } from '@nova-suite/shared';
 import { loadTenantDefaultLocale } from './notification-locale';
 
 export interface NotificationDispatchInput {
@@ -75,9 +81,24 @@ function resolveTemplateForLocale(
   return resolveSharedTemplateForLocale(templates, requestedLocale);
 }
 
+type PendingEmail = {
+  deliveryId: string;
+  to: string;
+  subject: string;
+  text: string | null;
+  html: string | null;
+};
+
+type PendingWebhook = {
+  targets: LoadedWebhookTarget[];
+  message: NotificationWebhookMessage;
+  incident?: { entityId: string; entityNumber: string };
+};
+
 export async function dispatchConfiguredNotifications(input: NotificationDispatchInput): Promise<number> {
-  return withTenantContext(input.tenantId, async (client) => {
-    const emailProvider = getEmailProvider();
+  const prepared = await withTenantContext(input.tenantId, async (client) => {
+    const pendingEmails: PendingEmail[] = [];
+    const pendingWebhooks: PendingWebhook[] = [];
 
     let entity: Record<string, string | null> | null = null;
     if (input.entityType === 'incident') {
@@ -150,7 +171,7 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
         entityId: input.entityId,
         triggerKey: input.triggerKey,
       });
-      return 0;
+      return null;
     }
 
     const tenantDefaultLocale = await loadTenantDefaultLocale(client);
@@ -173,7 +194,7 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
         entityId: input.entityId,
         triggerKey: input.triggerKey,
       });
-      return 0;
+      return null;
     }
 
     const ruleIds = rules.map((rule) => rule.id);
@@ -255,13 +276,8 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
 
     let inserted = 0;
     let emailQueued = 0;
-    let emailSent = 0;
-    let emailFailed = 0;
     let emailSuppressedByIdempotency = 0;
     let localeFallbackCount = 0;
-    let webhookAttempted = 0;
-    let webhookSent = 0;
-    let webhookFailed = 0;
     for (const rule of rules) {
       const recipients = new Set<string>();
       const recipientType = String(rule.recipient_type);
@@ -326,17 +342,15 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
         const webhookBody = webhookResolved.template.body_template
           ? renderTemplate(webhookResolved.template.body_template, vars)
           : vars.entity_title;
-        const webhookResults = await dispatchTenantWebhookNotifications(
-          client,
-          [...webhookChannels],
-          { title: webhookSubject, text: webhookBody || webhookSubject },
-          input.entityType === 'incident' && vars.entity_number
-            ? { entityId: input.entityId, entityNumber: vars.entity_number }
-            : undefined,
-        );
-        webhookAttempted += webhookResults.length;
-        webhookSent += webhookResults.filter((r) => r.ok).length;
-        webhookFailed += webhookResults.filter((r) => !r.ok).length;
+        const incidentRef = input.entityType === 'incident' && vars.entity_number
+          ? { entityId: input.entityId, entityNumber: vars.entity_number }
+          : undefined;
+        const targets = await loadTenantWebhookTargets(client, [...webhookChannels], incidentRef);
+        pendingWebhooks.push({
+          targets,
+          message: { title: webhookSubject, text: webhookBody || webhookSubject },
+          incident: incidentRef,
+        });
       }
 
       const needsUserChannels = channelSet.has('in_app') || channelSet.has('email');
@@ -443,58 +457,109 @@ export async function dispatchConfiguredNotifications(input: NotificationDispatc
           const deliveryId = deliveryInsertRes.rows[0]?.id;
           if (!deliveryId) continue;
           emailQueued += 1;
-
-          const emailResult = await emailProvider.send({
+          pendingEmails.push({
+            deliveryId,
             to: recipient.email,
             subject,
             text: emailed.bodyText || (emailed.bodyHtml ? toPlainTextFromHtml(emailed.bodyHtml) : null),
             html: emailed.bodyHtml,
           });
-
-          if (emailResult.accepted) {
-            await client.query(
-              `UPDATE notification_email_deliveries
-               SET status = 'sent', provider_message_id = $2, sent_at = now(), updated_at = now()
-               WHERE id = $1::uuid`,
-              [deliveryId, emailResult.providerMessageId],
-            );
-            emailSent += 1;
-          } else {
-            await client.query(
-              `UPDATE notification_email_deliveries
-               SET status = 'failed', retry_count = retry_count + 1, last_error = $2, updated_at = now()
-               WHERE id = $1::uuid`,
-              [deliveryId, emailResult.error || 'email send failed'],
-            );
-            emailFailed += 1;
-          }
         }
       }
     }
 
-    if (inserted === 0 && emailQueued === 0 && webhookAttempted === 0 && rules.length > 0) {
-      log.warn('Notification dispatch: rules matched but no deliveries (recipients empty or actor-only)', {
-        entityType: input.entityType,
-        entityId: input.entityId,
-        triggerKey: input.triggerKey,
-        ruleCount: rules.length,
-      });
-    }
-
-    log.info('Dispatched configured notifications', {
-      triggerKey: input.triggerKey,
-      entityType: input.entityType,
-      entityId: input.entityId,
+    return {
       inserted,
       emailQueued,
-      emailSent,
-      emailFailed,
       emailSuppressedByIdempotency,
       localeFallbackCount,
-      webhookAttempted,
-      webhookSent,
-      webhookFailed,
-    });
-    return inserted;
+      pendingEmails,
+      pendingWebhooks,
+      ruleCount: rules.length,
+    };
   });
+  if (!prepared) return 0;
+
+  let emailSent = 0;
+  let emailFailed = 0;
+  let webhookAttempted = 0;
+  let webhookSent = 0;
+  let webhookFailed = 0;
+  const emailProvider = getEmailProvider();
+  const emailOutcomes: Array<{ deliveryId: string; accepted: boolean; providerMessageId?: string | null; error?: string | null }> = [];
+  for (const pending of prepared.pendingEmails) {
+    const emailResult = await emailProvider.send({
+      to: pending.to,
+      subject: pending.subject,
+      text: pending.text,
+      html: pending.html,
+    });
+    emailOutcomes.push({
+      deliveryId: pending.deliveryId,
+      accepted: emailResult.accepted,
+      providerMessageId: emailResult.providerMessageId,
+      error: emailResult.error,
+    });
+    if (emailResult.accepted) emailSent += 1;
+    else emailFailed += 1;
+  }
+
+  const webhookPersists: Array<{ results: Awaited<ReturnType<typeof postLoadedWebhookTargets>>; incident?: PendingWebhook['incident'] }> = [];
+  for (const pending of prepared.pendingWebhooks) {
+    const webhookResults = await postLoadedWebhookTargets(pending.targets, pending.message);
+    webhookAttempted += webhookResults.length;
+    webhookSent += webhookResults.filter((r) => r.ok).length;
+    webhookFailed += webhookResults.filter((r) => !r.ok).length;
+    webhookPersists.push({ results: webhookResults, incident: pending.incident });
+  }
+
+  if (emailOutcomes.length > 0 || webhookPersists.length > 0) {
+    await withTenantContext(input.tenantId, async (client) => {
+      for (const outcome of emailOutcomes) {
+        if (outcome.accepted) {
+          await client.query(
+            `UPDATE notification_email_deliveries
+             SET status = 'sent', provider_message_id = $2, sent_at = now(), updated_at = now()
+             WHERE id = $1::uuid`,
+            [outcome.deliveryId, outcome.providerMessageId],
+          );
+        } else {
+          await client.query(
+            `UPDATE notification_email_deliveries
+             SET status = 'failed', retry_count = retry_count + 1, last_error = $2, updated_at = now()
+             WHERE id = $1::uuid`,
+            [outcome.deliveryId, outcome.error || 'email send failed'],
+          );
+        }
+      }
+      for (const item of webhookPersists) {
+        await persistWebhookChatThreads(client, item.results, item.incident);
+      }
+    });
+  }
+
+  if (prepared.inserted === 0 && prepared.emailQueued === 0 && webhookAttempted === 0 && prepared.ruleCount > 0) {
+    log.warn('Notification dispatch: rules matched but no deliveries (recipients empty or actor-only)', {
+      entityType: input.entityType,
+      entityId: input.entityId,
+      triggerKey: input.triggerKey,
+      ruleCount: prepared.ruleCount,
+    });
+  }
+
+  log.info('Dispatched configured notifications', {
+    triggerKey: input.triggerKey,
+    entityType: input.entityType,
+    entityId: input.entityId,
+    inserted: prepared.inserted,
+    emailQueued: prepared.emailQueued,
+    emailSent,
+    emailFailed,
+    emailSuppressedByIdempotency: prepared.emailSuppressedByIdempotency,
+    localeFallbackCount: prepared.localeFallbackCount,
+    webhookAttempted,
+    webhookSent,
+    webhookFailed,
+  });
+  return prepared.inserted;
 }
