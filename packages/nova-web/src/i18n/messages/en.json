@@ -1099,6 +1099,10 @@
       "processTasks": "{closed}/{total} tasks closed",
       "processCancelled": "Cancelled",
       "processRejected": "Rejected",
+      "cancelConfirmTitle": "Cancel this change?",
+      "cancelConfirmMessage": "Cancelling stops the change immediately and cannot be undone.",
+      "cancelConfirmAction": "Cancel change",
+      "keepChange": "Keep change",
       "stages": {
         "request": "Request",
         "assessment": "Assessment",

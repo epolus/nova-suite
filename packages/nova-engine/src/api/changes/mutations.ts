@@ -14,7 +14,7 @@ import {
 } from '../../domain/change-collaboration';
 import { canWorkOnChange, isChangeEnabledGroup } from './permissions';
 import { refreshChangeConflicts } from './conflicts';
-import { computeAllowedChangeActions, refreshStandardChangeOutcome } from './workflow';
+import { computeAllowedChangeActions, refreshStandardChangeOutcome, resolveCancelledChangeStage } from './workflow';
 import {
   countOpenTasks,
   filterActionsByOpenTasks,
@@ -126,8 +126,10 @@ export async function getChange(
   );
   const custom_fields = await loadCustomFieldsMap(client, 'change', changeId);
   const tasks = await listChangeTasks(client, changeId);
+  const stage = await resolveCancelledChangeStage(client, change);
   return {
     ...change,
+    stage,
     affected_cis: cis.rows,
     approvals: approvals.rows,
     conflicts: conflicts.rows,

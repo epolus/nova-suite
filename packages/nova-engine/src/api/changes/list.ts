@@ -5,6 +5,7 @@ import type { PoolClient } from 'pg';
 import { appendPrefixColumnFilters, paginationMeta, sqlSortDirection } from '../../domain/list-query';
 import { currentSortValueSql, keysetNeighborClauses } from '../../domain/keyset-nav';
 import type { ChangeListUser } from './types';
+import { resolveCancelledChangeStage } from './workflow';
 
 /** Per-column "starts with" filters (cf.column=value) for list/nav queries. */
 export const CHANGE_CF_MAP: Record<string, string> = {
@@ -76,7 +77,12 @@ export function buildChangeListFilters(
     params.push(user.id);
     idx++;
   }
-  if (query.status) { conditions.push(`c.status = $${idx++}::change_status_enum`); params.push(query.status); }
+  if (query.status === 'active' || query.is_active === 'true') {
+    conditions.push('c.is_active = true');
+  } else if (query.is_active === 'false') {
+    conditions.push('c.is_active = false');
+  }
+  if (query.status && query.status !== 'active') { conditions.push(`c.status = $${idx++}::change_status_enum`); params.push(query.status); }
   else if (query.status_not_in) {
     const excluded = String(query.status_not_in).split(',').map((s) => s.trim()).filter(Boolean);
     if (excluded.length > 0) {
@@ -198,8 +204,12 @@ export async function listChanges(
          LIMIT $${idx} OFFSET $${idx + 1}`,
     params,
   );
+  const changes = await Promise.all(list.rows.map(async (row: Record<string, unknown>) => ({
+    ...row,
+    stage: await resolveCancelledChangeStage(client, row),
+  })));
   return {
-    changes: list.rows,
+    changes,
     pagination: paginationMeta(page, limit, total),
   };
 }
