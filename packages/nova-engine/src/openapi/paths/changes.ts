@@ -122,6 +122,7 @@ export function registerChangePaths(registry: OpenAPIRegistry): void {
     assigned_to_me: z.enum(['true', 'false']).optional(),
     my_groups: z.enum(['true', 'false']).optional(),
     open: z.enum(['true', 'false']).optional(),
+    is_active: z.enum(['true', 'false']).optional(),
     status: z.string().optional(),
     status_not_in: z.string().optional(),
     search: z.string().optional(),

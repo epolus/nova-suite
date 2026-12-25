@@ -53,6 +53,31 @@ describe('buildChangeListFilters', () => {
     expect(f.conditions.join(' ')).not.toContain('bogus');
   });
 
+  it('filters active changes by is_active and can hide cancelled work', () => {
+    const active = buildChangeListFilters(
+      { is_active: 'true', status_not_in: 'cancelled,rejected' },
+      USER,
+      { hasChangeRole: true, includeAssignmentGroup: true },
+    );
+    expect(active.conditions).toContain('c.is_active = true');
+    expect(active.params).toEqual(['cancelled', 'rejected']);
+
+    const viaStatus = buildChangeListFilters(
+      { status: 'active' },
+      USER,
+      { hasChangeRole: true, includeAssignmentGroup: true },
+    );
+    expect(viaStatus.conditions).toContain('c.is_active = true');
+    expect(viaStatus.conditions.some((c) => c.includes('c.status ='))).toBe(false);
+
+    const inactive = buildChangeListFilters(
+      { is_active: 'false' },
+      USER,
+      { hasChangeRole: true, includeAssignmentGroup: true },
+    );
+    expect(inactive.conditions).toContain('c.is_active = false');
+  });
+
   it('scopes assigned_to_me and my_groups and hides closed work by default', () => {
     const mine = buildChangeListFilters(
       { assigned_to_me: 'true' },
@@ -73,10 +98,10 @@ describe('buildChangeListFilters', () => {
 
   it('whitelists sort columns and defaults to updated_at DESC', () => {
     const opts = { hasChangeRole: true, includeAssignmentGroup: true };
-    expect(buildChangeListFilters(FULL_QUERY, USER, opts).orderClause).toBe('ORDER BY c.risk_level DESC');
-    expect(buildChangeListFilters({ sort_by: 'title' }, USER, opts).orderClause).toBe('ORDER BY c.title ASC');
+    expect(buildChangeListFilters(FULL_QUERY, USER, opts).orderClause).toBe('ORDER BY c.risk_level DESC NULLS LAST, c.id DESC');
+    expect(buildChangeListFilters({ sort_by: 'title' }, USER, opts).orderClause).toBe('ORDER BY c.title ASC NULLS LAST, c.id ASC');
     expect(buildChangeListFilters({ sort_by: 'DROP TABLE' }, USER, opts).orderClause).toBe(
-      'ORDER BY c.updated_at DESC',
+      'ORDER BY c.updated_at DESC NULLS LAST, c.id DESC',
     );
   });
 });
@@ -103,7 +128,7 @@ describe('listChanges / getChangeNav', () => {
 
   it('computes prev/next from keyset neighbours', async () => {
     const query = vi.fn(async (sql: string) => {
-      if (sql.includes('AS sort_value')) return { rows: [{ sort_value: '2026-01-02', id: 'b' }] };
+      if (sql.includes('AS sort_is_null')) return { rows: [{ sort_is_null: false, id: 'b' }] };
       if (sql.includes('NULLS FIRST')) return { rows: [{ id: 'a' }] };
       return { rows: [{ id: 'c' }] };
     });
@@ -113,7 +138,7 @@ describe('listChanges / getChangeNav', () => {
     expect(query.mock.calls.some((call) => String(call[0]).includes('LIMIT 1'))).toBe(true);
 
     query.mockImplementation(async (sql: string) => {
-      if (sql.includes('AS sort_value')) return { rows: [] };
+      if (sql.includes('AS sort_is_null')) return { rows: [] };
       return { rows: [] };
     });
     const missing = await getChangeNav(client, { current: 'zz' }, USER, { hasChangeRole: true });

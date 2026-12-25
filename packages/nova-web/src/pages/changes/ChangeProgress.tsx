@@ -23,7 +23,7 @@ export function ChangeProgress({
   const rawIndex = steps.indexOf(displayStage as (typeof steps)[number]);
   const index = closed ? steps.length - 1 : rawIndex >= 0 ? rawIndex : 0;
   const offRamp = cancelled || rejected;
-  const percent = offRamp ? 0 : closed ? 100 : (index / Math.max(steps.length - 1, 1)) * 100;
+  const percent = closed ? 100 : (index / Math.max(steps.length - 1, 1)) * 100;
   const currentPhase = change.stage === 'assessment' || change.stage === 'planning' || change.stage === 'implementation' || change.stage === 'review'
     ? change.stage
     : change.status === 'approved'
@@ -50,7 +50,7 @@ export function ChangeProgress({
         role="progressbar"
         aria-valuemin={1}
         aria-valuemax={steps.length}
-        aria-valuenow={offRamp ? 0 : index + 1}
+        aria-valuenow={index + 1}
         aria-valuetext={cancelled ? t('processCancelled') : rejected ? t('processRejected') : t(`stages.${displayStage}`)}
       >
         <div className="relative">
@@ -62,9 +62,9 @@ export function ChangeProgress({
           </div>
           <ol className="relative grid" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
             {steps.map((step, stepIndex) => {
-              const done = !offRamp && (closed || stepIndex < index);
+              const done = closed || stepIndex < index;
               const active = !offRamp && !closed && stepIndex === index;
-              const failed = offRamp && stepIndex === 0;
+              const failed = offRamp && stepIndex === index;
               return (
                 <li key={step} className="flex flex-col items-center text-center">
                   <span

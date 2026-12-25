@@ -1099,6 +1099,10 @@
       "processTasks": "{closed}/{total} Aufgaben geschlossen",
       "processCancelled": "Abgebrochen",
       "processRejected": "Abgelehnt",
+      "cancelConfirmTitle": "Diesen Change abbrechen?",
+      "cancelConfirmMessage": "Der Change wird sofort abgebrochen. Das kann nicht rückgängig gemacht werden.",
+      "cancelConfirmAction": "Change abbrechen",
+      "keepChange": "Change behalten",
       "stages": {
         "request": "Antrag",
         "assessment": "Bewertung",

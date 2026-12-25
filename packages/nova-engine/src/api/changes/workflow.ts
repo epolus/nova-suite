@@ -53,7 +53,9 @@ export async function refreshStandardChangeOutcome(
   );
 }
 
-export function normalizeStatusAndStage(action: string): { stage: string; status: string } {
+const CHANGE_STAGES = new Set(['request', 'assessment', 'approval', 'planning', 'implementation', 'review']);
+
+export function normalizeStatusAndStage(action: string, currentStage?: string | null): { stage: string; status: string } {
   switch (action) {
     case 'submit_assessment':
       return { stage: 'assessment', status: 'assessment' };
@@ -75,11 +77,36 @@ export function normalizeStatusAndStage(action: string): { stage: string; status
       return { stage: 'review', status: 'reviewing' };
     case 'close':
       return { stage: 'review', status: 'closed' };
-    case 'cancel':
-      return { stage: 'request', status: 'cancelled' };
+    case 'cancel': {
+      const stage = String(currentStage || '');
+      return { stage: CHANGE_STAGES.has(stage) ? stage : 'request', status: 'cancelled' };
+    }
     default:
       return { stage: 'request', status: 'draft' };
   }
+}
+
+/** Older cancels rewound stage to request; recover the stage from audit when needed. */
+export async function resolveCancelledChangeStage(
+  client: PoolClient,
+  change: { id?: unknown; status?: unknown; stage?: unknown },
+): Promise<string> {
+  const stage = String(change.stage || 'request');
+  if (String(change.status || '') !== 'cancelled' || stage !== 'request' || !change.id) return stage;
+  const previous = await client.query(
+    `SELECT old_value
+       FROM change_audit
+      WHERE tenant_id = current_tenant_id()
+        AND change_id = $1
+        AND field_name = 'stage'
+        AND new_value = 'request'
+        AND old_value IN ('assessment', 'approval', 'planning', 'implementation', 'review')
+      ORDER BY created_at DESC
+      LIMIT 1`,
+    [change.id],
+  );
+  const recovered = String(previous.rows[0]?.old_value || '');
+  return CHANGE_STAGES.has(recovered) ? recovered : stage;
 }
 
 type ChangeActionRow = {
@@ -397,7 +424,7 @@ export async function transitionChange(
     );
   }
 
-  const state = normalizeStatusAndStage(action);
+  const state = normalizeStatusAndStage(action, change.stage);
   await client.query(
     `UPDATE changes
        SET stage = $1::change_stage_enum,

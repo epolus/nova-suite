@@ -3,7 +3,7 @@
 // Plain-argument services (PoolClient + args). No Request/Response.
 import type { PoolClient } from 'pg';
 import { appendPrefixColumnFilters, paginationMeta, sqlSortDirection } from '../../domain/list-query';
-import { keysetNeighborClauses } from '../../domain/keyset-nav';
+import { currentSortValueSql, keysetNeighborClauses } from '../../domain/keyset-nav';
 import { lookupActiveUsers, parseUserLookupQuery } from '../../domain/user-lookup';
 import { endUserIncidentVisibilityCondition } from './sla-helpers';
 
@@ -64,8 +64,8 @@ export interface IncidentListFilterOpts {
   /** Fulfillers (admin/fulfiller) see every incident; others only their own. */
   isFulfiller: boolean;
   /**
-   * 'list' -> `ORDER BY col dir` (default `i.created_at DESC`)
-   * 'nav'  -> `ORDER BY col dir NULLS LAST, i.id dir` (stable order for LAG/LEAD)
+   * List and nav share `ORDER BY col dir NULLS LAST, i.id dir` so prev/next
+   * follows the same row order as the table.
    */
   sort: 'list' | 'nav';
 }
@@ -204,14 +204,7 @@ export function buildIncidentListFilters(
   const sortDir = sqlSortDirection(query.sort_dir);
   const navSortExpr = sortCol || 'i.created_at';
   const navSortDir = sortCol ? sortDir : 'DESC';
-  let sortClause: string;
-  if (opts.sort === 'nav') {
-    sortClause = `ORDER BY ${navSortExpr} ${navSortDir} NULLS LAST, i.id ${navSortDir}`;
-  } else {
-    sortClause = sortCol
-      ? `ORDER BY ${sortCol} ${sortDir}`
-      : 'ORDER BY i.created_at DESC';
-  }
+  const sortClause = `ORDER BY ${navSortExpr} ${navSortDir} NULLS LAST, i.id ${navSortDir}`;
 
   return { conditions, params, paramIdx, cfMap, whereClause, sortClause, navSortExpr, navSortDir };
 }
@@ -337,7 +330,7 @@ export async function getIncidentNav(
 
   const queryStart = Date.now();
   const current = await client.query(
-    `SELECT ${navSortExpr} AS sort_value, i.id
+    `SELECT (${navSortExpr} IS NULL) AS sort_is_null, i.id
          ${fromSql}
          ${idClause}`,
     [...params, opts.currentId],
@@ -346,11 +339,17 @@ export async function getIncidentNav(
     return { prev_id: null, next_id: null, queryMs: Date.now() - queryStart, filterCount: conditions.length };
   }
 
-  const sortValue = current.rows[0].sort_value;
-  const neighborParams = [...params, sortValue, opts.currentId];
-  const sortParam = `$${params.length + 1}`;
-  const idParam = `$${params.length + 2}`;
-  const clauses = keysetNeighborClauses(navSortExpr, 'i.id', navSortDir, sortParam, idParam);
+  const neighborParams = [...params, opts.currentId];
+  const idParam = `$${params.length + 1}`;
+  const sortParam = currentSortValueSql(navSortExpr, fromSql, 'i.id', idParam);
+  const clauses = keysetNeighborClauses(
+    navSortExpr,
+    'i.id',
+    navSortDir,
+    sortParam,
+    idParam,
+    Boolean(current.rows[0].sort_is_null),
+  );
   const neighborWhere = whereClause
     ? `${whereClause} AND`
     : 'WHERE';

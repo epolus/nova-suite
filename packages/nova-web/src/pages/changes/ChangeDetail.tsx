@@ -13,6 +13,8 @@ import ChangeActivityCard from './ChangeActivityCard';
 import Badge from '../../components/Badge';
 import Spinner from '../../components/Spinner';
 import UnsavedChangesDialog from '../../components/ui/UnsavedChangesDialog';
+import { ChangeCancelConfirm } from './ChangeCancelConfirm';
+import { useChangeCancelConfirm } from './useChangeCancelConfirm';
 import { Button } from '../../components/ui/button';
 import { useTranslations } from 'use-intl';
 import { ChangeAssessmentForm } from './ChangeAssessmentForm';
@@ -177,6 +179,7 @@ export default function ChangeDetailPage() {
       setError(e instanceof Error ? e.message : tChanges('transitionFailed'));
     }
   };
+  const cancelConfirm = useChangeCancelConfirm(() => runTransition('cancel'));
 
   const decideApproval = async (approvalId: string, decision: 'approved' | 'rejected' | 'waived') => {
     if (!id || isNew) return;
@@ -238,6 +241,12 @@ export default function ChangeDetailPage() {
         onLeave={leaveWithoutSaving}
         onSaveAndLeave={saveAndLeave}
       />
+      <ChangeCancelConfirm
+        open={cancelConfirm.open}
+        loading={cancelConfirm.loading}
+        onConfirm={cancelConfirm.confirm}
+        onCancel={cancelConfirm.dismiss}
+      />
       <RecordHeader
         onBack={() => guardNavigate('/changes')}
         backLabel={tChanges('backToList')}
@@ -285,7 +294,7 @@ export default function ChangeDetailPage() {
                 <Button
                   key={typedAction}
                   variant={meta.variant || 'outline'}
-                  onClick={() => runTransition(typedAction)}
+                  onClick={() => (typedAction === 'cancel' ? cancelConfirm.requestCancel() : void runTransition(typedAction))}
                 >
                   {meta.label}
                 </Button>

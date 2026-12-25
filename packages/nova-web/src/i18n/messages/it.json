@@ -1099,6 +1099,10 @@
       "processTasks": "{closed}/{total} attività chiuse",
       "processCancelled": "Annullato",
       "processRejected": "Rifiutato",
+      "cancelConfirmTitle": "Annullare questo change?",
+      "cancelConfirmMessage": "L'annullamento interrompe subito il change e non può essere revocato.",
+      "cancelConfirmAction": "Annulla change",
+      "keepChange": "Mantieni change",
       "stages": {
         "request": "Richiesta",
         "assessment": "Valutazione",
