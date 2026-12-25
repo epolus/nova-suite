@@ -9,7 +9,8 @@ import { CiClassIcon } from '../../components/CiClassIcon';
 import { buildClassTree, classPath, flattenClassTree } from '../admin/ci-classes/classHelpers';
 import { useFieldLabel, useStatusLabel } from '@/i18n/hooks';
 import { useTranslations } from 'use-intl';
-import { CiAttributeFields, UserPicker } from './cmdbFormFields';
+import { UserRefPicker } from '../../components/UserRefPicker';
+import { CiAttributeFields } from './cmdbFormFields';
 import { useCIForm } from './useCIForm';
 
 export default function CIForm() {
@@ -24,7 +25,6 @@ export default function CIForm() {
   const {
     isEdit,
     classes,
-    users,
     groups,
     locations,
     refData,
@@ -324,11 +324,11 @@ export default function CIForm() {
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">{tCmdb('managedBy')}</label>
-                  <UserPicker users={users} value={managedBy} onChange={setManagedBy} placeholder={tCmdb('selectManager')} />
+                  <UserRefPicker id="ci-managed-by" name="managed_by" ariaLabel={tCmdb('managedBy')} value={managedBy} onChange={setManagedBy} placeholder={tCmdb('selectManager')} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">{fieldLabel('assignedTo')}</label>
-                  <UserPicker users={users} value={assignedTo} onChange={setAssignedTo} placeholder={tCmdb('selectAssignee')} />
+                  <UserRefPicker id="ci-assigned-to" name="assigned_to" ariaLabel={fieldLabel('assignedTo')} value={assignedTo} onChange={setAssignedTo} placeholder={tCmdb('selectAssignee')} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">{tCmdb('supportedByGroup')}</label>

@@ -1,4 +1,6 @@
 :3000 {
+	encode zstd gzip
+
 	# Proxy API requests to the backend
 	handle /api/* {
 		reverse_proxy nova-engine:4000

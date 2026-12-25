@@ -3,6 +3,8 @@
 // Plain-argument services (PoolClient + args). No Request/Response.
 import type { PoolClient } from 'pg';
 import { appendPrefixColumnFilters, paginationMeta, sqlSortDirection } from '../../domain/list-query';
+import { keysetNeighborClauses } from '../../domain/keyset-nav';
+import { lookupActiveUsers, parseUserLookupQuery } from '../../domain/user-lookup';
 import { endUserIncidentVisibilityCondition } from './sla-helpers';
 
 /** Per-column "starts with" filters (cf.column=value). */
@@ -75,6 +77,8 @@ export interface IncidentListFilters {
   cfMap: Record<string, string>;
   whereClause: string;
   sortClause: string;
+  navSortExpr: string;
+  navSortDir: 'ASC' | 'DESC';
 }
 
 /**
@@ -198,23 +202,72 @@ export function buildIncidentListFilters(
 
   const sortCol = ALLOWED_SORT_COLS[query.sort_by as string];
   const sortDir = sqlSortDirection(query.sort_dir);
+  const navSortExpr = sortCol || 'i.created_at';
+  const navSortDir = sortCol ? sortDir : 'DESC';
   let sortClause: string;
   if (opts.sort === 'nav') {
-    sortClause = sortCol
-      ? `ORDER BY ${sortCol} ${sortDir} NULLS LAST, i.id ${sortDir}`
-      : 'ORDER BY i.created_at DESC NULLS LAST, i.id DESC';
+    sortClause = `ORDER BY ${navSortExpr} ${navSortDir} NULLS LAST, i.id ${navSortDir}`;
   } else {
     sortClause = sortCol
       ? `ORDER BY ${sortCol} ${sortDir}`
       : 'ORDER BY i.created_at DESC';
   }
 
-  return { conditions, params, paramIdx, cfMap, whereClause, sortClause };
+  return { conditions, params, paramIdx, cfMap, whereClause, sortClause, navSortExpr, navSortDir };
+}
+
+/** Columns the incident queues, CSV export, and dashboard widgets actually read. */
+export const INCIDENT_LIST_COLUMNS = `i.id, i.number, i.request_id, i.title, i.status, i.impact, i.urgency, i.priority,
+                i.assigned_to, i.assignment_group_id, i.caller_id, i.service_id, i.configuration_item_id,
+                i.category, i.subcategory, i.opened_via, i.company_id, i.location_id,
+                i.sla_due_at, i.sla_breached, i.response_due_at, i.response_breached, i.responded_at,
+                i.sla_paused_at, i.sla_paused_ms, i.resolved_at, i.closed_at, i.created_at, i.updated_at,
+                i.restricted`;
+
+const INCIDENT_LIST_JOINS = `LEFT JOIN users a ON a.id = i.assigned_to
+         LEFT JOIN users c ON c.id = i.caller_id
+         LEFT JOIN assignment_groups ag ON ag.id = i.assignment_group_id
+         LEFT JOIN services svc ON svc.id = i.service_id
+         LEFT JOIN companies co ON co.id = i.company_id`;
+
+function queryHasCf(query: Record<string, unknown>, key: string): boolean {
+  const value = query[`cf.${key}`];
+  return typeof value === 'string' && value.length > 0;
+}
+
+/** COUNT only needs joins when a column filter references a joined alias. */
+export function incidentListCountFrom(query: Record<string, unknown>): string {
+  const joins: string[] = [];
+  if (queryHasCf(query, 'assigned_to_name')) joins.push('LEFT JOIN users a ON a.id = i.assigned_to');
+  if (queryHasCf(query, 'caller_name')) joins.push('LEFT JOIN users c ON c.id = i.caller_id');
+  if (queryHasCf(query, 'assignment_group_name')) {
+    joins.push('LEFT JOIN assignment_groups ag ON ag.id = i.assignment_group_id');
+  }
+  if (queryHasCf(query, 'service_name')) joins.push('LEFT JOIN services svc ON svc.id = i.service_id');
+  if (queryHasCf(query, 'company_name')) joins.push('LEFT JOIN companies co ON co.id = i.company_id');
+  return joins.length > 0 ? `FROM incidents i ${joins.join(' ')}` : 'FROM incidents i';
 }
 
 export interface ListIncidentsResult {
   incidents: unknown[];
   pagination: { page: number; limit: number; total: number; pages: number };
+}
+
+export async function countIncidents(
+  client: PoolClient,
+  query: Record<string, unknown>,
+  user: IncidentListFilterUser,
+  opts: { isFulfiller: boolean },
+): Promise<number> {
+  const { params, whereClause } = buildIncidentListFilters(query, user, {
+    isFulfiller: opts.isFulfiller,
+    sort: 'list',
+  });
+  const countResult = await client.query(
+    `SELECT count(*) ${incidentListCountFrom(query)} ${whereClause}`,
+    params,
+  );
+  return parseInt(String(countResult.rows[0]?.count ?? '0'), 10);
 }
 
 export async function listIncidents(
@@ -230,17 +283,7 @@ export async function listIncidents(
   const { params, whereClause, sortClause } = filters;
   let { paramIdx } = filters;
 
-  const countResult = await client.query(
-    `SELECT count(*) FROM incidents i
-         LEFT JOIN users a ON a.id = i.assigned_to
-         LEFT JOIN users c ON c.id = i.caller_id
-         LEFT JOIN assignment_groups ag ON ag.id = i.assignment_group_id
-         LEFT JOIN services svc ON svc.id = i.service_id
-         LEFT JOIN companies co ON co.id = i.company_id
-         ${whereClause}`,
-    params,
-  );
-  const total = parseInt(countResult.rows[0].count, 10);
+  const total = await countIncidents(client, query, user, { isFulfiller: opts.isFulfiller });
 
   paramIdx++;
   params.push(limit);
@@ -248,18 +291,14 @@ export async function listIncidents(
   params.push(offset);
 
   const result = await client.query(
-    `SELECT i.*,
+    `SELECT ${INCIDENT_LIST_COLUMNS},
                 a.display_name AS assigned_to_name,
                 c.display_name AS caller_name,
                 ag.name AS assignment_group_name,
                 svc.name AS service_name,
                 co.name AS company_name
          FROM incidents i
-         LEFT JOIN users a ON a.id = i.assigned_to
-         LEFT JOIN users c ON c.id = i.caller_id
-         LEFT JOIN assignment_groups ag ON ag.id = i.assignment_group_id
-         LEFT JOIN services svc ON svc.id = i.service_id
-         LEFT JOIN companies co ON co.id = i.company_id
+         ${INCIDENT_LIST_JOINS}
          ${whereClause}
          ${sortClause}
          LIMIT $${paramIdx - 1} OFFSET $${paramIdx}`,
@@ -287,36 +326,50 @@ export async function getIncidentNav(
 ): Promise<IncidentNavResult> {
   // Rebuild the same filter set from the list page
   const filters = buildIncidentListFilters(query, user, { isFulfiller: opts.isFulfiller, sort: 'nav' });
-  const { conditions, params, whereClause, sortClause } = filters;
-  let { paramIdx } = filters;
-
-  paramIdx++;
-  const currentIdParam = `$${paramIdx}`;
-  params.push(opts.currentId);
-
-  const queryStart = Date.now();
-  const result = await client.query(
-    `WITH filtered AS (
-         SELECT i.id,
-                LAG(i.id) OVER (${sortClause}) AS prev_id,
-                LEAD(i.id) OVER (${sortClause}) AS next_id
-         FROM incidents i
+  const { conditions, params, whereClause, navSortExpr, navSortDir } = filters;
+  const fromSql = `FROM incidents i
          LEFT JOIN users a ON a.id = i.assigned_to
          LEFT JOIN users c ON c.id = i.caller_id
          LEFT JOIN assignment_groups ag ON ag.id = i.assignment_group_id
          LEFT JOIN services svc ON svc.id = i.service_id
-         LEFT JOIN companies co ON co.id = i.company_id
-         ${whereClause}
-       )
-       SELECT prev_id, next_id FROM filtered WHERE id = ${currentIdParam}`,
-    params,
+         LEFT JOIN companies co ON co.id = i.company_id`;
+  const idClause = whereClause ? `${whereClause} AND i.id = $${params.length + 1}` : `WHERE i.id = $${params.length + 1}`;
+
+  const queryStart = Date.now();
+  const current = await client.query(
+    `SELECT ${navSortExpr} AS sort_value, i.id
+         ${fromSql}
+         ${idClause}`,
+    [...params, opts.currentId],
   );
+  if (current.rows.length === 0) {
+    return { prev_id: null, next_id: null, queryMs: Date.now() - queryStart, filterCount: conditions.length };
+  }
+
+  const sortValue = current.rows[0].sort_value;
+  const neighborParams = [...params, sortValue, opts.currentId];
+  const sortParam = `$${params.length + 1}`;
+  const idParam = `$${params.length + 2}`;
+  const clauses = keysetNeighborClauses(navSortExpr, 'i.id', navSortDir, sortParam, idParam);
+  const neighborWhere = whereClause
+    ? `${whereClause} AND`
+    : 'WHERE';
+
+  const [prev, next] = await Promise.all([
+    client.query(
+      `SELECT i.id ${fromSql} ${neighborWhere} ${clauses.prevWhere} ${clauses.prevOrder} LIMIT 1`,
+      neighborParams,
+    ),
+    client.query(
+      `SELECT i.id ${fromSql} ${neighborWhere} ${clauses.nextWhere} ${clauses.nextOrder} LIMIT 1`,
+      neighborParams,
+    ),
+  ]);
   const queryMs = Date.now() - queryStart;
 
-  const row = result.rows[0];
   return {
-    prev_id: row?.prev_id ?? null,
-    next_id: row?.next_id ?? null,
+    prev_id: prev.rows[0]?.id ?? null,
+    next_id: next.rows[0]?.id ?? null,
     queryMs,
     filterCount: conditions.length,
   };
@@ -398,21 +451,11 @@ export async function listCompanies(client: PoolClient): Promise<unknown[]> {
   return result.rows;
 }
 
-export async function listCallers(client: PoolClient): Promise<unknown[]> {
-  const result = await client.query(
-    `SELECT u.id, u.email, u.display_name, u.user_id, u.phone, u.mobile, u.vip,
-              COALESCE(
-                array_agg(r.name ORDER BY r.name) FILTER (WHERE r.name IS NOT NULL),
-                ARRAY[]::text[]
-              ) AS roles
-       FROM users u
-       LEFT JOIN user_roles ur ON ur.user_id = u.id
-       LEFT JOIN roles r ON r.id = ur.role_id
-       WHERE u.is_active = true
-       GROUP BY u.id
-       ORDER BY u.display_name`,
-  );
-  return result.rows;
+export async function listCallers(
+  client: PoolClient,
+  query: Record<string, unknown> = {},
+): Promise<unknown[]> {
+  return lookupActiveUsers(client, parseUserLookupQuery(query));
 }
 
 export async function listAssignmentGroups(client: PoolClient): Promise<unknown[]> {

@@ -9,6 +9,8 @@
 # at /etc/caddy/Caddyfile when you need extra routes or a different policy.
 
 {$NOVA_SITE_ADDRESS::8080} {
+	encode zstd gzip
+
 	# Security headers for every response (SPA, API, and docs).
 	header {
 		X-Content-Type-Options "nosniff"

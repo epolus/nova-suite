@@ -365,9 +365,9 @@ router.get('/articles', async (req: Request, res: Response, next: NextFunction) 
     if (req.query.featured === 'true') conditions.push(`a.is_featured = true`);
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     if (search) {
-      conditions.push(`(a.number ILIKE $${idx} OR a.title ILIKE $${idx} OR a.content ILIKE $${idx})`);
-      params.push(`%${search}%`);
-      idx++;
+      conditions.push(`(a.number ILIKE $${idx} OR a.title ILIKE $${idx} OR a.search_vector @@ plainto_tsquery('simple', $${idx + 1}))`);
+      params.push(`%${search}%`, search);
+      idx += 2;
     }
     if (req.query.only_published === 'true') conditions.push(`a.status = 'published'`);
     const countConditions = [...conditions];
@@ -393,7 +393,7 @@ router.get('/articles', async (req: Request, res: Response, next: NextFunction) 
     const orderSql = sort === 'views'
       ? 'a.view_count DESC, a.updated_at DESC'
       : sort === 'relevance' && search
-        ? `ts_rank_cd(to_tsvector('simple', COALESCE(a.title,'') || ' ' || COALESCE(a.content,'')), plainto_tsquery('simple', $${idx})) DESC, a.updated_at DESC`
+        ? `ts_rank_cd(a.search_vector, plainto_tsquery('simple', $${idx})) DESC, a.updated_at DESC`
         : 'a.is_featured DESC, a.updated_at DESC';
     if (sort === 'relevance' && search) {
       params.push(search);
@@ -1178,7 +1178,7 @@ router.get(
                END
                + (
                  ts_rank_cd(
-                   to_tsvector('simple', COALESCE(a.title, '') || ' ' || COALESCE(a.content, '')),
+                   a.search_vector,
                    plainto_tsquery(
                      'simple',
                      TRIM(CONCAT_WS(
@@ -1199,6 +1199,26 @@ router.get(
            WHERE a.tenant_id = current_tenant_id()
              AND a.status = 'published'
              AND knowledge_article_readable(a.id, a.status, a.valid_to, a.knowledge_base_id)
+             AND (
+               a.search_vector @@ plainto_tsquery(
+                 'simple',
+                 TRIM(CONCAT_WS(
+                   ' ',
+                   (SELECT title FROM ctx),
+                   (SELECT description FROM ctx),
+                   (SELECT category FROM ctx),
+                   (SELECT subcategory FROM ctx),
+                   (SELECT service_name FROM ctx)
+                 ))
+               )
+               OR COALESCE(u.total_resolutions, 0) > 0
+               OR (
+                 (SELECT category FROM ctx) <> ''
+                 AND kc.name IS NOT NULL
+                 AND (kc.name ILIKE (SELECT category FROM ctx)
+                   OR kc.name ILIKE ('%' || (SELECT category FROM ctx) || '%'))
+               )
+             )
          )
          SELECT *
          FROM ranked
@@ -1347,7 +1367,7 @@ router.get('/suggestions-by-text', async (req: Request, res: Response, next: Nex
       `SELECT a.id, a.number, a.title, LEFT(COALESCE(a.content, ''), 260) AS excerpt,
               a.category_id, kc.name AS category_name, a.updated_at, a.view_count, 0::int AS resolution_count,
               (CASE WHEN $3::text <> '' AND kc.name IS NOT NULL AND (kc.name ILIKE $3 OR kc.name ILIKE ('%' || $3 || '%')) THEN 10 ELSE 0 END
-               + ts_rank_cd(to_tsvector('simple', COALESCE(a.title, '') || ' ' || COALESCE(a.content, '')),
+               + ts_rank_cd(a.search_vector,
                             plainto_tsquery('simple', TRIM(CONCAT_WS(' ', $1::text, $2::text, $3::text)))) * 30
               )::numeric(10, 2) AS suggestion_score
        FROM knowledge_articles a
@@ -1356,8 +1376,12 @@ router.get('/suggestions-by-text', async (req: Request, res: Response, next: Nex
          AND a.status = 'published'
          AND knowledge_article_readable(a.id, a.status, a.valid_to, a.knowledge_base_id)
          AND (
+           a.search_vector @@ plainto_tsquery('simple', TRIM(CONCAT_WS(' ', $1::text, $2::text, $3::text)))
+           OR ($3::text <> '' AND kc.name IS NOT NULL AND (kc.name ILIKE $3 OR kc.name ILIKE ('%' || $3 || '%')))
+         )
+         AND (
            CASE WHEN $3::text <> '' AND kc.name IS NOT NULL AND (kc.name ILIKE $3 OR kc.name ILIKE ('%' || $3 || '%')) THEN 10 ELSE 0 END
-           + ts_rank_cd(to_tsvector('simple', COALESCE(a.title, '') || ' ' || COALESCE(a.content, '')),
+           + ts_rank_cd(a.search_vector,
                         plainto_tsquery('simple', TRIM(CONCAT_WS(' ', $1::text, $2::text, $3::text)))) * 30
          ) > 0
        ORDER BY suggestion_score DESC, a.updated_at DESC

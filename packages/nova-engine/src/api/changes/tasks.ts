@@ -543,6 +543,26 @@ export function buildChangeTaskQueueFilters(
   return { conditions, params, whereClause: `WHERE ${conditions.join(' AND ')}` };
 }
 
+const CHANGE_TASK_QUEUE_FROM = `FROM change_tasks t
+    JOIN changes c ON c.id = t.change_id
+    LEFT JOIN users u ON u.id = t.assigned_to
+    LEFT JOIN assignment_groups g ON g.id = COALESCE(t.assignment_group_id, c.assignment_group_id)`;
+
+export async function countChangeTaskQueue(
+  client: PoolClient,
+  userId: string,
+  query: Record<string, unknown>,
+): Promise<number> {
+  const { params, whereClause } = buildChangeTaskQueueFilters(query, userId);
+  const countRes = await client.query(
+    `SELECT count(*)::int AS total FROM change_tasks t
+     JOIN changes c ON c.id = t.change_id
+     ${whereClause}`,
+    params,
+  );
+  return Number(countRes.rows[0]?.total || 0);
+}
+
 /** Cross-change task queue. RLS on the parent change still limits visibility. */
 export async function listChangeTaskQueue(
   client: PoolClient,
@@ -552,13 +572,9 @@ export async function listChangeTaskQueue(
   limit: number,
 ) {
   const { params, whereClause: where } = buildChangeTaskQueueFilters(query, userId);
-  const from = `FROM change_tasks t
-    JOIN changes c ON c.id = t.change_id
-    LEFT JOIN users u ON u.id = t.assigned_to
-    LEFT JOIN assignment_groups g ON g.id = COALESCE(t.assignment_group_id, c.assignment_group_id)`;
+  const from = CHANGE_TASK_QUEUE_FROM;
 
-  const countRes = await client.query(`SELECT count(*)::int AS total ${from} ${where}`, params);
-  const total = Number(countRes.rows[0]?.total || 0);
+  const total = await countChangeTaskQueue(client, userId, query);
   const sortCol = typeof query.sort_by === 'string' && CHANGE_TASK_QUEUE_SORT[query.sort_by]
     ? CHANGE_TASK_QUEUE_SORT[query.sort_by]
     : 't.updated_at';

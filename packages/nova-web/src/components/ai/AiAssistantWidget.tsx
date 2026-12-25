@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import type { AiConversationContext, AiPersona } from '../../api/client';
 import type { AiDraftRequest, AiEditorSession } from './aiAssistantContext';
-import ChatPanel from './ChatPanel';
+
+const ChatPanel = lazy(() => import('./ChatPanel'));
 
 interface AiAssistantWidgetProps {
   persona: AiPersona;
@@ -39,13 +40,15 @@ export default function AiAssistantWidget({
           }`}
           aria-hidden={!open}
         >
-          <ChatPanel
-            persona={persona}
-            context={context}
-            editorSession={editorSession}
-            draftRequest={draftRequest}
-            onClose={() => onOpenChange(false)}
-          />
+          <Suspense fallback={null}>
+            <ChatPanel
+              persona={persona}
+              context={context}
+              editorSession={editorSession}
+              draftRequest={draftRequest}
+              onClose={() => onOpenChange(false)}
+            />
+          </Suspense>
         </div>
       )}
       <button

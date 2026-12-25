@@ -1,15 +1,16 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import type { AssignmentGroupItem, UserListItem } from '../../api/client';
+import { auth, type AssignmentGroupItem, type UserListItem } from '../../api/client';
 import type { RotaBusinessCalendar } from '../../api/domains/rota';
 import { SearchableDropdown } from '../../components/SearchableDropdown';
 import UserDateTimeInput from '../../components/UserDateTimeInput';
+import { loadUsersWithSelected } from '../../utils/mergeUsers';
 import type { ShiftForm } from './rotaCalendarUtils';
 
 type Props = {
   form: ShiftForm;
   groups: AssignmentGroupItem[];
-  users: UserListItem[];
   calendars: RotaBusinessCalendar[];
   saving: boolean;
   error: string | null;
@@ -22,7 +23,6 @@ type Props = {
 export default function RotaShiftForm({
   form,
   groups,
-  users,
   calendars,
   saving,
   error,
@@ -32,6 +32,13 @@ export default function RotaShiftForm({
   onCancel,
 }: Props) {
   const t = useTranslations('pages.onCallRota');
+  const [users, setUsers] = useState<UserListItem[]>([]);
+
+  useEffect(() => {
+    loadUsersWithSelected(auth.users, { ids: form.user_id ? [form.user_id] : [], limit: 20 })
+      .then(setUsers)
+      .catch(() => setUsers([]));
+  }, [form.user_id]);
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
@@ -63,9 +70,10 @@ export default function RotaShiftForm({
             onClear={() => onChange({ ...form, user_id: '' })}
             getItemId={(u) => u.id}
             getDisplayText={(u) => u.display_name}
-            filterFn={(u, q) => {
-              const s = q.toLowerCase();
-              return u.display_name.toLowerCase().includes(s) || u.email.toLowerCase().includes(s);
+            onSearch={(q) => {
+              loadUsersWithSelected(auth.users, { q, ids: form.user_id ? [form.user_id] : [], limit: 20 })
+                .then(setUsers)
+                .catch(() => setUsers([]));
             }}
             placeholder={t('searchUser')}
             renderItem={(u) => (

@@ -228,12 +228,12 @@ async function upsertAsset(
   );
 }
 
-export async function syncDiscoveredDevices(
+export async function persistDiscoveredDevices(
   client: PoolClient,
-  connector: DiscoveryConnector,
+  connectorName: string,
+  devices: DiscoveredDevice[],
   options: DiscoverySyncOptions = {},
 ): Promise<DiscoverySyncResult> {
-  const dryRun = options.dryRun === true;
   const createAssets = options.createAssets !== false;
   const className = options.className || 'laptop';
   const errors: string[] = [];
@@ -241,22 +241,6 @@ export async function syncDiscoveredDevices(
   let assetsUpserted = 0;
   let cisRetired = 0;
   let assetsRetired = 0;
-
-  const devices = await connector.fetchDevices({ dryRun });
-
-  if (dryRun) {
-    return {
-      connector: connector.name,
-      dryRun: true,
-      fetched: devices.length,
-      cisUpserted: 0,
-      assetsUpserted: 0,
-      cisRetired: 0,
-      assetsRetired: 0,
-      errors: [],
-      sample: devices.slice(0, 5),
-    };
-  }
 
   const classId = await resolveCiClassId(client, className);
 
@@ -286,7 +270,7 @@ export async function syncDiscoveredDevices(
          AND attributes->>'source' = $1
          AND NOT (external_id_1 = ANY($2::text[]))
          AND (status <> 'retired' OR is_active = true)`,
-      [connector.name, seenIds],
+      [connectorName, seenIds],
     );
     cisRetired = retiredCis.rowCount ?? 0;
     const retiredAssets = await client.query(
@@ -303,13 +287,13 @@ export async function syncDiscoveredDevices(
              AND ci.external_id_1 = assets.external_id_1
              AND ci.attributes->>'source' = $1
          )`,
-      [connector.name, seenIds],
+      [connectorName, seenIds],
     );
     assetsRetired = retiredAssets.rowCount ?? 0;
   }
 
   return {
-    connector: connector.name,
+    connector: connectorName,
     dryRun: false,
     fetched: devices.length,
     cisUpserted,
@@ -318,4 +302,29 @@ export async function syncDiscoveredDevices(
     assetsRetired,
     errors,
   };
+}
+
+export async function syncDiscoveredDevices(
+  client: PoolClient,
+  connector: DiscoveryConnector,
+  options: DiscoverySyncOptions = {},
+): Promise<DiscoverySyncResult> {
+  const dryRun = options.dryRun === true;
+  const devices = await connector.fetchDevices({ dryRun });
+
+  if (dryRun) {
+    return {
+      connector: connector.name,
+      dryRun: true,
+      fetched: devices.length,
+      cisUpserted: 0,
+      assetsUpserted: 0,
+      cisRetired: 0,
+      assetsRetired: 0,
+      errors: [],
+      sample: devices.slice(0, 5),
+    };
+  }
+
+  return persistDiscoveredDevices(client, connector.name, devices, options);
 }

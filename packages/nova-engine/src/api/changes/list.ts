@@ -3,6 +3,7 @@
 // Plain-argument services (PoolClient + args). No Request/Response.
 import type { PoolClient } from 'pg';
 import { appendPrefixColumnFilters, paginationMeta, sqlSortDirection } from '../../domain/list-query';
+import { keysetNeighborClauses } from '../../domain/keyset-nav';
 import type { ChangeListUser } from './types';
 
 /** Per-column "starts with" filters (cf.column=value) for list/nav queries. */
@@ -119,6 +120,31 @@ export function buildChangeListFilters(
   return { conditions, params, paramIdx: idx, whereClause, orderClause };
 }
 
+function changeListCountFrom(query: Record<string, unknown>): string {
+  const needsJoin = ['change_type_name', 'assignment_group_name', 'assigned_to_name', 'requested_by_name']
+    .some((key) => typeof query[`cf.${key}`] === 'string' && query[`cf.${key}`]);
+  return needsJoin ? CHANGE_LIST_FROM : 'FROM changes c';
+}
+
+export async function countChanges(
+  client: PoolClient,
+  query: Record<string, unknown>,
+  user: ChangeListUser,
+  opts: { hasChangeRole: boolean },
+): Promise<number> {
+  const { params, whereClause } = buildChangeListFilters(query, user, {
+    hasChangeRole: opts.hasChangeRole,
+    includeAssignmentGroup: true,
+  });
+  const count = await client.query(
+    `SELECT count(*)
+         ${changeListCountFrom(query)}
+         ${whereClause}`,
+    params,
+  );
+  return Number(count.rows[0]?.count || 0);
+}
+
 // ─── GET /api/changes ───
 
 export async function listChanges(
@@ -138,13 +164,7 @@ export async function listChanges(
   });
   const idx = paramIdx;
 
-  const count = await client.query(
-    `SELECT count(*)
-         ${CHANGE_LIST_FROM}
-         ${whereClause}`,
-    params,
-  );
-  const total = Number(count.rows[0]?.count || 0);
+  const total = await countChanges(client, query, user, { hasChangeRole: opts.hasChangeRole });
   params.push(limit, offset);
   const list = await client.query(
     `SELECT c.*,
@@ -212,18 +232,32 @@ export async function getChangeNav(
     hasChangeRole: opts.hasChangeRole,
     includeAssignmentGroup: false,
   });
-  const rows = await client.query(
-    `SELECT c.id
+  const sortMatch = /^ORDER BY (.+) (ASC|DESC)$/.exec(orderClause);
+  const sortExpr = sortMatch?.[1] || 'c.updated_at';
+  const sortDir = (sortMatch?.[2] === 'ASC' ? 'ASC' : 'DESC') as 'ASC' | 'DESC';
+  const current = await client.query(
+    `SELECT ${sortExpr} AS sort_value, c.id
        ${CHANGE_LIST_FROM}
-       ${whereClause}
-       ${orderClause}`,
-    params,
+       ${whereClause} AND c.id = $${params.length + 1}`,
+    [...params, currentId],
   );
-  const ids: string[] = rows.rows.map((r: { id: string }) => r.id);
-  const pos = ids.indexOf(currentId);
+  if (current.rows.length === 0) return { prev_id: null, next_id: null };
+
+  const clauses = keysetNeighborClauses(sortExpr, 'c.id', sortDir, `$${params.length + 1}`, `$${params.length + 2}`);
+  const neighborParams = [...params, current.rows[0].sort_value, currentId];
+  const [prev, next] = await Promise.all([
+    client.query(
+      `SELECT c.id ${CHANGE_LIST_FROM} ${whereClause} AND ${clauses.prevWhere} ${clauses.prevOrder} LIMIT 1`,
+      neighborParams,
+    ),
+    client.query(
+      `SELECT c.id ${CHANGE_LIST_FROM} ${whereClause} AND ${clauses.nextWhere} ${clauses.nextOrder} LIMIT 1`,
+      neighborParams,
+    ),
+  ]);
   return {
-    prev_id: pos > 0 ? ids[pos - 1] : null,
-    next_id: pos >= 0 && pos < ids.length - 1 ? ids[pos + 1] : null,
+    prev_id: prev.rows[0]?.id ?? null,
+    next_id: next.rows[0]?.id ?? null,
   };
 }
 
