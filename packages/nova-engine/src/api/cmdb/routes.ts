@@ -36,6 +36,7 @@ import {
 } from '../../domain/schemas';
 import { NotFound, Conflict, Forbidden, BadRequest } from '../../middleware/errorHandler';
 import { hasConfigurationRole } from '../roles';
+import { keysetNeighborClauses } from '../../domain/keyset-nav';
 
 const router = Router();
 
@@ -487,31 +488,34 @@ router.get('/items/nav', async (req: Request, res: Response, next: NextFunction)
       location: 'l.name',
       created_at: 'ci.created_at', updated_at: 'ci.updated_at',
     };
-    const sortCol = allowedSortCols[req.query.sort_by as string];
+    const sortCol = allowedSortCols[req.query.sort_by as string] || 'ci.name';
     const sortDir = req.query.sort_dir === 'desc' ? 'DESC' : 'ASC';
-    const orderClause = sortCol
-      ? `ORDER BY ${sortCol} ${sortDir}`
-      : 'ORDER BY ci.name';
-
-    const result = await client.query(
-      `SELECT ci.id
-       FROM configuration_items ci
+    const fromSql = `FROM configuration_items ci
        JOIN ci_classes cc ON cc.id = ci.class_id
        LEFT JOIN users u ON u.id = ci.managed_by
        LEFT JOIN users ua ON ua.id = ci.assigned_to
        LEFT JOIN assignment_groups ag ON ag.id = ci.supported_by
-       LEFT JOIN locations l ON l.id = ci.location_id
-       ${whereClause}
-       ${orderClause}`,
-      params,
+       LEFT JOIN locations l ON l.id = ci.location_id`;
+    const idClause = whereClause ? `${whereClause} AND ci.id = $${params.length + 1}` : `WHERE ci.id = $${params.length + 1}`;
+    const current = await client.query(
+      `SELECT ${sortCol} AS sort_value, ci.id ${fromSql} ${idClause}`,
+      [...params, currentId],
     );
-
-    const ids: string[] = result.rows.map((r: { id: string }) => r.id);
-    const currentIndex = ids.indexOf(currentId);
+    if (current.rows.length === 0) {
+      res.json({ prev_id: null, next_id: null });
+      return;
+    }
+    const clauses = keysetNeighborClauses(sortCol, 'ci.id', sortDir, `$${params.length + 1}`, `$${params.length + 2}`);
+    const neighborWhere = whereClause ? `${whereClause} AND` : 'WHERE';
+    const neighborParams = [...params, current.rows[0].sort_value, currentId];
+    const [prev, next] = await Promise.all([
+      client.query(`SELECT ci.id ${fromSql} ${neighborWhere} ${clauses.prevWhere} ${clauses.prevOrder} LIMIT 1`, neighborParams),
+      client.query(`SELECT ci.id ${fromSql} ${neighborWhere} ${clauses.nextWhere} ${clauses.nextOrder} LIMIT 1`, neighborParams),
+    ]);
 
     res.json({
-      prev_id: currentIndex > 0 ? ids[currentIndex - 1] : null,
-      next_id: currentIndex >= 0 && currentIndex < ids.length - 1 ? ids[currentIndex + 1] : null,
+      prev_id: prev.rows[0]?.id ?? null,
+      next_id: next.rows[0]?.id ?? null,
     });
   } catch (err) {
     next(err);

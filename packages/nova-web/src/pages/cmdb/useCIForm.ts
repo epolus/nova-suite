@@ -2,7 +2,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import type { CreateCIInput, UpdateCIInput } from '@nova-suite/shared/schemas';
-import { cmdb, auth, admin } from '../../api/client';
+import { cmdb, admin } from '../../api/client';
 import type { CI, CIClass, AssignmentGroupItem, LocationItem } from '../../api/client';
 import { useInvalidateReferenceData } from '../../hooks/queries';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
@@ -13,7 +13,7 @@ import {
   hasCIFormChanges,
   type CIFormSnapshot,
 } from './ciFormFields';
-import type { RefDataMap, UserOption } from './cmdbFormFields';
+import type { RefDataMap } from './cmdbFormFields';
 
 export function useCIForm(tCmdb: (key: string) => string) {
   const { id } = useParams<{ id: string }>();
@@ -22,7 +22,6 @@ export function useCIForm(tCmdb: (key: string) => string) {
   const isEdit = !!id;
 
   const [classes, setClasses] = useState<CIClass[]>([]);
-  const [users, setUsers] = useState<UserOption[]>([]);
   const [groups, setGroups] = useState<AssignmentGroupItem[]>([]);
   const [locations, setLocations] = useState<LocationItem[]>([]);
   const [refData, setRefData] = useState<RefDataMap>({});
@@ -106,15 +105,13 @@ export function useCIForm(tCmdb: (key: string) => string) {
   useEffect(() => {
     const promises: Promise<unknown>[] = [
       cmdb.classes(),
-      auth.users(),
       admin.assignmentGroups(),
       admin.locations(),
     ];
     if (isEdit) promises.push(cmdb.item(id!));
 
-    Promise.all(promises).then(async ([classRes, userRes, groupRes, locationRes, ciRes]) => {
+    Promise.all(promises).then(async ([classRes, groupRes, locationRes, ciRes]) => {
       const typedClassRes = classRes as Awaited<ReturnType<typeof cmdb.classes>>;
-      const typedUserRes = userRes as Awaited<ReturnType<typeof auth.users>>;
       const typedGroupRes = groupRes as Awaited<ReturnType<typeof admin.assignmentGroups>>;
       const typedLocationRes = locationRes as Awaited<ReturnType<typeof admin.locations>>;
 
@@ -128,18 +125,11 @@ export function useCIForm(tCmdb: (key: string) => string) {
         }
       }
       setClasses(activeClasses);
-      const userList = typedUserRes.users.map((u) => ({
-        id: u.id,
-        display_name: u.display_name || u.email,
-        email: u.email,
-      }));
-      setUsers(userList);
       const groupList = typedGroupRes.assignment_groups.filter((g) => g.is_active);
       setGroups(groupList);
       setLocations(typedLocationRes.locations.filter((l) => l.is_active));
 
       const refs: RefDataMap = {
-        users: userList.map((u) => ({ id: u.id, label: `${u.display_name} (${u.email})` })),
         assignment_groups: groupList.map((g) => ({ id: g.id, label: g.name })),
       };
 
@@ -291,7 +281,6 @@ export function useCIForm(tCmdb: (key: string) => string) {
   return {
     isEdit,
     classes,
-    users,
     groups,
     locations,
     refData,

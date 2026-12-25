@@ -44,7 +44,7 @@ export function IncidentCollaborationCard({
   useEffect(() => { reload(); }, [reload]);
   useEffect(() => {
     if (readonly) return;
-    incidentsApi.callers().then((r) => setUsers(r.users)).catch(() => {});
+    incidentsApi.callers({ limit: 20 }).then((r) => setUsers(r.users)).catch(() => {});
   }, [readonly]);
 
   return (
@@ -115,9 +115,8 @@ export function IncidentCollaborationCard({
                   onClear={() => setWatcherId('')}
                   getItemId={(u) => u.id}
                   getDisplayText={(u) => u.display_name}
-                  filterFn={(u, q) => {
-                    const s = q.toLowerCase();
-                    return u.display_name.toLowerCase().includes(s) || u.email.toLowerCase().includes(s);
+                  onSearch={(q) => {
+                    incidentsApi.callers({ q, limit: 20 }).then((r) => setUsers(r.users)).catch(() => {});
                   }}
                   placeholder={t('searchUser')}
                   renderItem={(u) => (

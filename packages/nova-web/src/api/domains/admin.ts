@@ -6,7 +6,14 @@ import type { AutomationDryRunRequestContext, AutomationDryRunResult } from '../
 
 export const admin = {
   // Users
-  users: () => request<{ users: AdminUser[] }>('/admin/users'),
+  users: (params: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(params);
+    const suffix = qs.size ? `?${qs}` : '';
+    return request<{
+      users: AdminUser[];
+      pagination?: { page: number; limit: number; total: number; total_pages: number };
+    }>(`/admin/users${suffix}`);
+  },
   createUser: (data: AdminCreateUserInput) =>
     request<{ id: string }>('/admin/users', { method: 'POST', body: JSON.stringify(data) }),
   updateUser: (id: string, data: AdminUpdateUserInput) =>

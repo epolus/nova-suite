@@ -40,8 +40,7 @@ import {
   enqueueIncidentAutoCloseStartJob,
   enqueueNotificationDispatchStartJob,
 } from '../../temporal/workflow-start-queue';
-import { logger } from '../../logger';
-import { replyIncidentStatus } from '../../notifications/chat-threads';
+import { scheduleIncidentStatusReply } from '../../notifications/chat-threads';
 import {
   FORBIDDEN_INSUFFICIENT,
   type IncidentActor,
@@ -843,15 +842,11 @@ export async function updateIncident(
            VALUES (current_tenant_id(), $1, $2, 'state_change', $3)`,
       [incidentId, actor.id, `Status changed from ${current.status} to ${updates.status}`],
     );
-    try {
-      await replyIncidentStatus(client, {
-        id: String(incidentId),
-        number: String(current.number),
-        status: String(updates.status),
-      });
-    } catch (err) {
-      logger.warn({ err, incidentId }, 'Chat status reply failed');
-    }
+    scheduleIncidentStatusReply(actor.tenant_id, {
+      id: String(incidentId),
+      number: String(current.number),
+      status: String(updates.status),
+    });
 
     // Signal escalation workflow when incident is resolved/closed/cancelled
     if (['resolved', 'closed', 'cancelled'].includes(asString(updates.status))) {

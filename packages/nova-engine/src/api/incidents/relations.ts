@@ -81,6 +81,23 @@ export async function getSimilarIncidents(
            FROM incidents i
            WHERE i.id = $1::uuid
          ),
+         candidates AS (
+           SELECT i.id
+           FROM incidents i
+           CROSS JOIN base b
+           WHERE i.id <> b.id
+             ${visibilityClause}
+             AND (
+               (b.configuration_item_id IS NOT NULL AND i.configuration_item_id = b.configuration_item_id)
+               OR (b.service_id IS NOT NULL AND i.service_id = b.service_id)
+               OR (COALESCE(b.category, '') <> '' AND i.category = b.category)
+               OR i.title % b.title
+             )
+           ORDER BY
+             CASE WHEN b.configuration_item_id IS NOT NULL AND i.configuration_item_id = b.configuration_item_id THEN 0 ELSE 1 END,
+             i.updated_at DESC
+           LIMIT 200
+         ),
          ranked AS (
            SELECT
              i.id,
@@ -148,11 +165,10 @@ export async function getSimilarIncidents(
                )
              )::int AS similarity_score
            FROM incidents i
+           JOIN candidates cand ON cand.id = i.id
            CROSS JOIN base b
            LEFT JOIN services s ON s.id = i.service_id
            LEFT JOIN configuration_items ci ON ci.id = i.configuration_item_id
-           WHERE i.id <> b.id
-           ${visibilityClause}
          )
          SELECT *
          FROM ranked
@@ -179,9 +195,25 @@ export async function getSimilarByText(
   const params: unknown[] = isFulfiller ? [title, description, limit] : [title, description, actor.id, limit];
   const limitIdx = isFulfiller ? 3 : 4;
 
+  if (!title.trim() && !description.trim()) {
+    return [];
+  }
+
   const result = await client.query(
     `WITH base AS (
          SELECT $1::text AS title, $2::text AS description
+       ),
+       candidates AS (
+         SELECT i.id
+         FROM incidents i
+         CROSS JOIN base b
+         WHERE (
+           (b.title <> '' AND i.title % b.title)
+           OR (b.description <> '' AND COALESCE(i.description, '') % left(b.description, 400))
+         )
+         ${visibilityClause}
+         ORDER BY similarity(i.title, b.title) DESC NULLS LAST, i.updated_at DESC
+         LIMIT 200
        ),
        ranked AS (
          SELECT
@@ -205,10 +237,10 @@ export async function getSimilarByText(
              )
            )::int AS similarity_score
          FROM incidents i
+         JOIN candidates cand ON cand.id = i.id
          CROSS JOIN base b
          LEFT JOIN services s ON s.id = i.service_id
          LEFT JOIN configuration_items ci ON ci.id = i.configuration_item_id
-         ${visibilityClause}
        )
        SELECT * FROM ranked
        WHERE similarity_score > 0

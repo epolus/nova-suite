@@ -12,11 +12,13 @@ For the complete baseline list, see `.env.example`.
 | `TEMPORAL_DB_USER` / `TEMPORAL_DB_PASSWORD` | Temporal auto-setup | Default user `temporal`. Non-superuser role with `CREATEDB`. Password defaults to `POSTGRES_PASSWORD`. Created or refreshed by the `temporal-role` one-shot before Temporal starts. |
 | `POSTGRES_SSL` | Postgres server | `off` by default. Set `on` and provide `POSTGRES_SSL_CERT` / `POSTGRES_SSL_KEY` to require TLS. |
 | `POSTGRES_SSLMODE` | `nova-engine`, `nova-worker`, `nova-migrate` | `disable` by default. Use `require`, `verify-ca`, or `verify-full` when the server has TLS enabled. |
-| `DB_SCHEMA_VERSION` | `nova-engine`, `nova-worker` | Expected schema after `nova-migrate` (current: `v00.01.64`). A schema older than `DB_MIN_SCHEMA_VERSION` puts the API in degraded mode and stops the worker. |
+| `DB_SCHEMA_VERSION` | `nova-engine`, `nova-worker` | Expected schema after `nova-migrate` (current: `v00.01.65`). A schema older than `DB_MIN_SCHEMA_VERSION` puts the API in degraded mode and stops the worker. |
 | `DB_MIN_SCHEMA_VERSION` | `nova-engine`, `nova-worker` | Oldest schema a new process may serve during a rolling upgrade. Default `v00.01.52`. A schema newer than `DB_SCHEMA_VERSION` stays compatible so an older process can keep serving until it is replaced. |
 | `NOVA_MIGRATIONS_DIR` | `nova-migrate` | Directory of `vNN.NN.NN__slug.sql` files. Defaults to `/app/infra/postgres/migrations` in the engine image. |
 | `NOVA_MIGRATE_ACCEPT_CHECKSUMS` | `nova-migrate` | Comma-separated versions whose edited file should be re-recorded instead of stopping the job. One-off repair only; see the forward-only policy in [UPGRADE_STRATEGY.md](./UPGRADE_STRATEGY.md). |
-| `DB_POOL_MAX` | `nova-engine` (`nova-worker` outside compose) | Connection pool size per process. Defaults: engine `20`, worker `5`. Keep the sum across all replicas below Postgres `max_connections`. |
+| `DB_POOL_MAX` | `nova-engine`, `nova-worker` | Connection pool size per process. Defaults: engine `20`, worker `15`. Keep the sum across all replicas below Postgres `max_connections`. Compose sets the worker pool from `WORKER_DB_POOL_MAX`. |
+| `WORKER_DB_POOL_MAX` | `nova-worker` (compose) | Worker pool size. Default `15`. |
+| `WORKER_MAX_CONCURRENT_ACTIVITIES` | `nova-worker` | Concurrent Temporal activities. Capped to the worker pool size. Default `15`. |
 | `DB_STATEMENT_TIMEOUT_MS` | `nova-engine`, `nova-worker` | Server-side cap per statement. Defaults: engine `60000`, worker `120000`. `0` disables. In compose the worker's value comes from `WORKER_DB_STATEMENT_TIMEOUT_MS`, so the two can differ. |
 | `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | `nova-engine` | Closes sessions left idle inside a transaction. Default `300000`. |
 

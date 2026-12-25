@@ -30,7 +30,13 @@ export const auth = {
       method: 'PUT',
       body: JSON.stringify({ value }),
     }),
-  users: () => request<{ users: UserListItem[] }>('/auth/users'),
+  users: (params: { q?: string; ids?: string[]; limit?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set('q', params.q);
+    if (params.ids?.length) qs.set('ids', params.ids.join(','));
+    qs.set('limit', String(params.limit ?? (params.ids?.length || 20)));
+    return request<{ users: UserListItem[] }>(`/auth/users?${qs}`);
+  },
   ssoConfig: () =>
     request<{
       enabled: boolean;

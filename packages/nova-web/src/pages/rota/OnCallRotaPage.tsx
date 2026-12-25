@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { auth, incidents, rota } from '../../api/client';
-import type { AssignmentGroupItem, UserListItem } from '../../api/client';
+import { incidents, rota } from '../../api/client';
+import type { AssignmentGroupItem } from '../../api/client';
 import type { RotaBusinessCalendar, RotaShift } from '../../api/domains/rota';
 import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
@@ -33,7 +33,6 @@ export default function OnCallRotaPage() {
   const [loading, setLoading] = useState(true);
   const [shifts, setShifts] = useState<RotaShift[]>([]);
   const [groups, setGroups] = useState<AssignmentGroupItem[]>([]);
-  const [users, setUsers] = useState<UserListItem[]>([]);
   const [calendars, setCalendars] = useState<RotaBusinessCalendar[]>([]);
   const [groupFilter, setGroupFilter] = useState('');
   const [selectedKey, setSelectedKey] = useState<string | null>(toDateKey(now));
@@ -52,12 +51,10 @@ export default function OnCallRotaPage() {
     let cancelled = false;
     Promise.all([
       incidents.assignmentGroups().catch(() => ({ assignment_groups: [] as AssignmentGroupItem[] })),
-      auth.users().catch(() => ({ users: [] as UserListItem[] })),
       rota.businessCalendars().catch(() => ({ business_calendars: [] as RotaBusinessCalendar[] })),
-    ]).then(([g, u, c]) => {
+    ]).then(([g, c]) => {
       if (cancelled) return;
       setGroups(g.assignment_groups);
-      setUsers(u.users);
       setCalendars(c.business_calendars);
     });
     return () => { cancelled = true; };
@@ -292,7 +289,6 @@ export default function OnCallRotaPage() {
             <RotaShiftForm
               form={form}
               groups={groups}
-              users={users}
               calendars={calendars}
               saving={saving}
               error={error}

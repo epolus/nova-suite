@@ -21,8 +21,8 @@ export function ResolvedCmdbRef({ ciId }: { ciId: string }) {
 export function ResolvedUserRef({ userId }: { userId: string }) {
   const [label, setLabel] = useState<string>(userId);
   useEffect(() => {
-    auth.users().then((res) => {
-      const u = res.users.find((row) => row.id === userId);
+    auth.users({ ids: [userId] }).then((res) => {
+      const u = res.users[0];
       if (u) setLabel(u.display_name || u.email);
     }).catch(() => {});
   }, [userId]);

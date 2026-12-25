@@ -10,8 +10,7 @@ import { db } from '../../data/db';
 import { config } from '../../config';
 import { secretsEqual } from '../../auth/secrets';
 import { AppError } from '../../middleware/errorHandler';
-import { recordChatInbound, replyIncidentStatus } from '../../notifications/chat-threads';
-import { logger } from '../../logger';
+import { recordChatInbound, scheduleIncidentStatusReply } from '../../notifications/chat-threads';
 import { slackSignatureValid } from '../../notifications/slack-signature';
 import { ingestAlerts } from '../../domain/alerts';
 import { cancelIncidentAutoClose, signalIncidentResolved } from '../../temporal/workflows';
@@ -214,17 +213,11 @@ router.post('/inbound/chat', async (req: Request, res: Response, next: NextFunct
       throw new AppError(404, 'No incident matches this chat message');
     }
 
-    try {
-      await db.withTenantContext(tenantId, SYSTEM_USER_ID, 'system', async (client) => {
-        await replyIncidentStatus(client, {
-          id: outcome.incidentId,
-          number: outcome.incidentNumber,
-          status: outcome.status,
-        });
-      });
-    } catch (err) {
-      logger.warn({ err, incidentId: outcome.incidentId }, 'Chat status reply failed');
-    }
+    scheduleIncidentStatusReply(tenantId, {
+      id: outcome.incidentId,
+      number: outcome.incidentNumber,
+      status: outcome.status,
+    });
     res.status(201).json({
       success: true,
       incident_number: outcome.incidentNumber,

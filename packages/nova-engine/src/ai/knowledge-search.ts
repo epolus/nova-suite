@@ -35,7 +35,7 @@ export async function searchKnowledgeByText(
            END
            + (
              ts_rank_cd(
-               to_tsvector('simple', COALESCE(a.title, '') || ' ' || COALESCE(a.content, '')),
+               a.search_vector,
                plainto_tsquery('simple', TRIM(CONCAT_WS(' ', $1::text, $2::text, $3::text)))
              ) * 30
            )
@@ -45,6 +45,10 @@ export async function searchKnowledgeByText(
        WHERE a.tenant_id = current_tenant_id()
          AND a.status = 'published'
          AND knowledge_article_readable(a.id, a.status, a.valid_to, a.knowledge_base_id)
+         AND (
+           a.search_vector @@ plainto_tsquery('simple', TRIM(CONCAT_WS(' ', $1::text, $2::text, $3::text)))
+           OR ($3::text <> '' AND kc.name IS NOT NULL AND (kc.name ILIKE $3 OR kc.name ILIKE ('%' || $3 || '%')))
+         )
      )
      SELECT * FROM ranked
      WHERE suggestion_score > 0
@@ -126,7 +130,7 @@ export async function suggestKbForIncident(
          kc.name AS category_name,
          (
            ts_rank_cd(
-             to_tsvector('simple', COALESCE(a.title, '') || ' ' || COALESCE(a.content, '')),
+             a.search_vector,
              plainto_tsquery(
                'simple',
                TRIM(CONCAT_WS(
@@ -145,6 +149,17 @@ export async function suggestKbForIncident(
        WHERE a.tenant_id = current_tenant_id()
          AND a.status = 'published'
          AND knowledge_article_readable(a.id, a.status, a.valid_to, a.knowledge_base_id)
+         AND a.search_vector @@ plainto_tsquery(
+           'simple',
+           TRIM(CONCAT_WS(
+             ' ',
+             (SELECT title FROM ctx),
+             (SELECT description FROM ctx),
+             (SELECT category FROM ctx),
+             (SELECT subcategory FROM ctx),
+             (SELECT service_name FROM ctx)
+           ))
+         )
      )
      SELECT * FROM ranked
      WHERE suggestion_score > 0

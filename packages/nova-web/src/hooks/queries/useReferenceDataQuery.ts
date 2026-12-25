@@ -52,7 +52,7 @@ export function useReferenceIncidentResolutionCodes(enabled = true, includeInact
 export function useReferenceUsers(enabled = true) {
   return useQuery({
     queryKey: queryKeys.reference.users(),
-    queryFn: () => auth.users().then((r) => r.users),
+    queryFn: () => auth.users({ limit: 20 }).then((r) => r.users),
     enabled,
     ...referenceQueryDefaults,
   });

@@ -12,7 +12,10 @@ export const assets = {
   list: (params: Record<string, string> = {}) => {
     const qs = new URLSearchParams(params);
     const suffix = qs.size ? `?${qs}` : '';
-    return request<{ assets: Asset[] }>(`/assets${suffix}`);
+    return request<{
+      assets: Asset[];
+      pagination?: { page: number; limit: number; total: number; pages: number };
+    }>(`/assets${suffix}`);
   },
   get: (id: string) => request<Asset>(`/assets/${id}`),
   create: (data: CreateAssetInput) =>

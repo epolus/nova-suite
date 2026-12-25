@@ -36,6 +36,7 @@ import {
 import { catalogWorkflowForItem } from '../catalog/item-fulfillment';
 import { isAdminRole, isFulfillerRole } from '../roles';
 import { listRequestTaskQueue } from './task-queue';
+import { keysetNeighborClauses } from '../../domain/keyset-nav';
 import { getRequestApprovalTrigger } from '../../notifications/triggers';
 import { openCatalogIncidentForRequest } from '../../domain/incidents/create-catalog-incident';
 
@@ -295,25 +296,30 @@ router.get('/nav', async (req: Request, res: Response, next: NextFunction) => {
       ? allowedSortCols[req.query.sort_by]
       : 'r.created_at';
     const sortDir = sqlSortDirection(req.query.sort_dir);
-    const orderBy = `${sortBy} ${sortDir}, r.id ASC`;
-
-    const result = await client.query(
-      `SELECT r.id
-       FROM requests r
+    const fromSql = `FROM requests r
        JOIN service_items si ON si.id = r.service_item_id
        JOIN users u ON u.id = r.requester_id
-       LEFT JOIN users rf ON rf.id = r.requested_for
-       ${whereClause}
-       ORDER BY ${orderBy}`,
-      params,
+       LEFT JOIN users rf ON rf.id = r.requested_for`;
+    const idClause = whereClause ? `${whereClause} AND r.id = $${params.length + 1}` : `WHERE r.id = $${params.length + 1}`;
+    const current = await client.query(
+      `SELECT ${sortBy} AS sort_value, r.id ${fromSql} ${idClause}`,
+      [...params, currentId],
     );
-
-    const ids: string[] = result.rows.map((r: { id: string }) => r.id);
-    const currentIndex = ids.indexOf(currentId);
+    if (current.rows.length === 0) {
+      res.json({ prev_id: null, next_id: null });
+      return;
+    }
+    const clauses = keysetNeighborClauses(sortBy, 'r.id', sortDir, `$${params.length + 1}`, `$${params.length + 2}`);
+    const neighborWhere = whereClause ? `${whereClause} AND` : 'WHERE';
+    const neighborParams = [...params, current.rows[0].sort_value, currentId];
+    const [prev, next] = await Promise.all([
+      client.query(`SELECT r.id ${fromSql} ${neighborWhere} ${clauses.prevWhere} ${clauses.prevOrder} LIMIT 1`, neighborParams),
+      client.query(`SELECT r.id ${fromSql} ${neighborWhere} ${clauses.nextWhere} ${clauses.nextOrder} LIMIT 1`, neighborParams),
+    ]);
 
     res.json({
-      prev_id: currentIndex > 0 ? ids[currentIndex - 1] : null,
-      next_id: currentIndex >= 0 && currentIndex < ids.length - 1 ? ids[currentIndex + 1] : null,
+      prev_id: prev.rows[0]?.id ?? null,
+      next_id: next.rows[0]?.id ?? null,
     });
   } catch (err) {
     next(err);

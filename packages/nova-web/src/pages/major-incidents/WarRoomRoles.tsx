@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import Card from '../../components/Card';
 import { Button } from '../../components/ui/button';
-import { incidents as incidentsApi, majorIncidents as majorIncidentsApi } from '../../api/client';
+import { SearchableDropdown } from '../../components/SearchableDropdown';
+import { incidents as incidentsApi, majorIncidents as majorIncidentsApi, type UserListItem } from '../../api/client';
+import { loadUsersWithSelected } from '../../utils/mergeUsers';
 
 const ROLES = ['commander', 'comms_lead', 'scribe', 'resolver'] as const;
 
@@ -25,7 +27,7 @@ export function WarRoomRoles({
   onError: (message: string) => void;
 }) {
   const t = useTranslations('pages.majorIncidents.warRoom');
-  const [users, setUsers] = useState<Array<{ id: string; display_name: string }>>([]);
+  const [users, setUsers] = useState<UserListItem[]>([]);
   const [role, setRole] = useState<(typeof ROLES)[number]>('commander');
   const [userId, setUserId] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,23 +35,21 @@ export function WarRoomRoles({
   useEffect(() => {
     if (!canManage || disabled) return;
     let cancelled = false;
-    incidentsApi.callers()
-      .then((res) => {
-        if (!cancelled) setUsers(res.users.map((user) => ({ id: user.id, display_name: user.display_name })));
+    loadUsersWithSelected(incidentsApi.callers, { ids: userId ? [userId] : [], limit: 20 })
+      .then((next) => {
+        if (!cancelled) setUsers(next);
       })
       .catch(() => {
         if (!cancelled) setUsers([]);
       });
     return () => { cancelled = true; };
-  }, [canManage, disabled]);
-
-  const selectedUser = users.some((user) => user.id === userId) ? userId : (users[0]?.id ?? '');
+  }, [canManage, disabled, userId]);
 
   const assign = async () => {
-    if (!selectedUser) return;
+    if (!userId) return;
     setBusy(true);
     try {
-      await majorIncidentsApi.assignRole(majorIncidentId, { role, user_id: selectedUser });
+      await majorIncidentsApi.assignRole(majorIncidentId, { role, user_id: userId });
       await onAssigned();
     } catch (err: unknown) {
       onError(err instanceof Error ? err.message : t('assignRoleFailed'));
@@ -85,16 +85,27 @@ export function WarRoomRoles({
               <option key={item} value={item}>{t(`roleNames.${item}`)}</option>
             ))}
           </select>
-          <select
-            value={selectedUser}
-            onChange={(event) => setUserId(event.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
-          >
-            {users.map((user) => (
-              <option key={user.id} value={user.id}>{user.display_name}</option>
-            ))}
-          </select>
-          <Button type="button" variant="outline" onClick={() => void assign()} disabled={busy || !selectedUser}>
+          <SearchableDropdown<UserListItem>
+            items={users}
+            selectedId={userId}
+            onSelect={setUserId}
+            onClear={() => setUserId('')}
+            getItemId={(user) => user.id}
+            getDisplayText={(user) => user.display_name}
+            onSearch={(q) => {
+              loadUsersWithSelected(incidentsApi.callers, { q, ids: userId ? [userId] : [], limit: 20 })
+                .then(setUsers)
+                .catch(() => setUsers([]));
+            }}
+            placeholder={t('assignRole')}
+            renderItem={(user) => (
+              <>
+                <span className="font-medium">{user.display_name}</span>
+                <span className="text-gray-400 ml-2">{user.email}</span>
+              </>
+            )}
+          />
+          <Button type="button" variant="outline" onClick={() => void assign()} disabled={busy || !userId}>
             {busy ? t('assigningRole') : t('assignRole')}
           </Button>
         </div>

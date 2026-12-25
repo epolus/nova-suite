@@ -242,6 +242,13 @@ function truncateNotes(s: string, max = 8000): string {
   return `${s.slice(0, max)}…`;
 }
 
+/** Checkout a tenant client per query so outbound HTTP/email does not pin the pool. */
+function tenantQueryClient(tenantId: string): QueryClient {
+  return {
+    query: (sql, values) => withTenantContext(tenantId, (client) => client.query(sql, values)),
+  };
+}
+
 async function storeSuspensionCheckpoint(
   client: QueryClient,
   requestTaskId: string,
@@ -457,7 +464,7 @@ export async function executeAutomatedCatalogTask(
   const { requestTaskId, requestId, tenantId, resumeOutcome } = input;
   log.info('executeAutomatedCatalogTask', { requestTaskId, requestId, resumeOutcome });
 
-  return withTenantContext(tenantId, async (client) => {
+  const loaded = await withTenantContext(tenantId, async (client) => {
     const taskRow = await client.query(
       `SELECT rt.id, rt.catalog_task_id, rt.task_order, rt.task_type, rt.status, rt.name, rt.automation_checkpoint,
               ct.automation_config
@@ -467,15 +474,19 @@ export async function executeAutomatedCatalogTask(
       [requestTaskId, requestId],
     );
     if (taskRow.rows.length === 0) {
-      return { ok: false, message: 'Request task not found', rejectRequest: true };
+      return { kind: 'done' as const, result: { ok: false, message: 'Request task not found', rejectRequest: true } satisfies ExecuteAutomatedCatalogTaskResult };
     }
 
     const row = taskRow.rows[0] as Record<string, unknown>;
-    if (row.task_type !== 'automated') return { ok: false, message: 'Not an automated task', rejectRequest: true };
-    if (row.status !== 'in_progress' && row.status !== 'pending') return { ok: true, message: 'Task already finalized' };
+    if (row.task_type !== 'automated') {
+      return { kind: 'done' as const, result: { ok: false, message: 'Not an automated task', rejectRequest: true } satisfies ExecuteAutomatedCatalogTaskResult };
+    }
+    if (row.status !== 'in_progress' && row.status !== 'pending') {
+      return { kind: 'done' as const, result: { ok: true, message: 'Task already finalized' } satisfies ExecuteAutomatedCatalogTaskResult };
+    }
 
     if (row.catalog_task_id == null) {
-      return provisionFulfillmentModel(client, tenantId, requestId, requestTaskId);
+      return { kind: 'done' as const, result: await provisionFulfillmentModel(client, tenantId, requestId, requestTaskId) };
     }
 
     const cfg = parseAutomationConfig(row.automation_config);
@@ -485,7 +496,7 @@ export async function executeAutomatedCatalogTask(
         `UPDATE request_tasks SET status = 'failed', completed_at = now(), notes = $1 WHERE id = $2`,
         [msg, requestTaskId],
       );
-      return { ok: false, message: msg };
+      return { kind: 'done' as const, result: { ok: false, message: msg } satisfies ExecuteAutomatedCatalogTaskResult };
     }
 
     const reqRes = await client.query(
@@ -507,7 +518,7 @@ export async function executeAutomatedCatalogTask(
         `UPDATE request_tasks SET status = 'failed', completed_at = now(), notes = $1 WHERE id = $2`,
         [msg, requestTaskId],
       );
-      return { ok: false, message: msg, rejectRequest: true };
+      return { kind: 'done' as const, result: { ok: false, message: msg, rejectRequest: true } satisfies ExecuteAutomatedCatalogTaskResult };
     }
 
     const request = reqRes.rows[0] as Record<string, unknown>;
@@ -521,9 +532,12 @@ export async function executeAutomatedCatalogTask(
       if (pending.rows[0]) {
         const taskKind = pending.rows[0].task_type === 'manual' ? 'manual' : 'approval';
         return {
-          ok: true,
-          message: `Awaiting in-flow ${taskKind} task`,
-          suspended: { approvalTaskId: pending.rows[0].id as string, taskKind },
+          kind: 'done' as const,
+          result: {
+            ok: true,
+            message: `Awaiting in-flow ${taskKind} task`,
+            suspended: { approvalTaskId: pending.rows[0].id as string, taskKind },
+          } satisfies ExecuteAutomatedCatalogTaskResult,
         };
       }
     }
@@ -536,99 +550,106 @@ export async function executeAutomatedCatalogTask(
           `UPDATE request_tasks SET status = 'failed', completed_at = now(), notes = $1 WHERE id = $2`,
           [msg, requestTaskId],
         );
-        return { ok: false, message: msg, rejectRequest: true };
+        return { kind: 'done' as const, result: { ok: false, message: msg, rejectRequest: true } satisfies ExecuteAutomatedCatalogTaskResult };
       }
       resume = { checkpoint, outcome: resumeOutcome };
     }
-    try {
-      const slugList = collectCredSlugsFromAutomation(cfg);
-      const rawCredMap = await loadCredentialSecretsBySlugs(client, config.credentials.masterKey, tenantId, slugList);
-      const credMap = await resolveCredentialTemplateValues(
-        tenantId,
-        rawCredMap,
-        (msg, meta) => log.info(msg, meta),
-        fetchPublicHttp,
-      );
 
-      const emailProvider = getEmailProvider();
-      const run = (resumeWith: typeof resume) => executeAutomationGraph({
-        cfg,
-        request,
-        credMap,
+    const slugList = collectCredSlugsFromAutomation(cfg);
+    const rawCredMap = await loadCredentialSecretsBySlugs(client, config.credentials.masterKey, tenantId, slugList);
+    return { kind: 'graph' as const, cfg, request, row, resume, rawCredMap };
+  });
+
+  if (loaded.kind === 'done') return loaded.result;
+
+  const { cfg, request, row, resume, rawCredMap } = loaded;
+  const client = tenantQueryClient(tenantId);
+  try {
+    const credMap = await resolveCredentialTemplateValues(
+      tenantId,
+      rawCredMap,
+      (msg, meta) => log.info(msg, meta),
+      fetchPublicHttp,
+    );
+
+    const emailProvider = getEmailProvider();
+    const run = (resumeWith: typeof resume) => executeAutomationGraph({
+      cfg,
+      request,
+      credMap,
+      requestId,
+      requestTaskId,
+      tenantId,
+      client,
+      automationSharedKey: process.env.CATALOG_AUTOMATION_SHARED_KEY,
+      httpFetch: fetchPublicHttp,
+      sendEmail: async (sendInput) => {
+        const sent = await emailProvider.send({ ...sendInput, html: null });
+        return { ok: sent.accepted, error: sent.error };
+      },
+      onLog: (msg, meta) => log.info(msg, meta),
+      allowSuspend: true,
+      resume: resumeWith,
+    });
+    let result = await run(resume);
+    const taskOrder = Number(row.task_order);
+    // Manual tasks that do not wait are created and the automation continues immediately.
+    while (result.suspended?.kind === 'task' && !result.suspended.task.wait) {
+      await createInFlowManualTask(client, tenantId, requestId, requestTaskId, taskOrder, result.suspended.task);
+      result = await run({ checkpoint: result.suspended.checkpoint, outcome: 'completed' });
+    }
+
+    if (result.suspended?.kind === 'task') {
+      const manualTaskId = await createInFlowManualTask(
+        client,
+        tenantId,
         requestId,
         requestTaskId,
-        tenantId,
-        client,
-        automationSharedKey: process.env.CATALOG_AUTOMATION_SHARED_KEY,
-        httpFetch: fetchPublicHttp,
-        sendEmail: async (input) => {
-          const sent = await emailProvider.send({ ...input, html: null });
-          return { ok: sent.accepted, error: sent.error };
-        },
-        onLog: (msg, meta) => log.info(msg, meta),
-        allowSuspend: true,
-        resume: resumeWith,
-      });
-      let result = await run(resume);
-      const taskOrder = Number(row.task_order);
-      // Manual tasks that do not wait are created and the automation continues immediately.
-      while (result.suspended?.kind === 'task' && !result.suspended.task.wait) {
-        await createInFlowManualTask(client, tenantId, requestId, requestTaskId, taskOrder, result.suspended.task);
-        result = await run({ checkpoint: result.suspended.checkpoint, outcome: 'completed' });
-      }
-
-      if (result.suspended?.kind === 'task') {
-        const manualTaskId = await createInFlowManualTask(
-          client,
-          tenantId,
-          requestId,
-          requestTaskId,
-          taskOrder,
-          result.suspended.task,
-        );
-        await storeSuspensionCheckpoint(client, requestTaskId, result.suspended.checkpoint, result.notes);
-        return { ok: true, message: result.message, suspended: { approvalTaskId: manualTaskId, taskKind: 'manual' } };
-      }
-
-      if (result.suspended) {
-        const approvalTaskId = await createInFlowApprovalTask(
-          client,
-          tenantId,
-          requestId,
-          requestTaskId,
-          taskOrder,
-          request,
-          result.suspended.approval,
-        );
-        await storeSuspensionCheckpoint(client, requestTaskId, result.suspended.checkpoint, result.notes);
-        return { ok: true, message: result.message, suspended: { approvalTaskId, taskKind: 'approval' } };
-      }
-
-      await client.query(
-        `UPDATE request_tasks
-         SET status = $1, completed_at = now(), completed_by = NULL, notes = $2, automation_checkpoint = NULL
-         WHERE id = $3`,
-        [result.ok ? 'completed' : 'failed', truncateNotes(JSON.stringify(result.notes)), requestTaskId],
+        taskOrder,
+        result.suspended.task,
       );
-
-      return {
-        ok: result.ok,
-        message: result.message,
-        rejectRequest: result.rejectRequest,
-        skipTaskOrders: result.skipTaskOrders,
-      };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      await client.query(
-        `UPDATE request_tasks
-         SET status = 'failed', completed_at = now(), completed_by = NULL, notes = $1
-         WHERE id = $2`,
-        [truncateNotes(`Automated execution failed: ${message}`), requestTaskId],
-      );
-      // Infra/config failures should not leave requests hanging in progress.
-      return { ok: false, message, rejectRequest: true };
+      await storeSuspensionCheckpoint(client, requestTaskId, result.suspended.checkpoint, result.notes);
+      return { ok: true, message: result.message, suspended: { approvalTaskId: manualTaskId, taskKind: 'manual' } };
     }
-  });
+
+    if (result.suspended) {
+      const approvalTaskId = await createInFlowApprovalTask(
+        client,
+        tenantId,
+        requestId,
+        requestTaskId,
+        taskOrder,
+        request,
+        result.suspended.approval,
+      );
+      await storeSuspensionCheckpoint(client, requestTaskId, result.suspended.checkpoint, result.notes);
+      return { ok: true, message: result.message, suspended: { approvalTaskId, taskKind: 'approval' } };
+    }
+
+    await client.query(
+      `UPDATE request_tasks
+       SET status = $1, completed_at = now(), completed_by = NULL, notes = $2, automation_checkpoint = NULL
+       WHERE id = $3`,
+      [result.ok ? 'completed' : 'failed', truncateNotes(JSON.stringify(result.notes)), requestTaskId],
+    );
+
+    return {
+      ok: result.ok,
+      message: result.message,
+      rejectRequest: result.rejectRequest,
+      skipTaskOrders: result.skipTaskOrders,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await client.query(
+      `UPDATE request_tasks
+       SET status = 'failed', completed_at = now(), completed_by = NULL, notes = $1
+       WHERE id = $2`,
+      [truncateNotes(`Automated execution failed: ${message}`), requestTaskId],
+    );
+    // Infra/config failures should not leave requests hanging in progress.
+    return { ok: false, message, rejectRequest: true };
+  }
 }
 
 export const __test__ = {

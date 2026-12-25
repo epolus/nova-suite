@@ -10,7 +10,8 @@ import { config } from '../../config';
 import { db } from '../../data/db';
 import { loginSchema, registerSchema } from '../../domain/schemas';
 import { validateBody } from '../../middleware/validate';
-import { authenticate, authenticateOptional, requireRole, setTenantRLS, releaseTenantClient, AuthUser } from '../../middleware/auth';
+import { authenticate, authenticateOptional, requireRole, setTenantRLS, releaseTenantClient, getRequestClient, AuthUser } from '../../middleware/auth';
+import { lookupActiveUsers, parseUserLookupQuery } from '../../domain/user-lookup';
 import { verifyAccessToken } from '../../auth/jwt';
 import {
   clearSessionCookie, isSessionId, issueSession, newSessionId, readCredential, revokeSession, setSessionCookie,
@@ -417,20 +418,11 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const tenantId = req.user!.tenant_id;
-      const result = await db.getMany(
-        `SELECT u.id, u.email, u.display_name, u.user_id, u.phone, u.mobile, u.vip,
-                COALESCE(
-                  array_agg(r.name ORDER BY r.name) FILTER (WHERE r.name IS NOT NULL),
-                  ARRAY[]::text[]
-                ) AS roles
-         FROM users u
-         LEFT JOIN user_roles ur ON ur.user_id = u.id
-         LEFT JOIN roles r ON r.id = ur.role_id
-         WHERE u.tenant_id = $1 AND u.is_active = true
-         GROUP BY u.id
-         ORDER BY u.display_name`,
-        [tenantId],
-      );
+      const client = getRequestClient(req);
+      const result = await lookupActiveUsers(client, {
+        tenantId,
+        ...parseUserLookupQuery(req.query as Record<string, unknown>),
+      });
       res.json({ users: result });
     } catch (err) {
       next(err);

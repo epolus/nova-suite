@@ -28,12 +28,11 @@ export async function loadActiveIncidentCategories(client: PoolClient): Promise<
   return result.rows;
 }
 
-async function generateTriageSuggestion(
-  client: PoolClient,
+export async function generateTriageSuggestion(
+  categories: CatalogCategory[],
   title: string,
   description: string | null,
 ): Promise<TriageSuggestionPayload> {
-  const categories = await loadActiveIncidentCategories(client);
   const fallback = heuristicTriage(title, description, categories);
   if (!config.ai.enabled || !isAiProviderConfigured()) {
     return fallback;
@@ -123,7 +122,7 @@ async function refreshIncidentSla(
   updates.sla_definition_id = sla.slaDefinitionId;
 }
 
-async function maybeAutoApplyPriority(
+export async function maybeAutoApplyPriority(
   client: PoolClient,
   incidentId: string,
   suggestion: TriageSuggestionPayload,
@@ -186,7 +185,8 @@ export async function runIncidentTriageJob(params: {
     return { suggestionId: null, applied: false };
   }
 
-  const suggestion = await generateTriageSuggestion(params.client, params.title, params.description);
+  const categories = await loadActiveIncidentCategories(params.client);
+  const suggestion = await generateTriageSuggestion(categories, params.title, params.description);
   const suggestionId = await storeTriageSuggestion(params.client, {
     incidentId: params.incidentId,
     tenantId: params.tenantId,

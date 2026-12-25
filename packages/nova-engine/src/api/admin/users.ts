@@ -10,6 +10,7 @@ import { validateBody } from '../../middleware/validate';
 import { AppError } from '../../middleware/errorHandler';
 import { adminCreateUserSchema, adminUpdateUserSchema } from '../../domain/schemas';
 import { revokeUserSessions } from '../../auth/session';
+import { appendPrefixColumnFilters, sqlSortDirection } from '../../domain/list-query';
 
 const router = Router();
 
@@ -22,11 +23,106 @@ router.get('/users', async (req: Request, res: Response, next: NextFunction) => 
   try {
     const client = getRequestClient(req);
     const tenantId = req.user!.tenant_id;
+    const pagingRequested = req.query.page !== undefined || req.query.limit !== undefined;
     const rawPage = Number(req.query.page ?? 1);
-    const rawLimit = Number(req.query.limit ?? 500);
+    const defaultLimit = pagingRequested ? 20 : 500;
+    const maxLimit = pagingRequested ? 100 : 1000;
+    const rawLimit = Number(req.query.limit ?? defaultLimit);
     const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.trunc(rawPage) : 1;
-    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(Math.trunc(rawLimit), 1000) : 500;
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(Math.trunc(rawLimit), maxLimit) : defaultLimit;
     const offset = (page - 1) * limit;
+
+    const conditions = ['u.tenant_id = $1'];
+    const params: unknown[] = [tenantId];
+    const active = typeof req.query.active === 'string' ? req.query.active : '';
+    if (active === 'active') conditions.push('u.is_active = true');
+    else if (active === 'inactive') conditions.push('u.is_active = false');
+
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    if (search) {
+      params.push(`%${search}%`);
+      const idx = params.length;
+      conditions.push(`(
+        u.display_name ILIKE $${idx}
+        OR u.email ILIKE $${idx}
+        OR COALESCE(u.first_name, '') ILIKE $${idx}
+        OR COALESCE(u.last_name, '') ILIKE $${idx}
+        OR COALESCE(u.user_id, '') ILIKE $${idx}
+        OR COALESCE(u.employee_number, '') ILIKE $${idx}
+        OR COALESCE(u.title, '') ILIKE $${idx}
+        OR COALESCE(u.location, '') ILIKE $${idx}
+        OR COALESCE(d.name, '') ILIKE $${idx}
+        OR EXISTS (
+          SELECT 1 FROM user_roles ur
+          JOIN roles r ON r.id = ur.role_id
+          WHERE ur.user_id = u.id AND r.name ILIKE $${idx}
+        )
+      )`);
+    }
+
+    const USER_CF_MAP: Record<string, string> = {
+      email: 'u.email',
+      title: 'u.title',
+      user_id: 'u.user_id',
+      department_name: 'd.name',
+      manager_name: 'm.display_name',
+      company_name: 'c.name',
+      location: 'u.location',
+      employee_number: 'u.employee_number',
+      phone: 'u.phone',
+      source: 'u.source',
+      _status: `(CASE WHEN u.is_active THEN 'active' ELSE 'inactive' END)`,
+    };
+    const cfQuery = { ...(req.query as Record<string, unknown>) };
+    const userPrefix = typeof cfQuery['cf.user'] === 'string' ? String(cfQuery['cf.user']) : '';
+    const rolePrefix = typeof cfQuery['cf.roles'] === 'string' ? String(cfQuery['cf.roles']) : '';
+    delete cfQuery['cf.user'];
+    delete cfQuery['cf.roles'];
+    appendPrefixColumnFilters(cfQuery, USER_CF_MAP, conditions, params, params.length + 1);
+    if (userPrefix) {
+      params.push(`${userPrefix}%`);
+      conditions.push(`(u.display_name ILIKE $${params.length} OR u.email ILIKE $${params.length})`);
+    }
+    if (rolePrefix) {
+      params.push(`${rolePrefix}%`);
+      conditions.push(`EXISTS (
+        SELECT 1 FROM user_roles ur
+        JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = u.id AND r.name ILIKE $${params.length}
+      )`);
+    }
+
+    const USER_SORT_COLS: Record<string, string> = {
+      user: 'u.display_name',
+      title: 'u.title',
+      user_id: 'u.user_id',
+      email: 'u.email',
+      phone: 'u.phone',
+      location: 'u.location',
+      employee_type: 'u.employee_type',
+      company_name: 'c.name',
+      department_name: 'd.name',
+      cost_center_name: 'cc.name',
+      manager_name: 'm.display_name',
+      start_date: 'u.start_date',
+      _status: 'u.is_active',
+      employee_number: 'u.employee_number',
+      vip: 'u.vip',
+      locked_out: 'u.locked_out',
+      source: 'u.source',
+      last_login_at: 'u.last_login_at',
+      created_at: 'u.created_at',
+    };
+    const sortCol = USER_SORT_COLS[String(req.query.sort_by || '')] || 'u.display_name';
+    const sortDir = req.query.sort_by ? sqlSortDirection(req.query.sort_dir) : 'ASC';
+
+    const fromSql = `FROM users u
+       LEFT JOIN users m ON m.id = u.manager_id
+       LEFT JOIN departments d ON d.id = u.department_id
+      LEFT JOIN cost_centers cc ON cc.id = u.cost_center_id
+      LEFT JOIN companies c ON c.id = u.company
+       WHERE ${conditions.join(' AND ')}`;
+
     const { rows } = await client.query(
       `SELECT
          u.id, u.user_id, u.email, u.first_name, u.last_name, u.display_name,
@@ -77,19 +173,14 @@ router.get('/users', async (req: Request, res: Response, next: NextFunction) => 
            ),
            ARRAY[]::text[]
          ) AS inherited_roles
-       FROM users u
-       LEFT JOIN users m ON m.id = u.manager_id
-       LEFT JOIN departments d ON d.id = u.department_id
-      LEFT JOIN cost_centers cc ON cc.id = u.cost_center_id
-      LEFT JOIN companies c ON c.id = u.company
-       WHERE u.tenant_id = $1
-       ORDER BY u.display_name
-       LIMIT $2 OFFSET $3`,
-      [tenantId, limit, offset],
+       ${fromSql}
+       ORDER BY ${sortCol} ${sortDir} NULLS LAST, u.display_name ASC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, offset],
     );
     const countRes = await client.query<{ total: number }>(
-      'SELECT COUNT(*)::int AS total FROM users WHERE tenant_id = $1',
-      [tenantId],
+      `SELECT COUNT(*)::int AS total ${fromSql}`,
+      params,
     );
     const total = countRes.rows[0]?.total ?? rows.length;
     res.json({

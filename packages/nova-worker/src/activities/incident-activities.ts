@@ -3,7 +3,11 @@ import { log } from '@temporalio/activity';
 import type { SystemNotificationMessage } from '@nova-suite/shared';
 import { withTenantContext } from '../db';
 import { getIncidentJournalAuthorHint, insertWorkflowJournalEntry } from './workflow-journal';
-import { dispatchTenantWebhookNotifications } from './webhook-dispatcher';
+import {
+  loadTenantWebhookTargets,
+  persistWebhookChatThreads,
+  postLoadedWebhookTargets,
+} from './webhook-dispatcher';
 import {
   loadTenantDefaultLocale,
   loadUserLocales,
@@ -348,24 +352,26 @@ async function dispatchWebhookAfterSendNotification(
   incident: { number: string; title: string } | null,
   message: LocalizedNotificationMessage,
 ): Promise<void> {
-  await withTenantContext(tenantId, async (client) => {
+  const incidentRef = incident ? { entityId: incidentId, entityNumber: incident.number } : undefined;
+  const prepared = await withTenantContext(tenantId, async (client) => {
     const tenantLocale = await loadTenantDefaultLocale(client);
     const rendered = renderLocalizedMessage(message, tenantLocale);
     const title = incident
       ? renderLocalizedSystemNotice('chat.incident_title', tenantLocale, { number: incident.number })
       : renderLocalizedSystemNotice('chat.nova_notification', tenantLocale);
     const text = incident ? `${rendered}\n${incident.title}` : rendered;
-    const webhookResults = await dispatchTenantWebhookNotifications(
-      client,
-      ['slack', 'teams'],
-      { title, text },
-      incident ? { entityId: incidentId, entityNumber: incident.number } : undefined,
-    );
-    log.info('Webhook notification dispatch complete', {
-      incidentId,
-      attempted: webhookResults.length,
-      succeeded: webhookResults.filter((r) => r.ok).length,
-    });
+    const targets = await loadTenantWebhookTargets(client, ['slack', 'teams'], incidentRef);
+    return { title, text, targets };
+  });
+  const webhookResults = await postLoadedWebhookTargets(prepared.targets, {
+    title: prepared.title,
+    text: prepared.text,
+  });
+  await withTenantContext(tenantId, (client) => persistWebhookChatThreads(client, webhookResults, incidentRef));
+  log.info('Webhook notification dispatch complete', {
+    incidentId,
+    attempted: webhookResults.length,
+    succeeded: webhookResults.filter((r) => r.ok).length,
   });
 }
 

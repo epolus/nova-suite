@@ -24,7 +24,7 @@ export interface KnowledgeApprovalDecisionSignal {
 export const kbApprovalDecisionSignal = defineSignal<[KnowledgeApprovalDecisionSignal]>('kbApprovalDecision');
 
 const APPROVAL_TIMEOUT_MS = 30 * 24 * 60 * 60 * 1000;
-const DECISION_POLL_MS = 10_000;
+const DECISION_POLL_MS = 60_000;
 
 export async function knowledgeApproval(input: KnowledgeApprovalInput): Promise<string> {
   const decisions = new Map<number, 'approved' | 'rejected'>();
