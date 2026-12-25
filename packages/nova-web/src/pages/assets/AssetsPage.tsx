@@ -26,7 +26,6 @@ export default function AssetsPage() {
   const [items, setItems] = useState<Asset[]>([]);
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const listQuery = useMemo(() => {
@@ -45,18 +44,28 @@ export default function AssetsPage() {
     return query;
   }, [params.columnFilters, params.dir, params.page, params.search, params.sort]);
 
+  const queryKey = JSON.stringify(listQuery);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loading = loadedKey !== queryKey;
+
   useEffect(() => {
-    setLoading(true);
+    let cancelled = false;
     assets.list(listQuery)
       .then((res) => {
+        if (cancelled) return;
         setItems(res.assets);
         setTotal(res.pagination?.total ?? res.assets.length);
         setPages(res.pagination?.pages ?? 1);
         setError('');
+        setLoadedKey(queryKey);
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : t('loadFailed')))
-      .finally(() => setLoading(false));
-  }, [listQuery, t]);
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : t('loadFailed'));
+        setLoadedKey(queryKey);
+      });
+    return () => { cancelled = true; };
+  }, [listQuery, queryKey, t]);
 
   useEffect(() => {
     if (pages > 0 && params.page > pages) setPage(pages);

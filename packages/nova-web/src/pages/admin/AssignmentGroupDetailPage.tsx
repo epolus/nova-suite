@@ -15,9 +15,8 @@ import { useInvalidateReferenceData } from '../../hooks/queries';
 import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
 import Spinner from '../../components/Spinner';
-import ChecklistFieldset from './assignment-groups/ChecklistFieldset';
 import { sortAssignmentGroups } from './assignment-groups/groupListSort';
-import { UserRefPicker } from '../../components/UserRefPicker';
+import { AssignmentGroupDetailForm } from './assignment-groups/AssignmentGroupDetailForm';
 import { loadUsersWithSelected } from '../../utils/mergeUsers';
 
 function parseOlaHours(value: string): number | null | 'invalid' {
@@ -31,10 +30,6 @@ function parseOlaHours(value: string): number | null | 'invalid' {
 
 export default function AssignmentGroupDetailPage() {
   const t = useTranslations('pages.admin.assignmentGroupDetail');
-  const tActions = useTranslations('common.actions');
-  const tFields = useTranslations('common.fields');
-  const tStates = useTranslations('common.states');
-  const noneOption = `— ${tStates('none')} —`;
   const { id } = useParams<{ id: string }>();
   const isNew = !id || id === 'new';
   const navigate = useNavigate();
@@ -272,8 +267,6 @@ export default function AssignmentGroupDetailPage() {
     );
   }
 
-  const inputCls = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden';
-  const selectCls = inputCls;
   const otherGroups = groups.filter((g) => g.id !== currentGroup?.id);
 
   return (
@@ -321,137 +314,42 @@ export default function AssignmentGroupDetailPage() {
       />
 
       <Card className="max-w-5xl">
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {error && (
-            <div className="px-4 py-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{error}</div>
-          )}
-
-          <fieldset>
-            <legend className="text-sm font-semibold text-gray-700 mb-3">{t('general')}</legend>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-gray-600 mb-1">{tFields('name')} *</label>
-                <input required type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('placeholderName')} className={inputCls} />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-gray-600 mb-1">{tFields('description')}</label>
-                <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder={t('placeholderDescription')} className={inputCls + ' resize-none'} />
-              </div>
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend className="text-sm font-semibold text-gray-700 mb-1">{t('ola')}</legend>
-            <p className="text-xs text-gray-500 mb-3">{t('olaHint')}</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">{t('olaResponseHours')}</label>
-                <input type="text" inputMode="numeric" value={olaResponseHours} onChange={(e) => setOlaResponseHours(e.target.value)} placeholder={t('olaHoursPlaceholder')} className={inputCls} />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">{t('olaResolutionHours')}</label>
-                <input type="text" inputMode="numeric" value={olaResolutionHours} onChange={(e) => setOlaResolutionHours(e.target.value)} placeholder={t('olaHoursPlaceholder')} className={inputCls} />
-              </div>
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend className="text-sm font-semibold text-gray-700 mb-3">{t('organization')}</legend>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">{tFields('manager')}</label>
-                <UserRefPicker
-                  id="assignment-group-manager"
-                  name="manager_id"
-                  ariaLabel={tFields('manager')}
-                  value={managerId}
-                  onChange={setManagerId}
-                  placeholder={noneOption}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">{tFields('costCenter')}</label>
-                <select value={costCenterId} onChange={(e) => setCostCenterId(e.target.value)} className={selectCls}>
-                  <option value="">{noneOption}</option>
-                  {costCenters.filter((cc) => cc.is_active).map((cc) => (
-                    <option key={cc.id} value={cc.id}>{cc.code} — {cc.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">{tFields('parentGroup')}</label>
-                <select value={parentGroupId} onChange={(e) => setParentGroupId(e.target.value)} className={selectCls}>
-                  <option value="">{noneOption}</option>
-                  {otherGroups.filter((g) => g.is_active).map((g) => (
-                    <option key={g.id} value={g.id}>{g.name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </fieldset>
-
-          <div className="mb-2">
-            <input
-              value={memberQuery}
-              onChange={(e) => setMemberQuery(e.target.value)}
-              placeholder={tFields('search')}
-              className={inputCls}
-            />
-          </div>
-          <ChecklistFieldset
-            legend={t('members', { count: memberIds.length })}
-            options={users.map((u) => ({ id: u.id, label: u.display_name, secondary: u.email }))}
-            selectedIds={memberIds}
-            onToggle={toggleMember}
-          />
-
-          <ChecklistFieldset
-            legend={t('processes', { count: processIds.length })}
-            options={processes.filter((p) => p.is_active).map((p) => ({ id: p.id, label: p.name }))}
-            selectedIds={processIds}
-            onToggle={toggleProcess}
-            emptyMessage={t('noProcesses')}
-          />
-
-          <ChecklistFieldset
-            legend={t('roles', { count: roleIds.length })}
-            options={roles.filter((r) => r.is_active).map((r) => ({ id: r.id, label: r.name }))}
-            selectedIds={roleIds}
-            onToggle={toggleRole}
-            emptyMessage={t('noRoles')}
-          />
-
-          {!isNew && (
-            <fieldset>
-              <legend className="text-sm font-semibold text-gray-700 mb-3">{tFields('status')}</legend>
-              <label className="flex items-center gap-3 cursor-pointer">
-                <div className="relative">
-                  <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="sr-only peer" />
-                  <div className="w-10 h-5 bg-gray-200 rounded-full peer-checked:bg-primary transition-colors" />
-                  <div className="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow-sm peer-checked:translate-x-5 transition-transform" />
-                </div>
-                <span className="text-sm text-gray-700">{isActive ? tStates('active') : tStates('inactive')}</span>
-              </label>
-            </fieldset>
-          )}
-
-          <div className="flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/admin/assignment-groups')}
-              className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-800 transition-colors"
-            >
-              {tActions('cancel')}
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
-            >
-              {saving ? tActions('saving') : isNew ? t('createGroup') : t('saveChanges')}
-            </button>
-          </div>
-        </form>
+        <AssignmentGroupDetailForm
+          isNew={isNew}
+          error={error}
+          name={name}
+          setName={setName}
+          description={description}
+          setDescription={setDescription}
+          olaResponseHours={olaResponseHours}
+          setOlaResponseHours={setOlaResponseHours}
+          olaResolutionHours={olaResolutionHours}
+          setOlaResolutionHours={setOlaResolutionHours}
+          managerId={managerId}
+          setManagerId={setManagerId}
+          costCenterId={costCenterId}
+          setCostCenterId={setCostCenterId}
+          parentGroupId={parentGroupId}
+          setParentGroupId={setParentGroupId}
+          memberQuery={memberQuery}
+          setMemberQuery={setMemberQuery}
+          users={users}
+          memberIds={memberIds}
+          onToggleMember={toggleMember}
+          processes={processes}
+          processIds={processIds}
+          onToggleProcess={toggleProcess}
+          roles={roles}
+          roleIds={roleIds}
+          onToggleRole={toggleRole}
+          isActive={isActive}
+          setIsActive={setIsActive}
+          costCenters={costCenters}
+          otherGroups={otherGroups}
+          saving={saving}
+          onCancel={() => navigate('/admin/assignment-groups')}
+          onSubmit={handleSubmit}
+        />
       </Card>
     </>
   );

@@ -4,7 +4,7 @@ import { auth, incidents, type UserListItem } from '../api/client';
 
 export function useUserTypeahead(kind: 'users' | 'callers', selectedId?: string) {
   const [users, setUsers] = useState<UserListItem[]>([]);
-  const [selected, setSelected] = useState<UserListItem | null>(null);
+  const [fetched, setFetched] = useState<UserListItem | null>(null);
 
   const search = useCallback((q: string) => {
     const request = kind === 'callers' ? incidents.callers({ q, limit: 20 }) : auth.users({ q, limit: 20 });
@@ -15,21 +15,23 @@ export function useUserTypeahead(kind: 'users' | 'callers', selectedId?: string)
     search('');
   }, [search]);
 
+  const selectedFromList = selectedId ? users.find((user) => user.id === selectedId) : undefined;
+
   useEffect(() => {
-    if (!selectedId) {
-      setSelected(null);
-      return;
-    }
-    const existing = users.find((user) => user.id === selectedId);
-    if (existing) {
-      setSelected(existing);
-      return;
-    }
+    if (!selectedId || selectedFromList) return;
+    let cancelled = false;
     const request = kind === 'callers'
       ? incidents.callers({ ids: [selectedId] })
       : auth.users({ ids: [selectedId] });
-    request.then((res) => setSelected(res.users[0] ?? null)).catch(() => setSelected(null));
-  }, [kind, selectedId, users]);
+    request
+      .then((res) => { if (!cancelled) setFetched(res.users[0] ?? null); })
+      .catch(() => { if (!cancelled) setFetched(null); });
+    return () => { cancelled = true; };
+  }, [kind, selectedId, selectedFromList]);
+
+  const selected = !selectedId
+    ? null
+    : selectedFromList ?? (fetched?.id === selectedId ? fetched : null);
 
   return { users, selected, search };
 }

@@ -3,7 +3,6 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import {
   incidents as incidentsApi,
-  knowledge as knowledgeApi,
   problems as problemsApi,
   admin as adminApi,
   cmdb as cmdbApi,
@@ -14,11 +13,9 @@ import type {
   CI,
   ServiceListItem,
   Problem,
-  SimilarIncident,
-  KnowledgeSuggestion,
-  KnownErrorSuggestion,
   IncidentCategory,
 } from '../../api/client';
+import { useNewIncidentIntelligence } from './useNewIncidentIntelligence';
 import { loadUsersWithSelected } from '../../utils/mergeUsers';
 import { useAuth } from '../../context/AuthContext';
 import { isAgentRole } from '../../utils/roles';
@@ -54,11 +51,6 @@ export function useNewIncident(tIncidents: (key: string) => string) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [similarIncidents, setSimilarIncidents] = useState<SimilarIncident[]>([]);
-  const [kbSuggestions, setKbSuggestions] = useState<KnowledgeSuggestion[]>([]);
-  const [knownErrors, setKnownErrors] = useState<KnownErrorSuggestion[]>([]);
-  const [loadingSidebar, setLoadingSidebar] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [users, setUsers] = useState<UserListItem[]>([]);
   const [assigneeUsers, setAssigneeUsers] = useState<UserListItem[]>([]);
   const [assignmentGroups, setAssignmentGroups] = useState<AssignmentGroupItem[]>([]);
@@ -214,61 +206,15 @@ export function useNewIncident(tIncidents: (key: string) => string) {
     onSave: useCallback(() => saveRef.current(), []),
   });
 
-  const sidebarText = (title + ' ' + description).trim();
-  const [prevSidebarText, setPrevSidebarText] = useState(sidebarText);
-  const [prevSidebarOpen, setPrevSidebarOpen] = useState(sidebarOpen);
-  if (sidebarText !== prevSidebarText || sidebarOpen !== prevSidebarOpen) {
-    setPrevSidebarText(sidebarText);
-    setPrevSidebarOpen(sidebarOpen);
-    if (sidebarOpen && !sidebarText) {
-      setSimilarIncidents([]);
-      setKbSuggestions([]);
-    }
-  }
-
-  useEffect(() => {
-    if (!sidebarOpen) return;
-    const text = (title + ' ' + description).trim();
-    if (!text) return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
-      setLoadingSidebar(true);
-      try {
-        const [simRes, kbRes] = await Promise.all([
-          incidentsApi.similarByText({ title, description, limit: 6 }),
-          knowledgeApi.suggestionsByText({ title, description, category: isEss ? undefined : category, limit: 6 }),
-        ]);
-        setSimilarIncidents(simRes.incidents);
-        setKbSuggestions(kbRes.articles);
-      } catch {
-        // silently ignore
-      } finally {
-        setLoadingSidebar(false);
-      }
-    }, 600);
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [title, description, sidebarOpen, category, isEss]);
-
-  const knownErrorContext = sidebarOpen && (serviceId || configItemId)
-    ? `${serviceId}|${configItemId}`
-    : '';
-  const [prevKnownErrorContext, setPrevKnownErrorContext] = useState(knownErrorContext);
-  if (knownErrorContext !== prevKnownErrorContext) {
-    setPrevKnownErrorContext(knownErrorContext);
-    setKnownErrors([]);
-  }
-
-  useEffect(() => {
-    if (!knownErrorContext) return;
-    let cancelled = false;
-    incidentsApi.knownErrorsByContext({
-      configuration_item_id: configItemId || undefined,
-      service_id: serviceId || undefined,
-    })
-      .then((res) => { if (!cancelled) setKnownErrors(res.known_errors); })
-      .catch(() => { if (!cancelled) setKnownErrors([]); });
-    return () => { cancelled = true; };
-  }, [knownErrorContext, serviceId, configItemId]);
+  const { similarIncidents, kbSuggestions, knownErrors, loadingSidebar } = useNewIncidentIntelligence({
+    title,
+    description,
+    sidebarOpen,
+    category,
+    isEss,
+    serviceId,
+    configItemId,
+  });
 
   const handleSubmit = useCallback(async (): Promise<boolean> => {
     setError('');

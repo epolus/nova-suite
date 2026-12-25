@@ -33,7 +33,6 @@ export default function UsersPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);
-  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
   const activeFilter = params.filters.active || 'all';
@@ -70,25 +69,27 @@ export default function UsersPage() {
     return query;
   }, [activeFilter, pageSize, params.columnFilters, params.dir, params.page, params.search, params.sort]);
 
-  const loadData = useCallback(() => {
-    setLoading(true);
+  const queryKey = JSON.stringify(listQuery);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loading = loadedKey !== queryKey;
+
+  useEffect(() => {
+    let cancelled = false;
     admin.users(listQuery)
       .then((usersRes) => {
+        if (cancelled) return;
         setUsers(usersRes.users);
         setTotal(usersRes.pagination?.total ?? usersRes.users.length);
         setPages(usersRes.pagination?.total_pages ?? 1);
+        setLoadedKey(queryKey);
       })
       .catch((err) => {
+        if (cancelled) return;
         console.error('Failed to load admin data:', err);
-      })
-      .finally(() => {
-        setLoading(false);
+        setLoadedKey(queryKey);
       });
-  }, [listQuery]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+    return () => { cancelled = true; };
+  }, [listQuery, queryKey]);
 
   useEffect(() => {
     if (pages > 0 && params.page > pages) setPage(pages);
