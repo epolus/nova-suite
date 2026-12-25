@@ -3,7 +3,7 @@
 // Plain-argument services (PoolClient + args). No Request/Response.
 import type { PoolClient } from 'pg';
 import { appendPrefixColumnFilters, paginationMeta, sqlSortDirection } from '../../domain/list-query';
-import { keysetNeighborClauses } from '../../domain/keyset-nav';
+import { currentSortValueSql, keysetNeighborClauses } from '../../domain/keyset-nav';
 import type { ChangeListUser } from './types';
 
 /** Per-column "starts with" filters (cf.column=value) for list/nav queries. */
@@ -115,7 +115,9 @@ export function buildChangeListFilters(
   const whereClause = `WHERE ${conditions.join(' AND ')}`;
   const sortCol = CHANGE_SORT_COLS[String(query.sort_by || '')];
   const sortDir = sqlSortDirection(query.sort_dir);
-  const orderClause = sortCol ? `ORDER BY ${sortCol} ${sortDir}` : 'ORDER BY c.updated_at DESC';
+  const orderSortCol = sortCol || 'c.updated_at';
+  const orderSortDir = sortCol ? sortDir : 'DESC';
+  const orderClause = `ORDER BY ${orderSortCol} ${orderSortDir} NULLS LAST, c.id ${orderSortDir}`;
 
   return { conditions, params, paramIdx: idx, whereClause, orderClause };
 }
@@ -228,23 +230,31 @@ export async function getChangeNav(
   const currentId = String(query.current || '');
   if (!currentId) return { prev_id: null, next_id: null };
 
-  const { params, whereClause, orderClause } = buildChangeListFilters(query, user, {
+  const { params, whereClause } = buildChangeListFilters(query, user, {
     hasChangeRole: opts.hasChangeRole,
     includeAssignmentGroup: false,
   });
-  const sortMatch = /^ORDER BY (.+) (ASC|DESC)$/.exec(orderClause);
-  const sortExpr = sortMatch?.[1] || 'c.updated_at';
-  const sortDir = (sortMatch?.[2] === 'ASC' ? 'ASC' : 'DESC') as 'ASC' | 'DESC';
+  const sortCol = CHANGE_SORT_COLS[String(query.sort_by || '')];
+  const sortExpr = sortCol || 'c.updated_at';
+  const sortDir = (sortCol ? sqlSortDirection(query.sort_dir) : 'DESC') as 'ASC' | 'DESC';
   const current = await client.query(
-    `SELECT ${sortExpr} AS sort_value, c.id
+    `SELECT (${sortExpr} IS NULL) AS sort_is_null, c.id
        ${CHANGE_LIST_FROM}
        ${whereClause} AND c.id = $${params.length + 1}`,
     [...params, currentId],
   );
   if (current.rows.length === 0) return { prev_id: null, next_id: null };
 
-  const clauses = keysetNeighborClauses(sortExpr, 'c.id', sortDir, `$${params.length + 1}`, `$${params.length + 2}`);
-  const neighborParams = [...params, current.rows[0].sort_value, currentId];
+  const idParam = `$${params.length + 1}`;
+  const clauses = keysetNeighborClauses(
+    sortExpr,
+    'c.id',
+    sortDir,
+    currentSortValueSql(sortExpr, CHANGE_LIST_FROM, 'c.id', idParam),
+    idParam,
+    Boolean(current.rows[0].sort_is_null),
+  );
+  const neighborParams = [...params, currentId];
   const [prev, next] = await Promise.all([
     client.query(
       `SELECT c.id ${CHANGE_LIST_FROM} ${whereClause} AND ${clauses.prevWhere} ${clauses.prevOrder} LIMIT 1`,
