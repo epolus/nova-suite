@@ -10,15 +10,14 @@ import { AgentHeaderActions } from './layout/AgentHeaderActions';
 import { AdminSubMenu, CollapsibleNavItem } from './layout/AgentSidebarNav';
 import { summarizeHeaderRoles } from '../utils/headerRoles';
 import {
-  agentNav,
-  catalogDesignerNav,
+  agentNavSections,
   adminSections,
   useFullWidthContent,
   useFillHeightContent,
-  type NavItemDef,
+  type AgentNavSection,
   type AdminSection,
 } from './layout/agentNavConfig';
-import { canAccessImprovements, canViewAlerts, canViewOnCallRota, hasReportingViewRole, isAdminRole } from '../utils/roles';
+import { canAccessImprovements, canViewAlerts, canViewOnCallRota, hasReportingViewRole } from '../utils/roles';
 import { canAccessAdminRoute } from '../utils/adminRouteAccess';
 import { useUserPreferenceState } from '../hooks/useUserPreferenceState';
 import { useTranslations } from 'use-intl';
@@ -67,27 +66,27 @@ export default function Layout() {
   const firstName = appNameParts[0];
   const restName = appNameParts.slice(1).join(' ');
 
-  const isAdmin = isAdminRole(user?.roles);
   const headerRoles = summarizeHeaderRoles(user?.roles);
   const rolesLabel = headerRoles.extra > 0 ? tCommon('userMenu.rolesSummary', { role: headerRoles.primary, count: headerRoles.extra }) : headerRoles.primary;
-  const localizedNav: NavItemDef[] = agentNav
-    .filter((item) => {
-      if (item.to === '/reports') return hasReportingViewRole(user?.roles);
-      if (item.to === '/improvements') return canAccessImprovements(user?.roles);
-      if (item.to === '/alerts') return canViewAlerts(user?.roles);
-      if (item.to === '/on-call') return canViewOnCallRota(user?.roles);
-      return true;
-    })
-    .map((item) => ({
-      to: item.to,
-      icon: item.icon,
-      label: tNavigation(item.labelKey),
-    }));
-  const localizedCatalogDesignerNav: NavItemDef[] = catalogDesignerNav.map((item) => ({
-    to: item.to,
-    icon: item.icon,
-    label: tNavigation(item.labelKey),
-  }));
+  const localizedAgentSections: AgentNavSection[] = agentNavSections
+    .map((section) => ({
+      key: section.key,
+      label: section.labelKey ? tNavigation(section.labelKey) : null,
+      items: section.items
+        .filter((item) => {
+          if (item.to === '/reports') return hasReportingViewRole(user?.roles);
+          if (item.to === '/improvements') return canAccessImprovements(user?.roles);
+          if (item.to === '/alerts') return canViewAlerts(user?.roles);
+          if (item.to === '/on-call') return canViewOnCallRota(user?.roles);
+          return true;
+        })
+        .map((item) => ({
+          to: item.to,
+          icon: item.icon,
+          label: tNavigation(item.labelKey),
+        })),
+    }))
+    .filter((section) => section.items.length > 0);
   const localizedAdminSections: AdminSection[] = adminSections.map((section) => ({
     key: section.key,
     icon: section.icon,
@@ -105,10 +104,6 @@ export default function Layout() {
       items: section.items.filter((item) => canAccessAdminRoute(item.to, user?.roles)),
     }))
     .filter((section) => section.items.length > 0);
-
-  const filteredCatalogDesignerNav = localizedCatalogDesignerNav.filter((item) =>
-    canAccessAdminRoute(item.to, user?.roles),
-  );
 
   const hasAdministrationNav = filteredAdminSections.length > 0;
   const isFullWidthPage = useFullWidthContent(location.pathname);
@@ -227,6 +222,7 @@ export default function Layout() {
       {/* Sidebar */}
       <aside
         id="agent-mobile-nav"
+        data-sidebar-surface=""
         className={`text-white flex-col shrink-0 transition-all duration-200 ${
           mobileNavOpen ? 'flex fixed inset-y-0 left-0 z-40 w-64 md:static' : 'hidden md:flex'
         } ${navCollapsed ? 'md:w-14' : 'md:w-64'}`}
@@ -249,31 +245,35 @@ export default function Layout() {
         </div>
 
         <nav className={`flex-1 py-2 space-y-1 overflow-y-auto ${navCollapsed ? 'px-2' : 'px-3'}`}>
-          {localizedNav.map((item) => (
-            <CollapsibleNavItem
-              key={item.to}
-              item={item}
-              collapsed={navCollapsed}
-              currentPath={location.pathname}
-              badge={item.to === '/my-todo' ? todoCount : undefined}
-            />
-          ))}
-
-          {/* Catalog Designer section (only when NOT admin, since admin already shows these) */}
-          {filteredCatalogDesignerNav.length > 0 && !isAdmin && (
-            <>
-              {!navCollapsed && (
+          {localizedAgentSections.map((section, index) => (
+            <div key={section.key}>
+              {navCollapsed && index > 0 && (
+                <div className="mx-2 my-1.5 border-t border-white/10" aria-hidden="true" />
+              )}
+              {!navCollapsed && section.label && (
                 <div className="pt-4 pb-1 px-3">
-                  <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">{tNavigation('agent.catalogDesigner')}</p>
+                  <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">{section.label}</p>
                 </div>
               )}
-              {filteredCatalogDesignerNav.map((item) => <CollapsibleNavItem key={item.to} item={item} collapsed={navCollapsed} />)}
-            </>
-          )}
+              <div className="space-y-1">
+                {section.items.map((item) => (
+                  <CollapsibleNavItem
+                    key={item.to}
+                    item={item}
+                    collapsed={navCollapsed}
+                    currentPath={location.pathname}
+                    badge={item.to === '/my-todo' ? todoCount : undefined}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
 
           {hasAdministrationNav && (
             <>
-              {!navCollapsed && (
+              {navCollapsed ? (
+                <div className="mx-2 my-1.5 border-t border-white/10" aria-hidden="true" />
+              ) : (
                 <div className="pt-5 pb-1 px-3">
                   <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">{tNavigation('adminSections.administration')}</p>
                 </div>

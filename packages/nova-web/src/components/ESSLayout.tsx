@@ -93,11 +93,11 @@ export default function ESSLayout() {
   const navLinks: EssNavLink[] = [
     { to: '/ess', label: tNavigation('ess.home'), end: true },
     { to: '/catalog', label: tNavigation('ess.catalog') },
+    { to: '/knowledge', label: tNavigation('ess.knowledge') },
     { to: '/requests', label: tNavigation('ess.myRequests') },
     { to: '/incidents', label: tNavigation('ess.myIncidents') },
+    { to: '/ess/approvals', label: tNavigation('ess.approvals'), badge: pendingApprovals > 0 ? pendingApprovals : undefined },
     { to: '/cmdb', label: tNavigation('ess.cmdb') },
-    { to: '/knowledge', label: tNavigation('ess.knowledge') },
-    ...(pendingApprovals > 0 ? [{ to: '/ess/approvals', label: tNavigation('ess.approvals'), badge: pendingApprovals }] : []),
   ];
 
   return (

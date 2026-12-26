@@ -7,11 +7,15 @@ export type IconName =
   | 'users'
   | 'users_plus'
   | 'incident'
+  | 'phone'
   | 'alert'
   | 'major_incident'
   | 'change'
+  | 'change_tasks'
   | 'problem'
   | 'knowledge'
+  | 'known_errors'
+  | 'improvements'
   | 'ci'
   | 'catalog'
   | 'request'
@@ -27,8 +31,10 @@ export type IconName =
   | 'roles'
   | 'classes'
   | 'sla'
+  | 'automation'
   | 'workflow'
   | 'settings'
+  | 'settings_ai'
   | 'theme'
   | 'import'
   | 'service_item'
@@ -65,7 +71,7 @@ export type NavItemDef = {
 
 /**
  * Quick-nav destinations for Ctrl+K. Keep in sync with
- * `layout/agentNavConfig.ts` (agentNav + adminSections).
+ * `layout/agentNavConfig.ts` (agentNavSections + adminSections).
  * Access is filtered in GlobalSearch (same rules as the sidebar).
  */
 export const NAV_ITEM_DEFS: NavItemDef[] = [
@@ -73,25 +79,25 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   { id: 'dashboard', path: '/', icon: 'home' },
   { id: 'myTodo', path: '/my-todo', icon: 'check' },
   { id: 'workbench', path: '/workbench', icon: 'workbench' },
-  { id: 'serviceHealth', path: '/service-health', icon: 'status' },
   { id: 'myGroups', path: '/my-groups', icon: 'users' },
+  { id: 'incidents', path: '/incidents', icon: 'incident' },
+  { id: 'majorIncidents', path: '/major-incidents', icon: 'major_incident' },
+  { id: 'alerts', path: '/alerts', icon: 'alert' },
+  { id: 'onCall', path: '/on-call', icon: 'phone' },
+  { id: 'serviceHealth', path: '/service-health', icon: 'status' },
   { id: 'catalog', path: '/catalog', icon: 'catalog' },
-  { id: 'knowledge', path: '/knowledge', icon: 'knowledge' },
   { id: 'requests', path: '/requests', icon: 'request' },
   { id: 'requestTasks', path: '/request-tasks', icon: 'request_tasks' },
-  { id: 'incidents', path: '/incidents', icon: 'incident' },
-  { id: 'alerts', path: '/alerts', icon: 'alert' },
-  { id: 'onCall', path: '/on-call', icon: 'users' },
-  { id: 'majorIncidents', path: '/major-incidents', icon: 'major_incident' },
-  { id: 'problems', path: '/problems', icon: 'problem' },
-  { id: 'knownErrors', path: '/known-errors', icon: 'knowledge' },
+  { id: 'knowledge', path: '/knowledge', icon: 'knowledge' },
   { id: 'changes', path: '/changes', icon: 'change' },
-  { id: 'changeTasks', path: '/change-tasks', icon: 'request_tasks' },
-  { id: 'improvements', path: '/improvements', icon: 'check' },
-  { id: 'assets', path: '/assets', icon: 'assets' },
+  { id: 'changeTasks', path: '/change-tasks', icon: 'change_tasks' },
   { id: 'releases', path: '/releases', icon: 'releases' },
-  { id: 'reports', path: '/reports', icon: 'reports' },
+  { id: 'problems', path: '/problems', icon: 'problem' },
+  { id: 'knownErrors', path: '/known-errors', icon: 'known_errors' },
+  { id: 'improvements', path: '/improvements', icon: 'improvements' },
+  { id: 'assets', path: '/assets', icon: 'assets' },
   { id: 'cmdb', path: '/cmdb', icon: 'ci' },
+  { id: 'reports', path: '/reports', icon: 'reports' },
   // Admin · Organization
   { id: 'adminUsers', path: '/admin/users', icon: 'users_plus', adminOnly: true },
   { id: 'adminDepartments', path: '/admin/departments', icon: 'department', adminOnly: true },
@@ -106,23 +112,26 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   { id: 'adminServiceItems', path: '/admin/service-items', icon: 'service_item', adminOnly: true },
   { id: 'adminFulfillmentModels', path: '/admin/fulfillment-models', icon: 'service_item', adminOnly: true },
   { id: 'adminCatalogTasks', path: '/admin/catalog-tasks', icon: 'request_tasks', adminOnly: true },
-  // Admin · Process & Automation
-  { id: 'adminProcesses', path: '/admin/processes', icon: 'processes', adminOnly: true },
+  // Admin · Operations and SLA
   { id: 'adminIncidentClassification', path: '/admin/incident-classification', icon: 'incident', adminOnly: true },
   { id: 'adminIncidentOperations', path: '/admin/incident-operations', icon: 'incident', adminOnly: true },
   { id: 'adminCustomFields', path: '/admin/custom-fields', icon: 'settings', adminOnly: true },
+  { id: 'adminChecklists', path: '/admin/checklists', icon: 'settings', adminOnly: true },
   { id: 'adminSlaConfig', path: '/admin/sla-config', icon: 'sla', adminOnly: true },
   { id: 'adminBusinessCalendars', path: '/admin/business-calendars', icon: 'sla', adminOnly: true },
-  { id: 'adminNotificationConfig', path: '/admin/notification-config', icon: 'notifications', adminOnly: true },
-  { id: 'adminAlertDefinitions', path: '/admin/alert-definitions', icon: 'notifications', adminOnly: true },
+  // Admin · Automation and Communications
+  { id: 'adminNotificationConfig', path: '/admin/notification-config', icon: 'automation', adminOnly: true },
   { id: 'adminInboundEmail', path: '/admin/inbound-email', icon: 'mailbox', adminOnly: true },
   { id: 'adminEmailTemplates', path: '/admin/email-templates', icon: 'mailbox', adminOnly: true },
-  { id: 'adminChecklists', path: '/admin/checklists', icon: 'settings', adminOnly: true },
   { id: 'adminNotificationDeliveries', path: '/admin/notification-deliveries', icon: 'notification_deliveries', adminOnly: true },
-  { id: 'adminChangeManagement', path: '/admin/change-management', icon: 'change', adminOnly: true },
-  { id: 'adminKnowledgeWorkflows', path: '/admin/knowledge-workflows', icon: 'knowledge', adminOnly: true },
+  { id: 'adminAlertDefinitions', path: '/admin/alert-definitions', icon: 'notifications', adminOnly: true },
+  // Admin · Automation
+  { id: 'adminProcesses', path: '/admin/processes', icon: 'processes', adminOnly: true },
   { id: 'adminWorkflows', path: '/admin/workflows', icon: 'workflow', adminOnly: true },
   { id: 'adminWorkflowEditor', path: '/admin/workflows/editor', icon: 'workflow', adminOnly: true },
+  // Admin · Change and knowledge
+  { id: 'adminChangeManagement', path: '/admin/change-management', icon: 'change', adminOnly: true },
+  { id: 'adminKnowledgeWorkflows', path: '/admin/knowledge-workflows', icon: 'knowledge', adminOnly: true },
   // Admin · CMDB
   { id: 'adminCiClasses', path: '/admin/ci-classes', icon: 'classes', adminOnly: true },
   // Admin · Data & Integration
@@ -135,7 +144,7 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   // Admin · System
   { id: 'adminSystemStatus', path: '/admin/system-status', icon: 'status', adminOnly: true },
   { id: 'adminTheming', path: '/admin/theming', icon: 'theme', adminOnly: true },
-  { id: 'adminAiSettings', path: '/admin/ai-settings', icon: 'settings', adminOnly: true },
+  { id: 'adminAiSettings', path: '/admin/ai-settings', icon: 'settings_ai', adminOnly: true },
 ];
 
 export const COMMAND_NAMES = ['inc', 'chg', 'prb', 'kb', 'ci', 'cat', 'help'] as const;

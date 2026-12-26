@@ -1,14 +1,20 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, it } from 'vitest';
-import { adminSections, agentNav } from './layout/agentNavConfig';
+import { adminSections, agentNav, agentNavSections } from './layout/agentNavConfig';
 import { NAV_ITEM_DEFS } from './globalSearchConfig';
 
 describe('NAV_ITEM_DEFS sidebar parity', () => {
   const searchPaths = new Set(NAV_ITEM_DEFS.map((item) => item.path));
 
   it('includes every agent sidebar destination', () => {
-    const missing = agentNav.map((item) => item.to).filter((path) => !searchPaths.has(path));
+    const missing = agentNavSections.flatMap((section) => section.items.map((item) => item.to)).filter((path) => !searchPaths.has(path));
     expect(missing).toEqual([]);
+  });
+
+  it('flattens agentNavSections into agentNav', () => {
+    expect(agentNav.map((item) => item.to)).toEqual(
+      agentNavSections.flatMap((section) => section.items.map((item) => item.to)),
+    );
   });
 
   it('includes every admin sidebar destination', () => {
