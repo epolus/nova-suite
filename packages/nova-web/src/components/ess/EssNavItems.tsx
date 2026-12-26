@@ -40,7 +40,7 @@ export default function EssNavItems({
           }
         >
           {label}
-          {badge && badge > 0 && (
+          {!!badge && badge > 0 && (
             <span
               className="min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold text-white rounded-full"
               style={{ backgroundColor: 'var(--color-primary)' }}

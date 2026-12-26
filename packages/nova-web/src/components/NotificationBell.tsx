@@ -143,7 +143,7 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-9 w-80 rounded-lg shadow-xl border border-white/10 z-50 flex flex-col overflow-hidden" style={{ backgroundColor: 'var(--color-sidebar-bg)' }}>
+        <div data-sidebar-surface="" className="absolute right-0 top-9 w-80 rounded-lg shadow-xl border border-white/10 z-50 flex flex-col overflow-hidden" style={{ backgroundColor: 'var(--color-sidebar-bg)' }}>
           <div className="flex items-center justify-between px-3 py-2 border-b border-white/10">
             <span className="text-sm font-semibold text-white">{t('title')}</span>
             {items.some((n) => !n.is_read) && (

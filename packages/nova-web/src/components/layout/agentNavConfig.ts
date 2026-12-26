@@ -5,38 +5,83 @@ export type NavItemDef = { to: string; label: string; icon: IconName };
 export type RawNavItemDef = { to: string; labelKey: string; icon: IconName };
 export type AdminSection = { key: string; label: string; icon: IconName; items: NavItemDef[] };
 export type RawAdminSection = { key: string; labelKey: string; icon: IconName; items: RawNavItemDef[] };
+export type AgentNavSection = { key: string; label: string | null; items: NavItemDef[] };
+export type RawAgentNavSection = { key: string; labelKey: string | null; items: RawNavItemDef[] };
 
-export const agentNav: RawNavItemDef[] = [
-  { to: '/', labelKey: 'agent.dashboard', icon: 'home' },
-  { to: '/my-todo', labelKey: 'agent.myTodo', icon: 'check' },
-  { to: '/workbench', labelKey: 'agent.workbench', icon: 'workbench' },
-  { to: '/service-health', labelKey: 'agent.serviceHealth', icon: 'status' },
-  { to: '/my-groups', labelKey: 'agent.myGroups', icon: 'users' },
-  { to: '/catalog', labelKey: 'agent.catalog', icon: 'catalog' },
-  { to: '/knowledge', labelKey: 'agent.knowledge', icon: 'knowledge' },
-  { to: '/requests', labelKey: 'agent.requests', icon: 'request' },
-  { to: '/request-tasks', labelKey: 'agent.requestTasks', icon: 'request_tasks' },
-  { to: '/incidents', labelKey: 'agent.incidents', icon: 'incident' },
-  { to: '/alerts', labelKey: 'agent.alerts', icon: 'alert' },
-  { to: '/on-call', labelKey: 'agent.onCall', icon: 'users' },
-  { to: '/major-incidents', labelKey: 'agent.majorIncidents', icon: 'major_incident' },
-  { to: '/problems', labelKey: 'agent.problems', icon: 'problem' },
-  { to: '/known-errors', labelKey: 'agent.knownErrors', icon: 'knowledge' },
-  { to: '/changes', labelKey: 'agent.changes', icon: 'change' },
-  { to: '/change-tasks', labelKey: 'agent.changeTasks', icon: 'request_tasks' },
-  { to: '/improvements', labelKey: 'agent.improvements', icon: 'check' },
-  { to: '/assets', labelKey: 'agent.assets', icon: 'assets' },
-  { to: '/releases', labelKey: 'agent.releases', icon: 'releases' },
-  { to: '/reports', labelKey: 'agent.reports', icon: 'reports' },
-  { to: '/cmdb', labelKey: 'agent.cmdb', icon: 'ci' },
+export const agentNavSections: RawAgentNavSection[] = [
+  {
+    key: 'home',
+    labelKey: null,
+    items: [
+      { to: '/', labelKey: 'agent.dashboard', icon: 'home' },
+    ],
+  },
+  {
+    key: 'myWork',
+    labelKey: 'agentSections.myWork',
+    items: [
+      { to: '/my-todo', labelKey: 'agent.myTodo', icon: 'check' },
+      { to: '/workbench', labelKey: 'agent.workbench', icon: 'workbench' },
+      { to: '/my-groups', labelKey: 'agent.myGroups', icon: 'users' },
+    ],
+  },
+  {
+    key: 'operations',
+    labelKey: 'agentSections.operations',
+    items: [
+      { to: '/incidents', labelKey: 'agent.incidents', icon: 'incident' },
+      { to: '/major-incidents', labelKey: 'agent.majorIncidents', icon: 'major_incident' },
+      { to: '/alerts', labelKey: 'agent.alerts', icon: 'alert' },
+      { to: '/on-call', labelKey: 'agent.onCall', icon: 'phone' },
+      { to: '/service-health', labelKey: 'agent.serviceHealth', icon: 'status' },
+    ],
+  },
+  { 
+    key: 'serviceCatalog',
+    labelKey: 'agentSections.serviceCatalog',
+    items: [
+      { to: '/catalog', labelKey: 'agent.catalog', icon: 'catalog' },
+      { to: '/requests', labelKey: 'agent.requests', icon: 'request' },
+      { to: '/request-tasks', labelKey: 'agent.requestTasks', icon: 'request_tasks' },
+    ],
+  },
+  {
+    key: 'knowledge',
+    labelKey: 'agentSections.knowledge',
+    items: [
+      { to: '/knowledge', labelKey: 'agent.knowledge', icon: 'knowledge' },
+      { to: '/known-errors', labelKey: 'agent.knownErrors', icon: 'known_errors' },
+      { to: '/improvements', labelKey: 'agent.improvements', icon: 'improvements' },
+    ],
+  },
+  {
+    key: 'changeAndProblem',
+    labelKey: 'agentSections.changeAndProblem',
+    items: [
+      { to: '/changes', labelKey: 'agent.changes', icon: 'change' },
+      { to: '/change-tasks', labelKey: 'agent.changeTasks', icon: 'change_tasks' },
+      { to: '/releases', labelKey: 'agent.releases', icon: 'releases' },
+      { to: '/problems', labelKey: 'agent.problems', icon: 'problem' },
+    ],
+  },
+  {
+    key: 'assetsAndCmdb',
+    labelKey: 'agentSections.assetsAndCmdb',
+    items: [
+      { to: '/assets', labelKey: 'agent.assets', icon: 'assets' },
+      { to: '/cmdb', labelKey: 'agent.cmdb', icon: 'ci' },
+    ],
+  },
+  {
+    key: 'reports',
+    labelKey: 'agentSections.reports',
+    items: [
+      { to: '/reports', labelKey: 'agent.reports', icon: 'reports' },
+    ],
+  },
 ];
 
-export const catalogDesignerNav: RawNavItemDef[] = [
-  { to: '/admin/categories', labelKey: 'admin.categories', icon: 'catalog' },
-  { to: '/admin/service-items', labelKey: 'admin.serviceItems', icon: 'service_item' },
-  { to: '/admin/fulfillment-models', labelKey: 'admin.fulfillmentModels', icon: 'service_item' },
-  { to: '/admin/catalog-tasks', labelKey: 'admin.catalogTasks', icon: 'request_tasks' },
-];
+export const agentNav: RawNavItemDef[] = agentNavSections.flatMap((section) => section.items);
 
 export function isWorkflowEditorPath(pathname: string): boolean {
   return pathname === '/admin/workflows/editor' || pathname.startsWith('/admin/workflows/editor/')
@@ -127,26 +172,40 @@ export const adminSections: RawAdminSection[] = [
     ],
   },
   {
-    key: 'process',
-    labelKey: 'adminSections.processAutomation',
-    icon: 'settings',
+    key: 'operationsAndSla',
+    labelKey: 'adminSections.operationsAndSla',
+    icon: 'incident',
     items: [
-      { to: '/admin/processes', labelKey: 'admin.processes', icon: 'processes' },
       { to: '/admin/incident-classification', labelKey: 'admin.incidentClassification', icon: 'incident' },
       { to: '/admin/incident-operations', labelKey: 'admin.incidentOperations', icon: 'incident' },
+      { to: '/admin/alert-definitions', labelKey: 'admin.alertDefinitions', icon: 'notifications' },
       { to: '/admin/custom-fields', labelKey: 'admin.customFields', icon: 'settings' },
+      { to: '/admin/checklists', labelKey: 'admin.checklists', icon: 'checklist' },
       { to: '/admin/sla-config', labelKey: 'admin.slaConfiguration', icon: 'sla' },
       { to: '/admin/business-calendars', labelKey: 'admin.businessCalendars', icon: 'sla' },
+    ],
+  },
+  {
+    key: 'automationAndcommunications',
+    labelKey: 'adminSections.automationAndcommunications',
+    icon: 'automation',
+    items: [
+      { to: '/admin/processes', labelKey: 'admin.processes', icon: 'processes' },
       { to: '/admin/notification-config', labelKey: 'admin.notificationWorkflows', icon: 'notifications' },
-      { to: '/admin/alert-definitions', labelKey: 'admin.alertDefinitions', icon: 'notifications' },
       { to: '/admin/inbound-email', labelKey: 'admin.inboundEmail', icon: 'mailbox_incoming' },
       { to: '/admin/email-templates', labelKey: 'admin.emailTemplates', icon: 'mailbox' },
-      { to: '/admin/checklists', labelKey: 'admin.checklists', icon: 'checklist' },
       { to: '/admin/notification-deliveries', labelKey: 'admin.notificationDeliveries', icon: 'notification_deliveries' },
-      { to: '/admin/change-management', labelKey: 'admin.changeManagement', icon: 'change' },
-      { to: '/admin/knowledge-workflows', labelKey: 'admin.knowledgeWorkflows', icon: 'knowledge' },
       { to: '/admin/workflows', labelKey: 'admin.workflows', icon: 'workflow' },
       { to: '/admin/workflows/editor', labelKey: 'admin.workflowEditor', icon: 'workflow' },
+    ],
+  },
+  {
+    key: 'changeKnowledge',
+    labelKey: 'adminSections.changeAndKnowledge',
+    icon: 'change',
+    items: [
+      { to: '/admin/change-management', labelKey: 'admin.changeManagement', icon: 'change' },
+      { to: '/admin/knowledge-workflows', labelKey: 'admin.knowledgeWorkflows', icon: 'knowledge' },
     ],
   },
   {
@@ -177,7 +236,7 @@ export const adminSections: RawAdminSection[] = [
     items: [
       { to: '/admin/system-status', labelKey: 'admin.status', icon: 'status' },
       { to: '/admin/theming', labelKey: 'admin.theming', icon: 'theme' },
-      { to: '/admin/ai-settings', labelKey: 'admin.aiSettings', icon: 'settings' },
+      { to: '/admin/ai-settings', labelKey: 'admin.aiSettings', icon: 'settings_ai' },
     ],
   },
 ];

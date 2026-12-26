@@ -368,6 +368,16 @@
       "changeTasks": "Attività di change",
       "serviceHealth": "Salute dei servizi"
     },
+    "agentSections": {
+      "myWork": "Il mio lavoro",
+      "operations": "Operazioni",
+      "serviceDesk": "Service desk",
+      "serviceCatalog": "Catalogo dei servizi",
+      "knowledge": "Conoscenza",
+      "changeAndProblem": "Change e problem",
+      "assetsAndCmdb": "Asset e CMDB",
+      "reports": "Report"
+    },
     "ess": {
       "home": "Home",
       "catalog": "Catalogo",
@@ -385,6 +395,9 @@
       "organization": "Organizzazione",
       "serviceCatalog": "Catalogo dei servizi",
       "processAutomation": "Processo e automazione",
+      "operationsAndSla": "Operations and SLA",
+      "automationAndcommunications": "Automazione e comunicazioni",
+      "changeAndKnowledge": "Change e conoscenza",
       "cmdb": "CMDB",
       "dataIntegration": "Dati e integrazione",
       "system": "Sistema"
@@ -695,6 +708,7 @@
       "searchProblem": "Search problem...",
       "assignment": "Assignment",
       "serviceDesk": "Service Desk",
+      "operations": "Operations",
       "contactInfoPlaceholder": "Phone, desk location, preferred contact method...",
       "briefSummary": "Brief summary of the issue",
       "creating": "Creating...",

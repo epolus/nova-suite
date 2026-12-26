@@ -368,6 +368,16 @@
       "catalogDesigner": "Catalog Designer",
       "changeTasks": "Change Tasks"
     },
+    "agentSections": {
+      "myWork": "My work",
+      "operations": "Operations",
+      "serviceDesk": "Service desk",
+      "serviceCatalog": "Service Catalog",
+      "knowledge": "Knowledge",
+      "changeAndProblem": "Change and problem",
+      "assetsAndCmdb": "Assets and CMDB",
+      "reports": "Reports"
+    },
     "ess": {
       "home": "Home",
       "catalog": "Catalog",
@@ -385,6 +395,9 @@
       "organization": "Organization",
       "serviceCatalog": "Service Catalog",
       "processAutomation": "Process & Automation",
+      "operationsAndSla": "Operations and SLA",
+      "automationAndcommunications": "Automation and Communications",
+      "changeAndKnowledge": "Change and knowledge",
       "cmdb": "CMDB",
       "dataIntegration": "Data & Integration",
       "system": "System"
@@ -695,6 +708,7 @@
       "searchProblem": "Search problem...",
       "assignment": "Assignment",
       "serviceDesk": "Service Desk",
+      "operations": "Operations",
       "contactInfoPlaceholder": "Phone, desk location, preferred contact method...",
       "briefSummary": "Brief summary of the issue",
       "creating": "Creating...",
