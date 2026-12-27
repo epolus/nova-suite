@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import type { Dispatch, SetStateAction } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import type {
   Change,
   ChangeRiskQuestion,
@@ -15,6 +15,7 @@ import UserDateTimeInput from '../../components/UserDateTimeInput';
 import { useFieldLabel } from '@/i18n/hooks';
 import { useTranslations } from 'use-intl';
 import type { ChangeFormState } from './changeFormState';
+import { ChangeScheduleCalendarDialog } from './ChangeScheduleCalendarDialog';
 
 export function ChangeAssessmentForm({
   form,
@@ -59,19 +60,31 @@ export function ChangeAssessmentForm({
   const tStates = useTranslations('common.states');
   const fieldLabel = useFieldLabel();
   const customMode = isNew ? 'create' : 'all';
+  const [schedulePicker, setSchedulePicker] = useState<'start' | 'end' | null>(null);
 
   return (
+    <>
     <div className="grid gap-6 grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)]">
       {/* Left pane */}
       <div className="space-y-6">
         <Card>
-          <h3 className="font-semibold text-gray-900 mb-4">{tChanges('scheduling')}</h3>
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h3 className="font-semibold text-gray-900">{tChanges('scheduling')}</h3>
+            <button
+              type="button"
+              onClick={() => setSchedulePicker('start')}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              {tChanges('openChangeCalendar')}
+            </button>
+          </div>
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{tChanges('scheduledStart')}</label>
               <UserDateTimeInput
                 value={form.scheduled_start}
                 onChange={(v) => setForm((p) => ({ ...p, scheduled_start: v }))}
+                onOpen={() => setSchedulePicker('start')}
                 className={inputCls}
               />
             </div>
@@ -80,6 +93,7 @@ export function ChangeAssessmentForm({
               <UserDateTimeInput
                 value={form.scheduled_end}
                 onChange={(v) => setForm((p) => ({ ...p, scheduled_end: v }))}
+                onOpen={() => setSchedulePicker('end')}
                 className={inputCls}
               />
             </div>
@@ -284,5 +298,17 @@ export function ChangeAssessmentForm({
         </Card>
       </div>
     </div>
+    <ChangeScheduleCalendarDialog
+      open={schedulePicker !== null}
+      field={schedulePicker || 'start'}
+      scheduledStart={form.scheduled_start}
+      scheduledEnd={form.scheduled_end}
+      currentChangeId={change?.id}
+      onOpenChange={(open) => { if (!open) setSchedulePicker(null); }}
+      onApply={({ scheduled_start, scheduled_end }) => {
+        setForm((p) => ({ ...p, scheduled_start, scheduled_end }));
+      }}
+    />
+    </>
   );
 }
