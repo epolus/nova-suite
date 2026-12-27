@@ -347,8 +347,7 @@ export function AppIcon({ name, className }: { name: IconName; className?: strin
     case 'notification_deliveries':
       return (
         <Icon className={className}>
-          <path {...path} d="M4 6h16v12H4z" />
-          <path {...path} d="M4 7l8 6 8-6" />
+          <path {...path} d="M4 6h16v12H4zM4 7l8 6 8-6" />
         </Icon>
       );
     case 'data_sources':
@@ -375,11 +374,7 @@ export function AppIcon({ name, className }: { name: IconName; className?: strin
         </Icon>
       );
     case 'status':
-      return (
-        <Icon className={className}>
-          <path {...path} d="M22 12h-4l-3 9L9 3l-3 9H2" />
-        </Icon>
-      );
+      return <Icon className={className}><path {...path} d="M22 12h-4l-3 9L9 3l-3 9H2" /></Icon>;
     case 'help':
       return (
         <Icon className={className}>
@@ -398,10 +393,6 @@ export function AppIcon({ name, className }: { name: IconName; className?: strin
         </Icon>
       );
     default:
-      return (
-        <Icon className={className}>
-          <rect x="5" y="4" width="14" height="16" rx="2" />
-        </Icon>
-      );
+      return <Icon className={className}><rect x="5" y="4" width="14" height="16" rx="2" /></Icon>;
   }
 }
