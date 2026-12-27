@@ -11,9 +11,10 @@ interface Props {
   id?: string;
   name?: string;
   ariaLabel?: string;
+  onOpen?: () => void;
 }
 
-export default function UserDateTimeInput({ value, onChange, className, id, name, ariaLabel }: Props) {
+export default function UserDateTimeInput({ value, onChange, className, id, name, ariaLabel, onOpen }: Props) {
   const t = useTranslations('components.userDateTimeInput');
   const field = useFieldControl(name, id);
   const pickerId = `${field.id}-picker`;
@@ -21,6 +22,10 @@ export default function UserDateTimeInput({ value, onChange, className, id, name
   const display = value ? formatDateTime(value) : '';
 
   const openPicker = () => {
+    if (onOpen) {
+      onOpen();
+      return;
+    }
     const input = nativePickerRef.current;
     if (!input) return;
     const anyInput = input as HTMLInputElement & { showPicker?: () => void };
@@ -53,17 +58,19 @@ export default function UserDateTimeInput({ value, onChange, className, id, name
       >
         📅
       </button>
-      <input
-        ref={nativePickerRef}
-        id={pickerId}
-        name={`${field.name}-picker`}
-        type="datetime-local"
-        value={value || ''}
-        onChange={(e) => onChange(e.target.value || '')}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-      />
+      {!onOpen && (
+        <input
+          ref={nativePickerRef}
+          id={pickerId}
+          name={`${field.name}-picker`}
+          type="datetime-local"
+          value={value || ''}
+          onChange={(e) => onChange(e.target.value || '')}
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+        />
+      )}
     </div>
   );
 }

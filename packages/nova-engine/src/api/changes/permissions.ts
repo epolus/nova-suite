@@ -22,6 +22,17 @@ type ChangePermissionRow = {
   assignment_group_id?: string | null;
 };
 
+/** Approval decisions belong to the assigned approver, or to the approver group when no user is named. */
+export function canDecideChangeApproval(
+  actor: { id: string; isAdmin: boolean },
+  approval: { approver_user_id?: string | null; approver_group_id?: string | null },
+  isGroupMember: boolean,
+): boolean {
+  if (actor.isAdmin) return true;
+  if (approval.approver_user_id) return approval.approver_user_id === actor.id;
+  return Boolean(approval.approver_group_id) && isGroupMember;
+}
+
 export async function canWorkOnChange(
   client: PoolClient,
   actor: ChangeActor,

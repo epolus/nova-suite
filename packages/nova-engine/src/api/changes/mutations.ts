@@ -12,7 +12,8 @@ import {
   writeChangeAuditDiff,
   writeChangeStateJournal,
 } from '../../domain/change-collaboration';
-import { canWorkOnChange, isChangeEnabledGroup } from './permissions';
+import { isUserMemberOfAssignmentGroup } from '../../domain/assignment-groups';
+import { canDecideChangeApproval, canWorkOnChange, isChangeEnabledGroup } from './permissions';
 import { refreshChangeConflicts } from './conflicts';
 import { computeAllowedChangeActions, refreshStandardChangeOutcome, resolveCancelledChangeStage } from './workflow';
 import {
@@ -117,7 +118,20 @@ export async function getChange(
       [changeId],
     ),
   ]);
-  const pendingApprovals = approvals.rows.filter((a: { status: string }) => a.status === 'pending').length;
+  const approvalRows = await Promise.all(approvals.rows.map(async (approval: {
+    status: string;
+    approver_user_id?: string | null;
+    approver_group_id?: string | null;
+  }) => {
+    const isGroupMember = !approval.approver_user_id && approval.approver_group_id
+      ? await isUserMemberOfAssignmentGroup(client, approval.approver_group_id, actor.id)
+      : false;
+    return {
+      ...approval,
+      can_decide: approval.status === 'pending' && canDecideChangeApproval(actor, approval, isGroupMember),
+    };
+  }));
+  const pendingApprovals = approvalRows.filter((a) => a.status === 'pending').length;
   const allowedActions = await filterActionsByOpenTasks(
     client,
     changeId,
@@ -131,7 +145,7 @@ export async function getChange(
     ...change,
     stage,
     affected_cis: cis.rows,
-    approvals: approvals.rows,
+    approvals: approvalRows,
     conflicts: conflicts.rows,
     allowed_actions: allowedActions,
     custom_fields,

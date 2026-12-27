@@ -7,6 +7,8 @@ import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
 import UserDateTimeInput from '../../components/UserDateTimeInput';
 import { formatDateTime } from '../../utils/dateTime';
+import { defaultActiveChangeTypeId } from '../changes/changeTypeOptions';
+import { ChangeTypesAdminCard } from './ChangeTypesAdminCard';
 
 export default function ChangeAdminPage() {
   const tPage = useTranslations('pages.admin.changeAdmin');
@@ -17,7 +19,6 @@ export default function ChangeAdminPage() {
   const [blackouts, setBlackouts] = useState<ChangeBlackout[]>([]);
   const [riskQuestions, setRiskQuestions] = useState<ChangeRiskQuestion[]>([]);
   const [loadError, setLoadError] = useState('');
-  const [newType, setNewType] = useState({ name: 'normal', description: '', requires_cab_approval: true, requires_manager_approval: true, auto_approve: false });
   const [newTemplate, setNewTemplate] = useState({ change_type_id: '', name: '', category: '', implementation_plan_template: '', backout_plan_template: '', test_plan_template: '' });
   const [newMeeting, setNewMeeting] = useState({ title: '', scheduled_at: '' });
   const [newBlackout, setNewBlackout] = useState({ name: '', start_date: '', end_date: '', reason: '' });
@@ -43,7 +44,13 @@ export default function ChangeAdminPage() {
         setBlackouts(b.blackouts);
         setRiskQuestions(q.questions);
         setGroups(g.assignment_groups);
-        setNewTemplate((p) => ({ ...p, change_type_id: p.change_type_id || typesRes.change_types[0]?.id || '' }));
+        setNewTemplate((p) => {
+          const stillActive = typesRes.change_types.some((typeItem) => typeItem.id === p.change_type_id && typeItem.is_active);
+          return {
+            ...p,
+            change_type_id: stillActive ? p.change_type_id : defaultActiveChangeTypeId(typesRes.change_types),
+          };
+        });
       })
       .catch((err: unknown) => {
         setLoadError(err instanceof Error ? err.message : tPage('loadFailed'));
@@ -84,31 +91,7 @@ export default function ChangeAdminPage() {
         </Card>
       )}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-900 mb-3">{tPage('changeTypes')}</h3>
-          <div className="space-y-2 mb-4">
-            {types.map((typeItem) => (
-              <div key={typeItem.id} className="p-2 border rounded-lg">
-                <p className="text-sm font-medium">{typeItem.name}</p>
-                <p className="text-xs text-gray-500">{typeItem.description || tPage('noDescription')}</p>
-                <label className="text-xs flex items-center gap-2 mt-1">
-                  <input type="checkbox" checked={typeItem.is_active} onChange={(e) => changes.updateType(typeItem.id, { is_active: e.target.checked }).then(load)} />
-                  {tPage('active')}
-                </label>
-              </div>
-            ))}
-          </div>
-          <div className="space-y-2">
-            <input value={newType.name} onChange={(e) => setNewType((p) => ({ ...p, name: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder={tPage('typeNamePlaceholder')} />
-            <input value={newType.description} onChange={(e) => setNewType((p) => ({ ...p, description: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder={tPage('descriptionPlaceholder')} />
-            <div className="flex items-center gap-3 text-xs">
-              <label className="flex items-center gap-1"><input type="checkbox" checked={newType.requires_cab_approval} onChange={(e) => setNewType((p) => ({ ...p, requires_cab_approval: e.target.checked }))} /> {tPage('cab')}</label>
-              <label className="flex items-center gap-1"><input type="checkbox" checked={newType.requires_manager_approval} onChange={(e) => setNewType((p) => ({ ...p, requires_manager_approval: e.target.checked }))} /> {tPage('manager')}</label>
-              <label className="flex items-center gap-1"><input type="checkbox" checked={newType.auto_approve} onChange={(e) => setNewType((p) => ({ ...p, auto_approve: e.target.checked }))} /> {tPage('autoApprove')}</label>
-            </div>
-            <button onClick={() => changes.createType(newType).then(() => { setNewType({ name: 'normal', description: '', requires_cab_approval: true, requires_manager_approval: true, auto_approve: false }); load(); })} className="px-3 py-2 bg-primary text-primary-foreground rounded-lg text-sm">{tPage('addType')}</button>
-          </div>
-        </Card>
+        <ChangeTypesAdminCard types={types} onChanged={load} />
 
         <Card>
           <h3 className="text-sm font-semibold text-gray-900 mb-3">{tPage('standardTemplates')}</h3>
@@ -228,7 +211,7 @@ export default function ChangeAdminPage() {
           </div>
           <div className="space-y-2">
             <select value={newTemplate.change_type_id} onChange={(e) => setNewTemplate((p) => ({ ...p, change_type_id: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm bg-white">
-              {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {types.filter((t) => t.is_active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
             <input value={newTemplate.name} onChange={(e) => setNewTemplate((p) => ({ ...p, name: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder={tPage('templateNamePlaceholder')} />
             <input value={newTemplate.category} onChange={(e) => setNewTemplate((p) => ({ ...p, category: e.target.value }))} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder={tPage('categoryPlaceholder')} />

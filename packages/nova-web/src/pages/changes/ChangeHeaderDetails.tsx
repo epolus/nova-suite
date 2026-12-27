@@ -5,6 +5,7 @@ import Badge from '../../components/Badge';
 import { formatDateTime } from '../../utils/dateTime';
 import { useFieldLabel, useStatusLabel } from '@/i18n/hooks';
 import { useTranslations } from 'use-intl';
+import { selectableChangeTypes } from './changeTypeOptions';
 import type { useChangeDetail } from './useChangeDetail';
 
 type Detail = ReturnType<typeof useChangeDetail>;
@@ -35,6 +36,7 @@ export function ChangeHeaderDetails({
   classificationLocked: boolean;
 }) {
   const tChanges = useTranslations('pages.changes');
+  const typeOptions = selectableChangeTypes(types, isNew ? undefined : form.change_type_id);
   const fieldLabel = useFieldLabel();
   const statusLabel = useStatusLabel();
   const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-ring outline-hidden';
@@ -59,7 +61,11 @@ export function ChangeHeaderDetails({
             disabled={classificationLocked}
           >
             <option value="">{tChanges('selectType')}</option>
-            {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {typeOptions.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.is_active ? t.name : tChanges('inactiveTypeOption', { name: t.name })}
+              </option>
+            ))}
           </select>
           {classificationLocked && (
             <p className="mt-1 text-xs text-gray-500">{tChanges('changeTypeLocked')}</p>

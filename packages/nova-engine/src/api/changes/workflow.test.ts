@@ -9,6 +9,7 @@ import {
 } from './tasks';
 import { suggestRiskLevelFromScore } from './risk';
 import { canEditChangeClassification, validateScheduleRange } from './mutations';
+import { canDecideChangeApproval } from './permissions';
 
 const SCHEDULED = { scheduled_start: '2026-01-01T00:00:00Z', scheduled_end: '2026-01-02T00:00:00Z' };
 
@@ -104,6 +105,29 @@ describe('canEditChangeClassification', () => {
     expect(canEditChangeClassification('planning')).toBe(false);
     expect(canEditChangeClassification('pending_approval')).toBe(false);
     expect(canEditChangeClassification('scheduled')).toBe(false);
+  });
+});
+
+describe('canDecideChangeApproval', () => {
+  const fulfiller = { id: 'fulfiller', isAdmin: false };
+  const manager = { id: 'manager', isAdmin: false };
+  const admin = { id: 'admin', isAdmin: true };
+
+  it('lets only the named approver decide a user approval', () => {
+    const approval = { approver_user_id: 'manager', approver_group_id: 'group-1' };
+    expect(canDecideChangeApproval(manager, approval, true)).toBe(true);
+    expect(canDecideChangeApproval(fulfiller, approval, true)).toBe(false);
+    expect(canDecideChangeApproval(admin, approval, false)).toBe(true);
+  });
+
+  it('lets approver-group members decide only when no user is named', () => {
+    const approval = { approver_user_id: null, approver_group_id: 'group-1' };
+    expect(canDecideChangeApproval(fulfiller, approval, true)).toBe(true);
+    expect(canDecideChangeApproval(fulfiller, approval, false)).toBe(false);
+  });
+
+  it('rejects a fulfiller when the approval has no approver', () => {
+    expect(canDecideChangeApproval(fulfiller, { approver_user_id: null, approver_group_id: null }, false)).toBe(false);
   });
 });
 
