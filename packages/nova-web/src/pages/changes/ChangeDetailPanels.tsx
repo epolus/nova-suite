@@ -28,7 +28,7 @@ export function ChangeApprovalsPanel({
               <p className="text-xs text-gray-500">{a.approver_name || a.approver_group_name || tChanges('unassignedApprover')}</p>
             </div>
             <Badge value={a.status} />
-            {a.status === 'pending' && (
+            {a.status === 'pending' && a.can_decide && (
               <div className="flex items-center gap-2 shrink-0">
                 <Button size="sm" onClick={() => decideApproval(a.id, 'approved')} className="bg-green-600 hover:bg-green-500 text-white">{tActions('approve')}</Button>
                 <Button size="sm" variant="warning" onClick={() => decideApproval(a.id, 'rejected')}>{tActions('reject')}</Button>

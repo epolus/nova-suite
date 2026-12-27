@@ -34,6 +34,7 @@ export interface ChangeApproval {
   approver_group_id: string | null;
   approver_name?: string;
   approver_group_name?: string;
+  can_decide?: boolean;
   decided_by: string | null;
   decision_notes: string | null;
   due_at: string | null;

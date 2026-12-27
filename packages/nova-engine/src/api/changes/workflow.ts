@@ -12,7 +12,7 @@ import {
   writeChangeStateJournal,
 } from '../../domain/change-collaboration';
 import { isUserMemberOfAssignmentGroup } from '../../domain/assignment-groups';
-import { canWorkOnChange } from './permissions';
+import { canDecideChangeApproval, canWorkOnChange } from './permissions';
 import { refreshChangeConflicts } from './conflicts';
 import { enqueueNotificationDispatchStartJob } from '../../temporal/workflow-start-queue';
 import { resolveWaitingIncidents, writeProblemJournal } from '../problems/workflow';
@@ -523,12 +523,14 @@ export async function decideApproval(
   if (approvalRes.rows.length === 0) throw NotFound('Approval not found');
   const approval = approvalRes.rows[0];
 
-  const isDirectApprover = approval.approver_user_id && approval.approver_user_id === actor.id;
-  const isGroupApprover = approval.approver_group_id
+  const isGroupApprover = !approval.approver_user_id && approval.approver_group_id
     ? await isUserMemberOfAssignmentGroup(client, approval.approver_group_id, actor.id)
     : false;
-  if (!actor.isAdmin && !isDirectApprover && !isGroupApprover && !actor.hasChangeRole) {
+  if (!canDecideChangeApproval(actor, approval, isGroupApprover)) {
     throw new AppError(403, 'Insufficient permissions');
+  }
+  if (approval.status !== 'pending') {
+    throw new AppError(400, 'This approval has already been decided');
   }
 
   const { decision, notes } = body;
