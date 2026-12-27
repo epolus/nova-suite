@@ -20,6 +20,7 @@ import { useChange, useInvalidateChanges } from '@/hooks/queries';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { hasChangeFormChanges } from './changeDetailFields';
 import { EMPTY_CHANGE_FORM, formFromDetail, type ChangeFormState } from './changeFormState';
+import { defaultActiveChangeTypeId, isSelectableChangeType } from './changeTypeOptions';
 
 const PIR_FAILURE_CATEGORIES = ['incomplete', 'caused_incident', 'rolled_back', 'exceeded_window', 'other'] as const;
 
@@ -115,7 +116,7 @@ export function useChangeDetail() {
       setRiskQuestions(questionsRes.questions || []);
 
       if (isNew) {
-        setForm({ ...EMPTY_CHANGE_FORM, change_type_id: typesRes.change_types[0]?.id || '' });
+        setForm({ ...EMPTY_CHANGE_FORM, change_type_id: defaultActiveChangeTypeId(typesRes.change_types) });
         setCustomFields({});
         setApprovals([]);
         setConflicts([]);
@@ -196,6 +197,11 @@ export function useChangeDetail() {
       setSaving(false);
       return false;
     }
+    if (!isSelectableChangeType(types, form.change_type_id, isNew ? undefined : change?.change_type_id)) {
+      setError('Select an active change type');
+      setSaving(false);
+      return false;
+    }
     try {
       const payload = {
         change_type_id: form.change_type_id,
@@ -273,6 +279,7 @@ export function useChangeDetail() {
     }
   }, [
     allowNextNavigation,
+    change?.change_type_id,
     customFields,
     form,
     id,
@@ -283,6 +290,7 @@ export function useChangeDetail() {
     navigate,
     refetchChange,
     riskScores,
+    types,
   ]);
 
   useEffect(() => {
