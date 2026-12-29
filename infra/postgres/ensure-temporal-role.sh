@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
-# Idempotent Temporal database role. Temporal auto-setup must not use the
-# bootstrap superuser. CREATEDB is required so auto-setup can create its databases.
+# Idempotent Temporal database role. Temporal must not use the bootstrap
+# superuser. CREATEDB stays enabled so the role can own its databases.
 set -eu
 
 TEMPORAL_USER="${TEMPORAL_DB_USER:-temporal}"
@@ -54,10 +54,9 @@ END
 \$\$;
 EOSQL
 
-# Temporal auto-setup skips CREATE DATABASE when the database name equals the
-# role name (both default to "temporal"), expecting the Postgres image to have
-# created that database. This image only creates POSTGRES_DB, so create the
-# Temporal databases here. CREATE DATABASE cannot run inside the DO block above.
+# The Postgres image creates only POSTGRES_DB. Create the Temporal databases
+# here so the schema job can install tables as the Temporal role.
+# CREATE DATABASE cannot run inside the DO block above.
 for dbname in temporal temporal_visibility; do
   exists=$(psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER}" --dbname "${POSTGRES_DB}" -At \
     -c "SELECT 1 FROM pg_database WHERE datname = '${dbname}'")

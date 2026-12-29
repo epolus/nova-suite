@@ -15,7 +15,8 @@ This runbook covers production backup/restore and secret rotation validation for
 
 - Engine and worker wait until this job exits 0 (`service_completed_successfully`).
 - Expected schema is `DB_SCHEMA_VERSION` (currently `v00.01.65`). `DB_MIN_SCHEMA_VERSION` (default `v00.01.53`) is the oldest schema accepted during a rolling upgrade.
-- Temporal uses `TEMPORAL_DB_USER` rather than the bootstrap superuser. The `temporal-role` service creates that role before Temporal starts.
+- Temporal uses `TEMPORAL_DB_USER` rather than the bootstrap superuser. The `temporal-role` service creates that role and the `temporal` / `temporal_visibility` databases before the schema job runs.
+- An existing Temporal volume must be upgraded with `./scripts/upgrade_temporal.sh` before `docker compose up`. The schema check refuses a database that is older than the pinned server. See [Temporal server upgrade](#4-temporal-server-upgrade).
 - A missing `schema_migrations` table is a hard failure, not a repair case.
 
 ## 1. Database Backup
@@ -66,4 +67,29 @@ This runbook covers production backup/restore and secret rotation validation for
 - Run:
   - `./scripts/verify_secret_rotation.sh`
 - The script verifies required secrets are present and not weak defaults.
+
+## 4. Temporal server upgrade
+
+Compose runs `temporalio/server:1.33.0`, `temporalio/admin-tools:1.33.0`, and `temporalio/ui:2.61.0`. `temporalio/auto-setup` is no longer used.
+
+Fresh volumes do not need a manual upgrade. `temporal-schema` creates the current schema, then the server starts.
+
+Existing volumes that still have the 1.24 schema must walk one minor version at a time:
+
+`1.25.2` → `1.26.3` → `1.27.4` → `1.28.4` → `1.29.7` → `1.30.10` → `1.31.7` → `1.32.4` → `1.33.0`
+
+1. Keep Postgres running.
+2. Run `./scripts/upgrade_temporal.sh`. For the deployment Compose file, set `COMPOSE_FILE=docker-compose.deploy.yml`.
+3. The script stops the worker and Temporal, dumps `temporal` and `temporal_visibility` under `backups/`, updates both schemas, and starts each server version in turn.
+4. Crossing 1.30 and 1.31 rebuilds the PostgreSQL visibility table. Leave that step running until it finishes. The script checks for free disk space of about twice the visibility database size.
+5. Do not change `NUM_HISTORY_SHARDS`. This stack was created with 4 shards.
+6. If the script stops, fix the error and run it again. It resumes from `.temporal-upgrade-state`. After the first schema update, restore the dump from step 3 to go back; do not start the old 1.24 server on a newer schema.
+
+Confirm the result:
+
+```bash
+docker compose exec temporal-admin-tools temporal operator cluster system
+```
+
+The server version should be `1.33.0`, and the worker heartbeat in `/health` should recover after the stack is back up.
 
