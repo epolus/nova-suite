@@ -12,6 +12,7 @@ export type IconName =
   | 'major_incident'
   | 'change'
   | 'change_tasks'
+  | 'change_calendar'
   | 'problem'
   | 'knowledge'
   | 'known_errors'
@@ -91,6 +92,7 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   { id: 'knowledge', path: '/knowledge', icon: 'knowledge' },
   { id: 'changes', path: '/changes', icon: 'change' },
   { id: 'changeTasks', path: '/change-tasks', icon: 'change_tasks' },
+  { id: 'changeCalendar', path: '/changes/calendar', icon: 'change_calendar' },
   { id: 'releases', path: '/releases', icon: 'releases' },
   { id: 'problems', path: '/problems', icon: 'problem' },
   { id: 'knownErrors', path: '/known-errors', icon: 'known_errors' },

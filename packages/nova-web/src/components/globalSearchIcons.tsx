@@ -95,6 +95,14 @@ export function AppIcon({ name, className }: { name: IconName; className?: strin
           </g>
         </Icon>
       );
+    case 'change_calendar':
+      return (
+        <Icon className={className}>
+          <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2">
+            <path d="M10.5 21H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3m-4-7v4M8 3v4m-4 4h10M14 18a4 4 0 1 0 8 0a4 4 0 1 0-8 0M18 16.5V18l.5.5" />
+          </g>
+        </Icon>
+      );
     case 'problem':
       return (
         <Icon className={className}>
@@ -376,13 +384,7 @@ export function AppIcon({ name, className }: { name: IconName; className?: strin
     case 'status':
       return <Icon className={className}><path {...path} d="M22 12h-4l-3 9L9 3l-3 9H2" /></Icon>;
     case 'help':
-      return (
-        <Icon className={className}>
-          <circle cx="12" cy="12" r="9" />
-          <path {...path} d="M9.09 9a3 3 0 015.82 1c0 2-3 2-3 4" />
-          <path {...path} d="M12 17h.01" />
-        </Icon>
-      );
+      return <Icon className={className}><circle cx="12" cy="12" r="9" /><path {...path} d="M9.09 9a3 3 0 015.82 1c0 2-3 2-3 4M12 17h.01" /></Icon>;
     case 'workbench':
       return (
         <Icon className={className}>

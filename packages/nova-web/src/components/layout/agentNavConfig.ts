@@ -60,6 +60,7 @@ export const agentNavSections: RawAgentNavSection[] = [
     items: [
       { to: '/changes', labelKey: 'agent.changes', icon: 'change' },
       { to: '/change-tasks', labelKey: 'agent.changeTasks', icon: 'change_tasks' },
+      { to: '/changes/calendar', labelKey: 'agent.changeCalendar', icon: 'change_calendar' },
       { to: '/releases', labelKey: 'agent.releases', icon: 'releases' },
       { to: '/problems', labelKey: 'agent.problems', icon: 'problem' },
     ],
@@ -92,6 +93,26 @@ export function isWorkflowExecutionDetailPath(pathname: string): boolean {
   return /^\/admin\/workflows\/[^/]+\/[^/]+$/.test(pathname);
 }
 
+function navDestinations(): string[] {
+  return [
+    ...agentNav.map((item) => item.to),
+    ...adminSections.flatMap((section) => section.items.map((item) => item.to)),
+  ];
+}
+
+function pathMatchesNavItem(itemTo: string, pathname: string): boolean {
+  if (itemTo === '/') return pathname === '/';
+  return pathname === itemTo || pathname.startsWith(`${itemTo}/`);
+}
+
+function hasMoreSpecificNavMatch(itemTo: string, pathname: string): boolean {
+  return navDestinations().some((other) => (
+    other !== itemTo
+    && other.startsWith(`${itemTo}/`)
+    && pathMatchesNavItem(other, pathname)
+  ));
+}
+
 export function isNavItemActive(itemTo: string, pathname: string | undefined, fallbackIsActive: boolean): boolean {
   if (!pathname) return fallbackIsActive;
   if (itemTo === '/admin/workflows') {
@@ -100,6 +121,7 @@ export function isNavItemActive(itemTo: string, pathname: string | undefined, fa
   if (itemTo === '/admin/workflows/editor') {
     return isWorkflowEditorPath(pathname);
   }
+  if (fallbackIsActive && hasMoreSpecificNavMatch(itemTo, pathname)) return false;
   return fallbackIsActive;
 }
 
