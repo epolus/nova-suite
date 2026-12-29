@@ -59,7 +59,7 @@ Expected response:
 ```json
 {
   "status": "healthy",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "checks": { "database": "connected" }
 }
 ```

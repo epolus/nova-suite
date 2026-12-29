@@ -31,7 +31,7 @@ Use `docs/ENVIRONMENT.md` as the source of truth for environment variables. Keep
 
 Required secrets (compose fails fast without them): `POSTGRES_PASSWORD`, `CREDENTIALS_MASTER_KEY`, `CATALOG_AUTOMATION_SHARED_KEY`.
 
-Pin `NOVA_TAG` to a release (for example `0.1.8`) for anything beyond a trial. Match `DB_SCHEMA_VERSION` to the highest migration shipped with that tag.
+Pin `NOVA_TAG` to a release (for example `0.1.9`) for anything beyond a trial. Match `DB_SCHEMA_VERSION` to the highest migration shipped with that tag.
 
 Local development uses `docker-compose.yml` (build from source). Published ports bind to `HOST_BIND_IP` (default `127.0.0.1`). Set `HOST_BIND_IP=0.0.0.0` for LAN access. Generate secrets with `./scripts/setup.sh` before `docker compose up`.
 
@@ -74,7 +74,7 @@ version: "3.9"
 
 services:
   postgres:
-    image: epolus/nova-suite:postgres-0.1.8
+    image: epolus/nova-suite:postgres-0.1.9
     deploy:
       replicas: 1
       placement:
@@ -97,7 +97,7 @@ services:
       - pg_password
 
   nova-engine:
-    image: epolus/nova-suite:engine-0.1.8
+    image: epolus/nova-suite:engine-0.1.9
     deploy:
       replicas: 3
       update_config:
@@ -126,17 +126,17 @@ services:
       - catalog_automation_shared_key
 
   nova-worker:
-    image: epolus/nova-suite:worker-0.1.8
+    image: epolus/nova-suite:worker-0.1.9
     deploy:
       replicas: 2
 
   nova-web:
-    image: epolus/nova-suite:web-0.1.8
+    image: epolus/nova-suite:web-0.1.9
     deploy:
       replicas: 2
 
   caddy:
-    image: epolus/nova-suite:proxy-0.1.8
+    image: epolus/nova-suite:proxy-0.1.9
     deploy:
       replicas: 2
       placement:
@@ -239,7 +239,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: epolus/nova-suite:postgres-0.1.8
+          image: epolus/nova-suite:postgres-0.1.9
           ports:
             - containerPort: 5432
           env:
@@ -297,7 +297,7 @@ spec:
     spec:
       containers:
         - name: nova-engine
-          image: epolus/nova-suite:engine-0.1.8
+          image: epolus/nova-suite:engine-0.1.9
           ports:
             - containerPort: 4000
           env:
