@@ -16,14 +16,18 @@ Use `docs/ENVIRONMENT.md` as the source of truth for environment variables. Keep
 |---------|-----------------|-------|
 | `postgres` | `epolus/nova-suite:postgres-<tag>` | Schema, RLS, and `nova_runtime` role baked in |
 | `temporal-role` | `epolus/nova-suite:postgres-<tag>` | One-shot creation of the non-superuser Temporal database role |
+| `temporal-schema-check` | `epolus/nova-suite:postgres-<tag>` | Refuses to start Temporal when an existing schema is behind the pinned server |
+| `temporal-schema` | `temporalio/admin-tools:1.33.0` | Creates or updates the Temporal PostgreSQL schemas |
 | `nova-keygen` | `epolus/nova-suite:engine-<tag>` | One-shot JWT key generation into `nova_secrets` |
 | `nova-migrate` | `epolus/nova-suite:engine-<tag>` | One-shot migrator (bootstrap DB role) |
 | `nova-engine` | `epolus/nova-suite:engine-<tag>` | API; uses `nova_runtime` |
 | `nova-worker` | `epolus/nova-suite:worker-<tag>` | Temporal worker |
 | `nova-web` | `epolus/nova-suite:web-<tag>` | SPA |
 | `caddy` | `epolus/nova-suite:proxy-<tag>` | Edge proxy; set `NOVA_SITE_ADDRESS` for TLS |
-| `temporal` | `temporalio/auto-setup:1.24` | Workflow engine |
-| `temporal-ui` | `temporalio/ui:2.26.2` | Bound to `127.0.0.1` only (no auth) |
+| `temporal` | `temporalio/server:1.33.0` | Workflow engine |
+| `temporal-namespace` | `temporalio/admin-tools:1.33.0` | Registers the default namespace on first boot |
+| `temporal-admin-tools` | `temporalio/admin-tools:1.33.0` | CLI container for namespace and cluster commands |
+| `temporal-ui` | `temporalio/ui:2.61.0` | Bound to `127.0.0.1` only (no auth) |
 
 Required secrets (compose fails fast without them): `POSTGRES_PASSWORD`, `CREDENTIALS_MASTER_KEY`, `CATALOG_AUTOMATION_SHARED_KEY`.
 

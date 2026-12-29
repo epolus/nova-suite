@@ -187,9 +187,48 @@ services:
       TEMPORAL_DB_PASSWORD: ${TEMPORAL_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}
     entrypoint: ["/bin/sh", "/opt/nova/ensure-temporal-role.sh"]
 
+  # Existing volumes must reach this schema with scripts/upgrade_temporal.sh
+  # before the server starts. Fresh databases are initialized by temporal-schema.
+  temporal-schema-check:
+    image: ${NOVA_IMAGE:-epolus/nova-suite}:postgres-${NOVA_TAG:-latest}
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal-role:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-nova_app}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      TEMPORAL_HISTORY_SCHEMA: "1.19"
+      TEMPORAL_VISIBILITY_SCHEMA: "1.15"
+    configs:
+      - source: temporal_check_schema
+        target: /check-schema.sh
+        mode: 0555
+    entrypoint: ["/bin/sh", "/check-schema.sh"]
+
+  temporal-schema:
+    image: temporalio/admin-tools:1.33.0
+    restart: "no"
+    depends_on:
+      temporal-schema-check:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: ${TEMPORAL_DB_USER:-temporal}
+      SQL_PASSWORD: ${TEMPORAL_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}
+      DB_PORT: 5432
+    configs:
+      - source: temporal_setup_schema
+        target: /scripts/setup-schema.sh
+        mode: 0555
+    entrypoint: ["/bin/sh", "/scripts/setup-schema.sh"]
+
   # ─── Temporal (Workflow Engine) ───
   temporal:
-    image: temporalio/auto-setup:1.24
+    image: temporalio/server:1.33.0
     restart: unless-stopped
     deploy:
       resources:
@@ -200,9 +239,7 @@ services:
           cpus: "0.25"
           memory: 256M
     depends_on:
-      postgres:
-        condition: service_healthy
-      temporal-role:
+      temporal-schema:
         condition: service_completed_successfully
     environment:
       DB: postgres12
@@ -210,15 +247,53 @@ services:
       POSTGRES_USER: ${TEMPORAL_DB_USER:-temporal}
       POSTGRES_PWD: ${TEMPORAL_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}
       POSTGRES_SEEDS: postgres
-      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
-      # Applied only when the default namespace is first registered
-      DEFAULT_NAMESPACE_RETENTION: ${DEFAULT_NAMESPACE_RETENTION:-720h}
+      BIND_ON_IP: 0.0.0.0
+      # Fixed when the cluster was first created. Do not change this value.
+      NUM_HISTORY_SHARDS: "4"
+    configs:
+      - source: temporal_dynamic_config
+        target: /etc/temporal/config/dynamicconfig/docker.yaml
+        mode: 0444
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "7233"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
 
-  temporal-ui:
-    image: temporalio/ui:2.26.2
+  temporal-namespace:
+    image: temporalio/admin-tools:1.33.0
+    restart: "no"
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
+      DEFAULT_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+      DEFAULT_NAMESPACE_RETENTION: ${DEFAULT_NAMESPACE_RETENTION:-720h}
+    configs:
+      - source: temporal_create_namespace
+        target: /scripts/create-namespace.sh
+        mode: 0555
+    entrypoint: ["/bin/sh", "/scripts/create-namespace.sh"]
+
+  temporal-admin-tools:
+    image: temporalio/admin-tools:1.33.0
     restart: unless-stopped
     depends_on:
-      - temporal
+      temporal:
+        condition: service_healthy
+    environment:
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
+    stdin_open: true
+    tty: true
+
+  temporal-ui:
+    image: temporalio/ui:2.61.0
+    restart: unless-stopped
+    depends_on:
+      temporal:
+        condition: service_healthy
     environment:
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
       TEMPORAL_CORS_ORIGINS: ${TEMPORAL_CORS_ORIGINS:-http://localhost:3000}
@@ -246,7 +321,9 @@ services:
       nova-migrate:
         condition: service_completed_successfully
       temporal:
-        condition: service_started
+        condition: service_healthy
+      temporal-namespace:
+        condition: service_completed_successfully
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
@@ -327,3 +404,129 @@ volumes:
   nova_secrets:
   caddy_data:
   caddy_config:
+
+# Inline copies of infra/temporal so this file stays usable without a checkout.
+configs:
+  temporal_dynamic_config:
+    content: |
+      {}
+  temporal_check_schema:
+    content: |
+      #!/bin/sh
+      set -eu
+      HISTORY_EXPECT="$${TEMPORAL_HISTORY_SCHEMA:?TEMPORAL_HISTORY_SCHEMA is required}"
+      VISIBILITY_EXPECT="$${TEMPORAL_VISIBILITY_SCHEMA:?TEMPORAL_VISIBILITY_SCHEMA is required}"
+      db_state() {
+        dbname="$$1"
+        exists=$$(psql -d postgres -At -c "SELECT 1 FROM pg_database WHERE datname = '$${dbname}'")
+        if [ "$$exists" != "1" ]; then
+          echo "missing"
+          return
+        fi
+        has_table=$$(psql -d "$$dbname" -At -c "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'schema_version'")
+        if [ "$$has_table" != "1" ]; then
+          echo "fresh"
+          return
+        fi
+        version=$$(psql -d "$$dbname" -At -c "SELECT curr_version FROM schema_version LIMIT 1")
+        if [ -z "$$version" ]; then
+          echo "fresh"
+          return
+        fi
+        echo "$$version"
+      }
+      history=$$(db_state temporal)
+      visibility=$$(db_state temporal_visibility)
+      if [ "$$history" = "fresh" ] && [ "$$visibility" = "fresh" ]; then
+        echo "Temporal databases have no schema yet; the schema job will create $${HISTORY_EXPECT}/$${VISIBILITY_EXPECT}."
+        exit 0
+      fi
+      if [ "$$history" = "$$HISTORY_EXPECT" ] && [ "$$visibility" = "$$VISIBILITY_EXPECT" ]; then
+        echo "Temporal schema is current ($${history}/$${visibility})."
+        exit 0
+      fi
+      echo "Temporal schema is history=$${history} visibility=$${visibility}; this release expects $${HISTORY_EXPECT}/$${VISIBILITY_EXPECT}." >&2
+      echo "Do not jump an existing Temporal database across minor versions." >&2
+      echo "Run ./scripts/upgrade_temporal.sh, then start the stack again." >&2
+      exit 1
+  temporal_setup_schema:
+    content: |
+      #!/bin/sh
+      set -eu
+      : "$${POSTGRES_SEEDS:?POSTGRES_SEEDS is required}"
+      : "$${POSTGRES_USER:?POSTGRES_USER is required}"
+      : "$${SQL_PASSWORD:?SQL_PASSWORD is required}"
+      DB_PORT="$${DB_PORT:-5432}"
+      echo "Waiting for PostgreSQL at $${POSTGRES_SEEDS}:$${DB_PORT}..."
+      attempt=1
+      while ! nc -z -w 5 "$$POSTGRES_SEEDS" "$$DB_PORT"; do
+        if [ "$$attempt" -ge 30 ]; then
+          echo "PostgreSQL did not become available" >&2
+          exit 1
+        fi
+        attempt=$$((attempt + 1))
+        sleep 2
+      done
+      sql_tool() {
+        dbname="$$1"
+        shift
+        temporal-sql-tool --plugin postgres12 --ep "$$POSTGRES_SEEDS" --port "$$DB_PORT" --user "$$POSTGRES_USER" --db "$$dbname" "$$@"
+      }
+      setup_db() {
+        dbname="$$1"
+        schema_dir="$$2"
+        echo "Updating schema for $${dbname}"
+        sql_tool "$$dbname" setup-schema -v 0.0
+        sql_tool "$$dbname" update-schema -d "$$schema_dir"
+      }
+      setup_db temporal /etc/temporal/schema/postgresql/v12/temporal/versioned
+      setup_db temporal_visibility /etc/temporal/schema/postgresql/v12/visibility/versioned
+      echo "Temporal schema setup complete"
+  temporal_create_namespace:
+    content: |
+      #!/bin/sh
+      set -eu
+      NAMESPACE="$${DEFAULT_NAMESPACE:-default}"
+      TEMPORAL_ADDRESS="$${TEMPORAL_ADDRESS:-temporal:7233}"
+      RETENTION="$${DEFAULT_NAMESPACE_RETENTION:-720h}"
+      MAX_ATTEMPTS="$${TEMPORAL_HEALTH_CHECK_MAX_ATTEMPTS:-30}"
+      SLEEP_SECONDS="$${TEMPORAL_HEALTH_CHECK_SLEEP_SECONDS:-2}"
+      SERVER_HOST=$$(echo "$$TEMPORAL_ADDRESS" | cut -d: -f1)
+      SERVER_PORT=$$(echo "$$TEMPORAL_ADDRESS" | cut -d: -f2)
+      echo "Waiting for Temporal at $${TEMPORAL_ADDRESS}..."
+      attempt=1
+      while ! nc -z -w 5 "$$SERVER_HOST" "$$SERVER_PORT"; do
+        if [ "$$attempt" -ge "$$MAX_ATTEMPTS" ]; then
+          echo "Temporal did not become available" >&2
+          exit 1
+        fi
+        attempt=$$((attempt + 1))
+        sleep "$$SLEEP_SECONDS"
+      done
+      attempt=1
+      while ! temporal operator cluster health --address "$$TEMPORAL_ADDRESS" >/dev/null 2>&1; do
+        if [ "$$attempt" -ge "$$MAX_ATTEMPTS" ]; then
+          echo "Temporal did not become healthy" >&2
+          exit 1
+        fi
+        attempt=$$((attempt + 1))
+        sleep "$$SLEEP_SECONDS"
+      done
+      if temporal operator namespace describe --namespace "$$NAMESPACE" --address "$$TEMPORAL_ADDRESS" >/dev/null 2>&1; then
+        echo "Namespace $${NAMESPACE} already exists"
+        exit 0
+      fi
+      attempt=1
+      while ! temporal operator namespace create --namespace "$$NAMESPACE" --retention "$$RETENTION" --address "$$TEMPORAL_ADDRESS"; do
+        if temporal operator namespace describe --namespace "$$NAMESPACE" --address "$$TEMPORAL_ADDRESS" >/dev/null 2>&1; then
+          echo "Namespace $${NAMESPACE} already exists"
+          exit 0
+        fi
+        if [ "$$attempt" -ge "$$MAX_ATTEMPTS" ]; then
+          echo "Failed to create namespace $${NAMESPACE}" >&2
+          exit 1
+        fi
+        attempt=$$((attempt + 1))
+        sleep "$$SLEEP_SECONDS"
+      done
+      echo "Namespace $${NAMESPACE} created with retention $${RETENTION}"

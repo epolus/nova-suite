@@ -158,14 +158,47 @@ services:
       - ./infra/postgres/ensure-temporal-role.sh:/ensure-temporal-role.sh:ro
     entrypoint: ["/bin/sh", "/ensure-temporal-role.sh"]
 
-  # ─── Temporal (Workflow Engine) ───
-  temporal:
-    image: temporalio/auto-setup:1.24
-    restart: unless-stopped
+  # Existing volumes must reach this schema with scripts/upgrade_temporal.sh
+  # before the server starts. Fresh databases are initialized by temporal-schema.
+  temporal-schema-check:
+    image: postgres:18-alpine
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
       temporal-role:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-nova_app}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      TEMPORAL_HISTORY_SCHEMA: "1.19"
+      TEMPORAL_VISIBILITY_SCHEMA: "1.15"
+    volumes:
+      - ./infra/temporal/check-schema.sh:/check-schema.sh:ro
+    entrypoint: ["/bin/sh", "/check-schema.sh"]
+
+  temporal-schema:
+    image: temporalio/admin-tools:1.33.0
+    restart: "no"
+    depends_on:
+      temporal-schema-check:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: ${TEMPORAL_DB_USER:-temporal}
+      SQL_PASSWORD: ${TEMPORAL_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}
+      DB_PORT: 5432
+    volumes:
+      - ./infra/temporal/setup-schema.sh:/scripts/setup-schema.sh:ro
+    entrypoint: ["/bin/sh", "/scripts/setup-schema.sh"]
+
+  # ─── Temporal (Workflow Engine) ───
+  temporal:
+    image: temporalio/server:1.33.0
+    restart: unless-stopped
+    depends_on:
+      temporal-schema:
         condition: service_completed_successfully
     environment:
       DB: postgres12
@@ -173,17 +206,52 @@ services:
       POSTGRES_USER: ${TEMPORAL_DB_USER:-temporal}
       POSTGRES_PWD: ${TEMPORAL_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}
       POSTGRES_SEEDS: postgres
-      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
-      # Applied when the default namespace is first registered only (see docs/ENVIRONMENT.md).
-      DEFAULT_NAMESPACE_RETENTION: ${DEFAULT_NAMESPACE_RETENTION:-720h}
+      BIND_ON_IP: 0.0.0.0
+      # Fixed when the cluster was first created. Do not change this value.
+      NUM_HISTORY_SHARDS: "4"
     ports:
       - "${HOST_BIND_IP:-127.0.0.1}:7233:7233"
+    volumes:
+      - ./infra/temporal/dynamicconfig/docker.yaml:/etc/temporal/config/dynamicconfig/docker.yaml:ro
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "7233"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
 
-  temporal-ui:
-    image: temporalio/ui:2.26.2
+  temporal-namespace:
+    image: temporalio/admin-tools:1.33.0
+    restart: "no"
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
+      DEFAULT_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+      # Applied only when the namespace is first registered (see docs/ENVIRONMENT.md).
+      DEFAULT_NAMESPACE_RETENTION: ${DEFAULT_NAMESPACE_RETENTION:-720h}
+    volumes:
+      - ./infra/temporal/create-namespace.sh:/scripts/create-namespace.sh:ro
+    entrypoint: ["/bin/sh", "/scripts/create-namespace.sh"]
+
+  temporal-admin-tools:
+    image: temporalio/admin-tools:1.33.0
     restart: unless-stopped
     depends_on:
-      - temporal
+      temporal:
+        condition: service_healthy
+    environment:
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
+    stdin_open: true
+    tty: true
+
+  temporal-ui:
+    image: temporalio/ui:2.61.0
+    restart: unless-stopped
+    depends_on:
+      temporal:
+        condition: service_healthy
     environment:
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
       TEMPORAL_CORS_ORIGINS: http://localhost:3000
@@ -212,7 +280,9 @@ services:
       nova-migrate:
         condition: service_completed_successfully
       temporal:
-        condition: service_started
+        condition: service_healthy
+      temporal-namespace:
+        condition: service_completed_successfully
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432

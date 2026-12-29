@@ -33,6 +33,9 @@ pg_data/
 # Coverage
 coverage/
 
+# Temporal upgrade resume marker
+.temporal-upgrade-state
+
 # Temp
 tmp/
 .tmp/

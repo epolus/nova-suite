@@ -9,7 +9,7 @@ For the complete baseline list, see `.env.example`.
 |----------|-------------|--------|
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` | Postgres image init, `nova-migrate`, backups, Temporal role setup | Bootstrap **superuser**. Never point the API or worker at this role. |
 | `POSTGRES_APP_USER` / `POSTGRES_APP_PASSWORD` | `nova-engine`, `nova-worker` | Default `nova_runtime`. Must be `NOSUPERUSER NOBYPASSRLS`. Created by `infra/postgres/00-runtime-role.sh`. |
-| `TEMPORAL_DB_USER` / `TEMPORAL_DB_PASSWORD` | Temporal auto-setup | Default user `temporal`. Non-superuser role with `CREATEDB`. Password defaults to `POSTGRES_PASSWORD`. Created or refreshed by the `temporal-role` one-shot before Temporal starts. |
+| `TEMPORAL_DB_USER` / `TEMPORAL_DB_PASSWORD` | Temporal server and schema job | Default user `temporal`. Non-superuser role with `CREATEDB`. Password defaults to `POSTGRES_PASSWORD`. Created or refreshed by the `temporal-role` one-shot before Temporal starts. |
 | `POSTGRES_SSL` | Postgres server | `off` by default. Set `on` and provide `POSTGRES_SSL_CERT` / `POSTGRES_SSL_KEY` to require TLS. |
 | `POSTGRES_SSLMODE` | `nova-engine`, `nova-worker`, `nova-migrate` | `disable` by default. Use `require`, `verify-ca`, or `verify-full` when the server has TLS enabled. |
 | `DB_SCHEMA_VERSION` | `nova-engine`, `nova-worker` | Expected schema after `nova-migrate` (current: `v00.01.65`). A schema older than `DB_MIN_SCHEMA_VERSION` puts the API in degraded mode and stops the worker. |
@@ -130,10 +130,11 @@ should reach the published ports. Run `./scripts/setup.sh` before `docker compos
 
 - **`TEMPORAL_RETENTION_DAYS`** is the app’s configured retention (shown in Admin → Workflows as “App setting”). It does **not** change an already-created Temporal namespace by itself.
 - **`AUDIT_RETENTION_DAYS`** (default `365`) is how long `audit_events` rows are kept. The engine starts a daily Temporal cron (`auditEventsRetention` at 03:00 UTC); the worker deletes aged rows in chunks per tenant. Set `0` to disable the purge. Restart the worker after changing the value so the next run picks it up.
-- **`DEFAULT_NAMESPACE_RETENTION`** is read by `temporalio/auto-setup` when it **first registers** the default namespace (Go duration, e.g. `720h` for 30 days). Defaults to **720h** in `docker-compose.yml` so it matches `TEMPORAL_RETENTION_DAYS=30`. If you changed retention days, set this to `(days)×24` hours (e.g. `14d` → `336h`).
+- **`DEFAULT_NAMESPACE_RETENTION`** is read by the `temporal-namespace` job when it **first registers** the default namespace (Go duration, e.g. `720h` for 30 days). Defaults to **720h** in `docker-compose.yml` so it matches `TEMPORAL_RETENTION_DAYS=30`. If you changed retention days, set this to `(days)×24` hours (e.g. `14d` → `336h`).
 - **Existing deployments** whose namespace was created with the stock **24h** retention must update the namespace once, for example:
-  `docker compose exec temporal temporal operator namespace update default --retention 720h`
+  `docker compose exec temporal-admin-tools temporal operator namespace update default --retention 720h`
   (adjust `720h` to match your policy).
+- **Temporal server upgrades** for an existing volume are not applied by `docker compose up`. Run `./scripts/upgrade_temporal.sh` first. See [OPERATIONS_RUNBOOK.md](./OPERATIONS_RUNBOOK.md).
 - **GET `/api/temporal/overview`** returns **`retentionDaysServer`** (actual namespace TTL), **`retentionDaysConfigured`** (`TEMPORAL_RETENTION_DAYS`), and **`retentionDays`** (server value, or configured if server metadata is missing).
 - **Mail notifications rollout controls (worker):**
   - `MAIL_NOTIFICATIONS_ENABLED=false` keeps email dispatch disabled while still allowing in-app notifications.

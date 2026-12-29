@@ -407,6 +407,16 @@ Spreadsheet import accepts `.xlsx` and `.csv`. Legacy `.xls` files must be saved
 
 Redeploy **nova-engine** and **nova-worker** builds that include the `auditEventsRetention` schedule. Set `AUDIT_RETENTION_DAYS` (default `365`; `0` disables). No SQL migration or `DB_SCHEMA_VERSION` bump. On engine start the cron workflow id `audit-events-retention-schedule` is registered (daily 03:00 UTC); the worker purges aged `audit_events` rows under RLS per tenant.
 
+## Temporal Server Upgrade
+
+Nova schema migrations and Temporal schema upgrades are separate. `nova-migrate` does not update the `temporal` or `temporal_visibility` databases.
+
+- Fresh installs start directly on the pinned `temporalio/server` version. The `temporal-schema` job creates the current schema.
+- Existing installs upgrade with `./scripts/upgrade_temporal.sh`, one Temporal minor version at a time, latest patch of each minor. See [OPERATIONS_RUNBOOK.md](./OPERATIONS_RUNBOOK.md).
+- `temporal-schema-check` stops `docker compose up` when the stored Temporal schema is older than the pinned server. That check is what prevents a jump from 1.24 to 1.33.
+- Schema tools only move forward. Roll back the server binary one minor version at a time and leave the schema in place, or restore the pre-upgrade Temporal dumps.
+- Keep `NUM_HISTORY_SHARDS` at the value chosen on first start. This Compose stack uses 4.
+
 ## Temporal Workflow Versioning
 
 Workflow code is replayed from history, so any change to the commands a workflow issues (activities, timers, child workflows, or their order) breaks executions that are already running. Activity bodies and activity options (timeouts, retry policy) may change freely.
