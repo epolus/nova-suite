@@ -366,6 +366,7 @@
       "catalogDesigner": "Concepteur de catalogue",
       "knownErrors": "Known Errors",
       "changeTasks": "Tâches de changement",
+      "changeCalendar": "Calendrier des changements",
       "serviceHealth": "Santé des services"
     },
     "agentSections": {

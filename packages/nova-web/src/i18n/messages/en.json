@@ -366,7 +366,8 @@
       "reports": "Reports",
       "cmdb": "CMDB",
       "catalogDesigner": "Catalog Designer",
-      "changeTasks": "Change Tasks"
+      "changeTasks": "Change Tasks",
+      "changeCalendar": "Change Calendar"
     },
     "agentSections": {
       "myWork": "My work",
