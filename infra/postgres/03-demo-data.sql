@@ -249,7 +249,8 @@ BEGIN
   INSERT INTO incident_affected_cis (tenant_id, incident_id, ci_id, role) VALUES
     (tenant, inc_mail, ci_web1, 'affected'),
     (tenant, inc_mail, 'f6000000-0000-0000-0000-000000000007', 'impacted'),
-    (tenant, inc_sap, ci_db, 'affected');
+    (tenant, inc_sap, ci_db, 'affected')
+  ON CONFLICT (incident_id, ci_id, role) DO NOTHING;
   INSERT INTO incident_tasks (id, tenant_id, incident_id, number, title, status, priority, assignment_group_id, assigned_to, created_by) VALUES
     ('7c000000-0000-0000-0000-000000000001', tenant, inc_mail, 'ITASK0001001', 'Restore mail gateway', 'in_progress', 1, grp_app, apps_id, fulfiller_id),
     ('7c000000-0000-0000-0000-000000000002', tenant, inc_vpn, 'ITASK0001002', 'Collect VPN client traces', 'pending', 3, grp_net, network_id, network_id);

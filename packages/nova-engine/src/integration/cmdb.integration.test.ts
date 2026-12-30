@@ -47,9 +47,8 @@ describe('CMDB service mapping (integration)', () => {
     expect(work.items[0]?.ci_id).toBe(WEB_CI);
     expect(work.items[0]?.open_incidents).toBeGreaterThan(0);
 
-    const mailGateway = 'f6000000-0000-0000-0000-000000000007';
     const affected = await fetch(
-      `${app.baseUrl}/api/incidents/by-ci/${mailGateway}`,
+      `${app.baseUrl}/api/incidents/by-ci/${API_CI}`,
       { headers: apiHeaders(token) },
     );
     expect(affected.status).toBe(200);

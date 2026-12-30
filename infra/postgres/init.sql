@@ -6123,6 +6123,17 @@ INSERT INTO incidents (
    now() - interval '2 hours',
    true);
 
+-- INC0000901 is primarily on web-prod-01 and also impacts Nova API.
+INSERT INTO incident_affected_cis (tenant_id, incident_id, ci_id, role) VALUES
+  ('a0000000-0000-0000-0000-000000000001',
+   'f1000000-0000-0000-0000-000000000001',
+   'f0000000-0000-0000-0000-000000000001',
+   'affected'),
+  ('a0000000-0000-0000-0000-000000000001',
+   'f1000000-0000-0000-0000-000000000001',
+   'f0000000-0000-0000-0000-000000000004',
+   'impacted');
+
 INSERT INTO alerts (
   id, tenant_id, number, source, fingerprint, status, severity, title,
   configuration_item_id, incident_id, event_count, first_seen_at, last_seen_at
