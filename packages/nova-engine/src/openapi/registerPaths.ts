@@ -94,6 +94,7 @@ const cmdbItemsQuerySchema = paginationSchema.merge(
     .object({
       class_id: uuidSchema.optional(),
       class: z.string().optional(),
+      include_descendants: z.enum(['true', 'false']).optional(),
       managed_by: z.string().optional(),
       assigned_to: z.string().optional(),
       status: z.string().optional(),
@@ -490,6 +491,17 @@ export function registerApiPaths(registry: OpenAPIRegistry): void {
       query: cmdbImpactQuerySchema,
     },
     responses: { 200: { description: 'Impacted CIs' } },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/cmdb/work-overlay',
+    tags: ['CMDB'],
+    summary: 'Open incidents and changes for a set of CIs',
+    request: {
+      query: z.object({ ci_ids: z.string() }),
+    },
+    responses: { 200: { description: 'Per-CI open work overlay' } },
   });
 
   registry.registerPath({

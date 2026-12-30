@@ -199,7 +199,11 @@ BEGIN
     (tenant, 'f6000000-0000-0000-0000-000000000002', ci_fw, 'connected_to', NULL),
     (tenant, 'f6000000-0000-0000-0000-000000000004', ci_fw, 'connected_to', NULL),
     (tenant, ci_api, 'f6000000-0000-0000-0000-000000000007', 'depends_on', 'API sends mail through gateway'),
-    (tenant, 'f6000000-0000-0000-0000-000000000006', ci_fw, 'connected_to', NULL);
+    (tenant, 'f6000000-0000-0000-0000-000000000006', ci_fw, 'connected_to', NULL),
+    (tenant, 'f7000000-0000-0000-0000-000000000001', 'f6000000-0000-0000-0000-000000000007', 'depends_on', 'Email service uses the mail gateway'),
+    (tenant, 'f7000000-0000-0000-0000-000000000002', 'f6000000-0000-0000-0000-000000000002', 'depends_on', 'VPN service uses the concentrator'),
+    (tenant, 'f7000000-0000-0000-0000-000000000004', 'f6000000-0000-0000-0000-000000000004', 'depends_on', 'Corporate network uses the core switch'),
+    (tenant, 'f7000000-0000-0000-0000-000000000005', 'f0000000-0000-0000-0000-000000000003', 'depends_on', 'File storage uses the production database');
 
   INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, old_value, new_value) VALUES
     (tenant, ci_db, dba_id, 'update', 'attributes.version', '16.1', '16.2');
@@ -245,7 +249,8 @@ BEGIN
   INSERT INTO incident_affected_cis (tenant_id, incident_id, ci_id, role) VALUES
     (tenant, inc_mail, ci_web1, 'affected'),
     (tenant, inc_mail, 'f6000000-0000-0000-0000-000000000007', 'impacted'),
-    (tenant, inc_sap, ci_db, 'affected');
+    (tenant, inc_sap, ci_db, 'affected')
+  ON CONFLICT (incident_id, ci_id, role) DO NOTHING;
   INSERT INTO incident_tasks (id, tenant_id, incident_id, number, title, status, priority, assignment_group_id, assigned_to, created_by) VALUES
     ('7c000000-0000-0000-0000-000000000001', tenant, inc_mail, 'ITASK0001001', 'Restore mail gateway', 'in_progress', 1, grp_app, apps_id, fulfiller_id),
     ('7c000000-0000-0000-0000-000000000002', tenant, inc_vpn, 'ITASK0001002', 'Collect VPN client traces', 'pending', 3, grp_net, network_id, network_id);

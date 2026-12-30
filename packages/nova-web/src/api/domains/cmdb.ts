@@ -7,7 +7,7 @@ import type {
   UpdateCIInput,
 } from '@nova-suite/shared/schemas';
 import { request } from '../http';
-import type { CI, CIClass, CIHistoryEntry, CIRelationship, ImpactedCI, Pagination } from '../types';
+import type { CI, CIClass, CIHistoryEntry, CIRelationship, CiWorkOverlay, ImpactedCI, Pagination } from '../types';
 
 export const cmdb = {
   classes: () => request<{ classes: CIClass[] }>('/cmdb/classes'),
@@ -39,5 +39,9 @@ export const cmdb = {
   nav: (currentId: string, params: Record<string, string> = {}) => {
     const qs = new URLSearchParams({ current: currentId, ...params });
     return request<{ prev_id: string | null; next_id: string | null }>(`/cmdb/items/nav?${qs}`);
+  },
+  workOverlay: (ciIds: string[]) => {
+    const qs = new URLSearchParams({ ci_ids: ciIds.join(',') });
+    return request<{ items: CiWorkOverlay[] }>(`/cmdb/work-overlay?${qs}`);
   },
 };

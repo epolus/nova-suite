@@ -194,7 +194,7 @@ export function registerCoreGaps(registry: OpenAPIRegistry): void {
 
   registerOp(registry, 'get', '/incidents/by-ci/{ciId}', 'Incidents', 'List incidents linked to a CI', {
     200: { description: 'Incidents for CI' },
-  }, { params: z.object({ ciId: uuidSchema }) });
+  }, { params: z.object({ ciId: uuidSchema }), query: z.object({ open: z.enum(['true', 'false']).optional() }) });
 
   registerOp(registry, 'get', '/incidents/known-errors-by-context', 'Incidents', 'Known errors matching context', {
     200: { description: 'Known errors' },

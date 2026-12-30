@@ -166,6 +166,10 @@ export interface ServiceAdminItem {
   name: string;
   description: string | null;
   assignment_group_id?: string | null;
+  cmdb_ci_id?: string | null;
+  cmdb_ci_name?: string | null;
+  cmdb_ci_display_name?: string | null;
+  cmdb_ci_class?: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;

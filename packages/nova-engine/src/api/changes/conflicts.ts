@@ -113,8 +113,9 @@ export async function refreshChangeConflicts(
     [changeId, c.risk_level, start, end],
   );
 
-  // Dependency-aware collisions: overlapping changes on related CIs
-  // (depends_on / runs_on / part_of via cmdb_impact_analysis + reverse edges).
+  // Dependency-aware collisions: overlapping changes on related CIs.
+  // cmdb_impact_analysis walks dependents (blast radius). Also include the CIs
+  // this change depends on, plus used_by edges, so coverage stays bidirectional.
   await client.query(
     `WITH change_ci_ids AS (
        SELECT cc.ci_id
@@ -133,7 +134,7 @@ export async function refreshChangeConflicts(
        FROM ci_relationships r
        JOIN change_ci_ids cci ON cci.ci_id = r.target_ci_id
        WHERE r.tenant_id = current_tenant_id()
-         AND r.relationship_type IN ('depends_on', 'runs_on', 'part_of')
+         AND r.relationship_type IN ('depends_on', 'runs_on', 'part_of', 'used_by')
        UNION
        SELECT r.target_ci_id AS ci_id
        FROM ci_relationships r

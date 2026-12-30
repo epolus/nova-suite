@@ -116,7 +116,8 @@ export const incidents = {
     request(`/incidents/${id}/communicate-problem/${problemId}`, { method: 'POST', body: '{}' }),
   createKnowledge: (id: string) => request<{ id: string; number: string }>(`/incidents/${id}/create-knowledge`, { method: 'POST', body: '{}' }),
   stats: () => request<IncidentStats>('/incidents/stats'),
-  byCi: (ciId: string) => request<{ incidents: Incident[] }>(`/incidents/by-ci/${ciId}`),
+  byCi: (ciId: string, openOnly = false) =>
+    request<{ incidents: Incident[] }>(`/incidents/by-ci/${ciId}${openOnly ? '?open=true' : ''}`),
   linkMajorIncident: (incidentId: string, body: IncidentLinkMajorIncidentInput) =>
     request<{ success: boolean; major_incident_id: string }>(`/incidents/${incidentId}/link-major-incident`, {
       method: 'POST',

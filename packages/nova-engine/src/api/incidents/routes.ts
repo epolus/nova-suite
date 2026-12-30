@@ -410,7 +410,12 @@ router.get('/similar-by-text', async (req: Request, res: Response, next: NextFun
 router.get('/by-ci/:ciId', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);
-    const incidents = await getIncidentsByCi(client, String(req.params.ciId));
+    const incidents = await getIncidentsByCi(
+      client,
+      String(req.params.ciId),
+      { id: req.user!.id, canViewAll: canReadAllIncidents(req) },
+      req.query.open === 'true',
+    );
     res.json({ incidents });
   } catch (err) {
     next(err);

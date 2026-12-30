@@ -390,6 +390,30 @@ router.get(
 );
 
 // ─── GET /api/changes/stats ───
+router.get('/by-ci/:ciId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!hasChangeRole(req) && !isAdminRole(req)) {
+      res.json({ changes: [] });
+      return;
+    }
+    const client = getRequestClient(req);
+    const openOnly = req.query.open === 'true';
+    const result = await client.query(
+      `SELECT c.id, c.number, c.title, c.status::text AS status, c.updated_at
+         FROM changes c
+         JOIN change_cis cc ON cc.change_id = c.id AND cc.tenant_id = c.tenant_id
+        WHERE c.tenant_id = current_tenant_id()
+          AND cc.ci_id = $1
+          ${openOnly ? `AND c.status::text NOT IN ('closed', 'cancelled', 'rejected')` : ''}
+        ORDER BY c.updated_at DESC`,
+      [req.params.ciId],
+    );
+    res.json({ changes: result.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/stats', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const client = getRequestClient(req);

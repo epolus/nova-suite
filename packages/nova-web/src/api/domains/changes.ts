@@ -41,6 +41,10 @@ export const changes = {
     return request<{ changes: Change[]; pagination: Pagination }>(`/changes?${qs}`);
   },
   get: (id: string) => request<ChangeDetail>(`/changes/${id}`),
+  byCi: (ciId: string, openOnly = false) =>
+    request<{ changes: Array<{ id: string; number: string; title: string; status: string }> }>(
+      `/changes/by-ci/${ciId}${openOnly ? '?open=true' : ''}`,
+    ),
   create: (data: CreateChangeInput) =>
     request<Change>('/changes', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: UpdateChangeInput) =>
