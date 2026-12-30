@@ -14,6 +14,8 @@
 //   GET    /api/cmdb/relationships
 //   POST   /api/cmdb/relationships
 //   DELETE /api/cmdb/relationships/:id
+// Work overlay:
+//   GET    /api/cmdb/work-overlay
 
 import { Router, Request, Response, NextFunction } from 'express';
 import type { PoolClient } from 'pg';
@@ -34,9 +36,11 @@ import {
   createCIRelationshipSchema,
   paginationSchema,
 } from '../../domain/schemas';
-import { NotFound, Conflict, Forbidden, BadRequest } from '../../middleware/errorHandler';
+import { AppError, NotFound, Conflict, Forbidden, BadRequest } from '../../middleware/errorHandler';
 import { hasConfigurationRole } from '../roles';
 import { currentSortValueSql, keysetNeighborClauses } from '../../domain/keyset-nav';
+import { parseUuidList } from '../../domain/cmdb-service-map';
+import { loadWorkOverlay } from './work';
 
 const router = Router();
 
@@ -280,7 +284,20 @@ router.get(
       }
       if (req.query.class) {
         idx++;
-        conditions.push(`cc.name = $${idx}`);
+        if (req.query.include_descendants === 'true') {
+          conditions.push(`cc.id IN (
+            WITH RECURSIVE class_tree AS (
+              SELECT id FROM ci_classes WHERE tenant_id = current_tenant_id() AND name = $${idx}
+              UNION ALL
+              SELECT child.id
+                FROM ci_classes child
+                JOIN class_tree parent ON child.parent_class = parent.id
+            )
+            SELECT id FROM class_tree
+          )`);
+        } else {
+          conditions.push(`cc.name = $${idx}`);
+        }
         params.push(req.query.class);
       }
       if (req.query.managed_by) {
@@ -351,7 +368,7 @@ router.get(
 
       const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-      const needsClassJoin = !!req.query.class || needsExtraJoins;
+      const needsClassJoin = !!req.query.class || needsExtraJoins || req.query.include_descendants === 'true';
       const countFrom = needsClassJoin
         ? `configuration_items ci JOIN ci_classes cc ON cc.id = ci.class_id
            LEFT JOIN users u ON u.id = ci.managed_by LEFT JOIN users ua ON ua.id = ci.assigned_to
@@ -577,6 +594,30 @@ router.post(
   },
 );
 
+// ─── GET /api/cmdb/work-overlay ───
+router.get('/work-overlay', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const client = getRequestClient(req);
+    const ciIds = parseUuidList(req.query.ci_ids);
+    const visible: string[] = [];
+    for (const ciId of ciIds) {
+      try {
+        await assertCiAccess(req, ciId);
+        visible.push(ciId);
+      } catch (err) {
+        if (err instanceof AppError && (err.statusCode === 403 || err.statusCode === 404)) {
+          continue;
+        }
+        throw err;
+      }
+    }
+    const items = visible.length > 0 ? await loadWorkOverlay(client, req, visible) : [];
+    res.json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ─── GET /api/cmdb/items/:id ───
 router.get('/items/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -587,13 +628,15 @@ router.get('/items/:id', async (req: Request, res: Response, next: NextFunction)
               cc.attributes AS class_attributes, cc.name AS class_name,
               u.display_name AS managed_by_name,
               ua.display_name AS assigned_to_name,
-              ag.name AS supported_by_name
+              ag.name AS supported_by_name,
+              svc.id AS linked_service_id, svc.name AS linked_service_name
        FROM configuration_items ci
        JOIN ci_classes cc ON cc.id = ci.class_id
        LEFT JOIN users u ON u.id = ci.managed_by
        LEFT JOIN users ua ON ua.id = ci.assigned_to
        LEFT JOIN assignment_groups ag ON ag.id = ci.supported_by
        LEFT JOIN locations l ON l.id = ci.location_id
+       LEFT JOIN services svc ON svc.cmdb_ci_id = ci.id
        WHERE ci.id = $1`,
       [req.params.id],
     );
@@ -613,17 +656,23 @@ router.get('/items/:id', async (req: Request, res: Response, next: NextFunction)
 
     // Get relationships
     const relsOut = await client.query(
-      `SELECT r.*, ci.name AS target_name, ci.display_name AS target_display_name
+      `SELECT r.*, ci.name AS target_name, ci.display_name AS target_display_name,
+              ci.status AS target_status, cc.name AS target_class_name,
+              cc.display_name AS target_class_display_name
        FROM ci_relationships r
        JOIN configuration_items ci ON ci.id = r.target_ci_id
+       JOIN ci_classes cc ON cc.id = ci.class_id
        WHERE r.source_ci_id = $1`,
       [req.params.id],
     );
 
     const relsIn = await client.query(
-      `SELECT r.*, ci.name AS source_name, ci.display_name AS source_display_name
+      `SELECT r.*, ci.name AS source_name, ci.display_name AS source_display_name,
+              ci.status AS source_status, cc.name AS source_class_name,
+              cc.display_name AS source_class_display_name
        FROM ci_relationships r
        JOIN configuration_items ci ON ci.id = r.source_ci_id
+       JOIN ci_classes cc ON cc.id = ci.class_id
        WHERE r.target_ci_id = $1`,
       [req.params.id],
     );
@@ -773,7 +822,8 @@ router.get('/items/:id/impact', async (req: Request, res: Response, next: NextFu
     const ciId = String(req.params.id);
     await assertCiAccess(req, ciId);
     const client = getRequestClient(req);
-    const depth = parseInt((req.query.depth as string) || '5', 10);
+    const parsedDepth = parseInt((req.query.depth as string) || '5', 10);
+    const depth = Number.isFinite(parsedDepth) ? Math.min(Math.max(parsedDepth, 1), 50) : 5;
 
     const result = await client.query(
       'SELECT * FROM cmdb_impact_analysis($1, $2)',

@@ -201,7 +201,7 @@ CI relationships form a directed graph. The `cmdb_impact_analysis` function perf
                    └───────────┘
 ```
 
-Querying impact analysis on PostgreSQL returns: Nova API, Web Srv 1, Web Srv 2 — everything that would be affected.
+Querying impact analysis on PostgreSQL returns Nova API and any CI that depends on Nova API — the blast radius if PostgreSQL goes down.
 
 ## Deployment Architecture
 

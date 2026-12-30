@@ -130,6 +130,10 @@ export function registerChangePaths(registry: OpenAPIRegistry): void {
     sort_dir: z.enum(['asc', 'desc']).optional(),
   }).partial()).loose() });
 
+  registerOp(registry, 'get', '/changes/by-ci/{ciId}', 'Changes', 'List changes linked to a CI', {
+    200: { description: 'Changes for CI' },
+  }, { params: z.object({ ciId: uuidSchema }), query: z.object({ open: z.enum(['true', 'false']).optional() }) });
+
   registerOp(registry, 'get', '/changes/stats', 'Changes', 'Change dashboard stats', {
     200: { description: 'Stats' },
   });

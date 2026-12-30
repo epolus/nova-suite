@@ -43,6 +43,12 @@ export default function CiDetailsTab({
             <dt className="text-gray-500">{fieldLabel('class')}</dt>
             <dd className="text-gray-900 font-medium">{ci.class_display_name}</dd>
           </div>
+          {ci.linked_service_name && (
+            <div className="flex justify-between">
+              <dt className="text-gray-500">{tCmdb('linkedService')}</dt>
+              <dd className="text-gray-900 font-medium">{ci.linked_service_name}</dd>
+            </div>
+          )}
           <div className="flex justify-between">
             <dt className="text-gray-500">{tCmdb('managedBy')}</dt>
             <dd className="text-gray-900">{ci.managed_by_name || tTable('emDash')}</dd>

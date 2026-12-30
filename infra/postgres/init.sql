@@ -642,6 +642,7 @@ CREATE TABLE services (
   name        text NOT NULL,
   description text,
   assignment_group_id uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
+  cmdb_ci_id  uuid,
   is_active   boolean NOT NULL DEFAULT true,
   created_at  timestamptz NOT NULL DEFAULT now(),
   updated_at  timestamptz NOT NULL DEFAULT now(),
@@ -1335,7 +1336,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.62', 'service_health'),
   ('v00.01.63', 'catalog_localization'),
   ('v00.01.64', 'recurring_holidays'),
-  ('v00.01.65', 'query_performance');
+  ('v00.01.65', 'query_performance'),
+  ('v00.01.66', 'cmdb_service_mapping');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -1895,6 +1897,10 @@ $$ LANGUAGE sql STABLE;
 -- ============================================================
 -- FUNCTION CMDB IMPACT ANALYSIS
 -- ============================================================
+-- Impact = CIs that would be affected if this CI goes down (dependents).
+-- depends_on / runs_on / part_of: source needs target, so a target failure hits the source.
+-- used_by: source is used by target, so a source failure hits the target.
+-- part_of is walked both ways: children of a failed parent, and a parent of a failed child.
 CREATE OR REPLACE FUNCTION cmdb_impact_analysis(p_ci_id uuid, p_depth integer DEFAULT 5)
 RETURNS TABLE(
   ci_id uuid,
@@ -1902,34 +1908,34 @@ RETURNS TABLE(
   relationship_type text,
   depth integer
 ) AS $$
-WITH RECURSIVE impact AS (
-  -- Base: direct dependents
-  SELECT
-    r.target_ci_id AS ci_id,
-    ci.name AS ci_name,
-    r.relationship_type,
-    1 AS depth
-  FROM ci_relationships r
-  JOIN configuration_items ci ON ci.id = r.target_ci_id
-  WHERE r.source_ci_id = p_ci_id
-    AND r.relationship_type IN ('depends_on', 'runs_on', 'part_of')
-
+WITH RECURSIVE dependents AS (
+  SELECT p_ci_id AS ci_id, 0 AS depth, NULL::text AS relationship_type
   UNION
-
-  -- Recursive: dependents of dependents
-  SELECT
-    r.target_ci_id,
-    ci.name,
-    r.relationship_type,
-    imp.depth + 1
-  FROM ci_relationships r
-  JOIN configuration_items ci ON ci.id = r.target_ci_id
-  JOIN impact imp ON imp.ci_id = r.source_ci_id
-  WHERE imp.depth < p_depth
-    AND r.relationship_type IN ('depends_on', 'runs_on', 'part_of')
+  SELECT nxt.ci_id, d.depth + 1, nxt.relationship_type
+  FROM dependents d
+  JOIN LATERAL (
+    SELECT r.source_ci_id AS ci_id, r.relationship_type
+      FROM ci_relationships r
+     WHERE r.target_ci_id = d.ci_id
+       AND r.relationship_type IN ('depends_on', 'runs_on', 'part_of')
+    UNION
+    SELECT r.target_ci_id, r.relationship_type
+      FROM ci_relationships r
+     WHERE r.source_ci_id = d.ci_id
+       AND r.relationship_type IN ('used_by', 'part_of')
+  ) nxt ON true
+  WHERE d.depth < p_depth
+    AND nxt.ci_id IS DISTINCT FROM p_ci_id
 )
-SELECT DISTINCT ON (impact.ci_id) * FROM impact
-ORDER BY impact.ci_id, impact.depth;
+SELECT DISTINCT ON (dependents.ci_id)
+       dependents.ci_id,
+       ci.name,
+       dependents.relationship_type,
+       dependents.depth
+  FROM dependents
+  JOIN configuration_items ci ON ci.id = dependents.ci_id
+ WHERE dependents.depth > 0
+ ORDER BY dependents.ci_id, dependents.depth;
 $$ LANGUAGE sql STABLE;
 
 -- ============================================================
@@ -2773,7 +2779,32 @@ INSERT INTO configuration_items (id, tenant_id, class_id, name, display_name, st
    'a0000000-0000-0000-0000-000000000001',
    'e0000000-0000-0000-0000-000000000004',
    'fw-prod-01', 'Production Firewall', 'installed', 'production',
-   '{"device_type": "firewall", "ip_address": "10.0.0.1", "firmware_version": "7.4.1"}');
+   '{"device_type": "firewall", "ip_address": "10.0.0.1", "firmware_version": "7.4.1"}'),
+  ('f7000000-0000-0000-0000-000000000001',
+   'a0000000-0000-0000-0000-000000000001',
+   'e0000000-0000-0000-0000-000000000028',
+   'email-service', 'Email Service', 'installed', 'production',
+   '{"tier": "gold"}'),
+  ('f7000000-0000-0000-0000-000000000002',
+   'a0000000-0000-0000-0000-000000000001',
+   'e0000000-0000-0000-0000-000000000028',
+   'vpn-service', 'VPN', 'installed', 'production',
+   '{"tier": "gold"}'),
+  ('f7000000-0000-0000-0000-000000000003',
+   'a0000000-0000-0000-0000-000000000001',
+   'e0000000-0000-0000-0000-000000000028',
+   'sap-erp', 'SAP ERP', 'installed', 'production',
+   '{"tier": "gold"}'),
+  ('f7000000-0000-0000-0000-000000000004',
+   'a0000000-0000-0000-0000-000000000001',
+   'e0000000-0000-0000-0000-000000000028',
+   'corporate-network', 'Corporate Network', 'installed', 'production',
+   '{"tier": "gold"}'),
+  ('f7000000-0000-0000-0000-000000000005',
+   'a0000000-0000-0000-0000-000000000001',
+   'e0000000-0000-0000-0000-000000000028',
+   'file-storage', 'File Storage', 'installed', 'production',
+   '{"tier": "silver"}');
 
 -- CMDB RELATIONSHIPS (SEED)
 INSERT INTO ci_relationships (tenant_id, source_ci_id, target_ci_id, relationship_type) VALUES
@@ -2789,7 +2820,18 @@ INSERT INTO ci_relationships (tenant_id, source_ci_id, target_ci_id, relationshi
   ('a0000000-0000-0000-0000-000000000001',
    'f0000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000005', 'connected_to'),
   ('a0000000-0000-0000-0000-000000000001',
-   'f0000000-0000-0000-0000-000000000002', 'f0000000-0000-0000-0000-000000000005', 'connected_to');
+   'f0000000-0000-0000-0000-000000000002', 'f0000000-0000-0000-0000-000000000005', 'connected_to'),
+  -- Business services depend on the infrastructure they need
+  ('a0000000-0000-0000-0000-000000000001',
+   'f7000000-0000-0000-0000-000000000003', 'f0000000-0000-0000-0000-000000000004', 'depends_on'),
+  ('a0000000-0000-0000-0000-000000000001',
+   'f7000000-0000-0000-0000-000000000003', 'f0000000-0000-0000-0000-000000000003', 'depends_on'),
+  ('a0000000-0000-0000-0000-000000000001',
+   'f7000000-0000-0000-0000-000000000004', 'f0000000-0000-0000-0000-000000000005', 'depends_on'),
+  ('a0000000-0000-0000-0000-000000000001',
+   'f7000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000001', 'depends_on'),
+  ('a0000000-0000-0000-0000-000000000001',
+   'f7000000-0000-0000-0000-000000000005', 'f0000000-0000-0000-0000-000000000003', 'depends_on');
 
 -- ============================================================
 -- DEFERRED FOREIGN KEYS
@@ -2797,6 +2839,29 @@ INSERT INTO ci_relationships (tenant_id, source_ci_id, target_ci_id, relationshi
 ALTER TABLE incidents
   ADD CONSTRAINT fk_incidents_ci
   FOREIGN KEY (configuration_item_id) REFERENCES configuration_items(id);
+
+ALTER TABLE services
+  ADD CONSTRAINT fk_services_cmdb_ci
+  FOREIGN KEY (cmdb_ci_id) REFERENCES configuration_items(id) ON DELETE SET NULL;
+
+CREATE UNIQUE INDEX uq_services_tenant_cmdb_ci
+  ON services(tenant_id, cmdb_ci_id)
+  WHERE cmdb_ci_id IS NOT NULL;
+
+CREATE INDEX idx_services_cmdb_ci
+  ON services(tenant_id, cmdb_ci_id)
+  WHERE cmdb_ci_id IS NOT NULL;
+
+UPDATE services
+   SET cmdb_ci_id = CASE id
+     WHEN 'a6000000-0000-0000-0000-000000000001' THEN 'f7000000-0000-0000-0000-000000000001'::uuid
+     WHEN 'a6000000-0000-0000-0000-000000000002' THEN 'f7000000-0000-0000-0000-000000000002'::uuid
+     WHEN 'a6000000-0000-0000-0000-000000000003' THEN 'f7000000-0000-0000-0000-000000000003'::uuid
+     WHEN 'a6000000-0000-0000-0000-000000000004' THEN 'f7000000-0000-0000-0000-000000000004'::uuid
+     WHEN 'a6000000-0000-0000-0000-000000000005' THEN 'f7000000-0000-0000-0000-000000000005'::uuid
+     ELSE cmdb_ci_id
+   END
+ WHERE tenant_id = 'a0000000-0000-0000-0000-000000000001';
 
 -- ============================================================
 -- IMPORT STAGING TABLES
@@ -5889,8 +5954,33 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  WITH tenant AS (
+  WITH RECURSIVE tenant AS (
     SELECT NULLIF(current_tenant_id(), '00000000-0000-0000-0000-000000000000'::uuid) AS id
+  ),
+  mapped_roots AS (
+    SELECT s.id AS service_id, s.cmdb_ci_id AS ci_id
+      FROM services s
+      JOIN tenant t ON s.tenant_id = t.id
+     WHERE s.cmdb_ci_id IS NOT NULL
+  ),
+  mapped_tree AS (
+    SELECT service_id, ci_id, 0 AS depth
+      FROM mapped_roots
+    UNION
+    SELECT mt.service_id, nxt.ci_id, mt.depth + 1
+      FROM mapped_tree mt
+      JOIN LATERAL (
+        SELECT r.target_ci_id AS ci_id
+          FROM ci_relationships r
+         WHERE r.source_ci_id = mt.ci_id
+           AND r.relationship_type IN ('depends_on', 'runs_on', 'part_of', 'used_by')
+        UNION
+        SELECT r.source_ci_id
+          FROM ci_relationships r
+         WHERE r.target_ci_id = mt.ci_id
+           AND r.relationship_type IN ('part_of', 'used_by')
+      ) nxt ON true
+     WHERE mt.depth < 8
   ),
   service_cis AS (
     SELECT DISTINCT i.service_id, i.configuration_item_id AS ci_id, i.company_id
@@ -5913,6 +6003,9 @@ AS $$
       JOIN tenant t ON c.tenant_id = t.id
      WHERE c.service_id IS NOT NULL
        AND c.status::text NOT IN ('cancelled', 'rejected')
+    UNION
+    SELECT DISTINCT mt.service_id, mt.ci_id, NULL::uuid AS company_id
+      FROM mapped_tree mt
   ),
   mapped AS (
     SELECT li.service_id,

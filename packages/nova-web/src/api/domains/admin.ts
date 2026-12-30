@@ -90,9 +90,9 @@ export const admin = {
     request<{ success: boolean }>(`/admin/assignment-groups/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   // Services
   services: () => request<{ services: ServiceAdminItem[] }>('/admin/services'),
-  createService: (data: { name: string; description?: string; assignment_group_id?: string | null }) =>
+  createService: (data: { name: string; description?: string; assignment_group_id?: string | null; cmdb_ci_id?: string | null; create_cmdb_ci?: boolean }) =>
     request<{ id: string }>('/admin/services', { method: 'POST', body: JSON.stringify(data) }),
-  updateService: (id: string, data: { name?: string; description?: string; is_active?: boolean; assignment_group_id?: string | null }) =>
+  updateService: (id: string, data: { name?: string; description?: string; is_active?: boolean; assignment_group_id?: string | null; cmdb_ci_id?: string | null; create_cmdb_ci?: boolean }) =>
     request<{ success: boolean }>(`/admin/services/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   // SLA Definitions
   slaDefinitions: () => request<{ sla_definitions: SlaDefinition[] }>('/admin/sla-definitions'),

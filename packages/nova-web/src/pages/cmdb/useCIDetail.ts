@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useLocation } from 'react-router';
-import { cmdb, auth, admin, problems, incidents, assets } from '../../api/client';
+import { cmdb, auth, admin, problems, incidents, assets, changes } from '../../api/client';
 import type { CI, CIClass, CIRelationship, CIHistoryEntry, ImpactedCI, Problem, Incident, Asset } from '../../api/client';
+import type { RelatedChange } from './CiRelatedWorkTab';
 import { useAuth } from '../../context/AuthContext';
 import { canManageConfigurationItems } from '../../utils/roles';
 import { useTranslations } from 'use-intl';
@@ -41,6 +42,7 @@ export function useCIDetail() {
   const [impact, setImpact] = useState<ImpactedCI[]>([]);
   const [relatedProblems, setRelatedProblems] = useState<Problem[]>([]);
   const [relatedIncidents, setRelatedIncidents] = useState<Incident[]>([]);
+  const [relatedChanges, setRelatedChanges] = useState<RelatedChange[]>([]);
   const [linkedAssets, setLinkedAssets] = useState<Asset[]>([]);
   const [activeTab, setActiveTab] = useState<'details' | 'related' | 'relationships' | 'history' | 'impact'>('details');
   const [loading, setLoading] = useState(true);
@@ -60,8 +62,9 @@ export function useCIDetail() {
       cmdb.nav(ciId, listParams),
       problems.byCi(ciId).catch(() => ({ problems: [] as Problem[] })),
       incidents.byCi(ciId).catch(() => ({ incidents: [] as Incident[] })),
+      changes.byCi(ciId).catch(() => ({ changes: [] as RelatedChange[] })),
       assets.list({ linked_ci_id: ciId }).catch(() => ({ assets: [] as Asset[] })),
-    ]).then(async ([ciRes, histRes, impactRes, classRes, navRes, problemRes, incidentRes, assetRes]) => {
+    ]).then(async ([ciRes, histRes, impactRes, classRes, navRes, problemRes, incidentRes, changeRes, assetRes]) => {
       setPrevId(navRes.prev_id);
       setNextId(navRes.next_id);
       setCi(ciRes);
@@ -70,6 +73,7 @@ export function useCIDetail() {
       setClasses(classRes.classes);
       setRelatedProblems(problemRes.problems);
       setRelatedIncidents(incidentRes.incidents);
+      setRelatedChanges(changeRes.changes);
       setLinkedAssets(assetRes.assets);
 
       // Resolve reference attributes to display names
@@ -143,6 +147,8 @@ export function useCIDetail() {
         setImpact([]);
         setClasses([]);
         setRelatedProblems([]);
+        setRelatedIncidents([]);
+        setRelatedChanges([]);
         setRefNames({});
         setPrevId(null);
         setNextId(null);
@@ -170,8 +176,9 @@ export function useCIDetail() {
       cmdb.nav(id, listParams),
       problems.byCi(id).catch(() => ({ problems: [] as Problem[] })),
       incidents.byCi(id).catch(() => ({ incidents: [] as Incident[] })),
+      changes.byCi(id).catch(() => ({ changes: [] as RelatedChange[] })),
       assets.list({ linked_ci_id: id }).catch(() => ({ assets: [] as Asset[] })),
-    ]).then(async ([ciRes, histRes, impactRes, classRes, navRes, problemRes, incidentRes, assetRes]) => {
+    ]).then(async ([ciRes, histRes, impactRes, classRes, navRes, problemRes, incidentRes, changeRes, assetRes]) => {
       if (cancelled) return;
       setPrevId(navRes.prev_id);
       setNextId(navRes.next_id);
@@ -181,6 +188,7 @@ export function useCIDetail() {
       setClasses(classRes.classes);
       setRelatedProblems(problemRes.problems);
       setRelatedIncidents(incidentRes.incidents);
+      setRelatedChanges(changeRes.changes);
       setLinkedAssets(assetRes.assets);
 
       const allAttrs = resolveClassAttrs(ciRes.class_id, classRes.classes);
@@ -255,6 +263,8 @@ export function useCIDetail() {
         setImpact([]);
         setClasses([]);
         setRelatedProblems([]);
+        setRelatedIncidents([]);
+        setRelatedChanges([]);
         setRefNames({});
         setPrevId(null);
         setNextId(null);
@@ -371,6 +381,7 @@ export function useCIDetail() {
     impact,
     relatedProblems,
     relatedIncidents,
+    relatedChanges,
     linkedAssets,
     activeTab,
     setActiveTab,

@@ -40,6 +40,8 @@ export interface CI {
   managed_by_name?: string;
   assigned_to_name?: string;
   supported_by_name?: string;
+  linked_service_id?: string | null;
+  linked_service_name?: string | null;
 }
 
 export interface CIRelationship {
@@ -50,8 +52,39 @@ export interface CIRelationship {
   notes: string | null;
   source_name?: string;
   source_display_name?: string;
+  source_status?: string;
+  source_class_name?: string;
+  source_class_display_name?: string;
   target_name?: string;
   target_display_name?: string;
+  target_status?: string;
+  target_class_name?: string;
+  target_class_display_name?: string;
+}
+
+export interface CiWorkIncident {
+  id: string;
+  number: string;
+  title: string;
+  status: string;
+  priority: number;
+}
+
+export interface CiWorkChange {
+  id: string;
+  number: string;
+  title: string;
+  status: string;
+}
+
+export interface CiWorkOverlay {
+  ci_id: string;
+  open_incidents: number;
+  open_changes: number;
+  open_p1_p2: number;
+  implementing_changes: number;
+  incidents: CiWorkIncident[];
+  changes: CiWorkChange[];
 }
 
 export interface CIHistoryEntry {

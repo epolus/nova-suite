@@ -182,8 +182,8 @@ curl http://localhost:4000/api/cmdb/items \
 curl http://localhost:4000/api/cmdb/items/f0000000-0000-0000-0000-000000000004 \
   -H "Authorization: Bearer $TOKEN"
 
-# Impact analysis — what depends on the Nova API?
-curl "http://localhost:4000/api/cmdb/items/f0000000-0000-0000-0000-000000000004/impact?depth=3" \
+# Impact analysis — what would be affected if Production PostgreSQL goes down?
+curl "http://localhost:4000/api/cmdb/items/f0000000-0000-0000-0000-000000000003/impact?depth=3" \
   -H "Authorization: Bearer $TOKEN"
 ```
 

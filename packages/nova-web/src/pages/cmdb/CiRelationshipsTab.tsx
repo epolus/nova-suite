@@ -1,15 +1,4 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useNavigate } from 'react-router';
-import {
-  Background,
-  Controls,
-  Edge,
-  MarkerType,
-  MiniMap,
-  Node,
-  ReactFlow,
-} from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
 import { Link } from 'react-router';
 import { useTranslations } from 'use-intl';
 import type { CI } from '../../api/client';
@@ -17,6 +6,7 @@ import Card from '../../components/Card';
 import Badge from '../../components/Badge';
 import { useStatusLabel } from '@/i18n/hooks';
 import { RELATIONSHIP_VALUES, type CIData, type RelForm } from './useCIDetail';
+import CiDependencyGraph from './CiDependencyGraph';
 
 export default function CiRelationshipsTab({
   ci,
@@ -55,103 +45,46 @@ export default function CiRelationshipsTab({
   handleAddRelationship: () => void;
   cancelRelForm: () => void;
 }) {
-  const navigate = useNavigate();
   const tCmdb = useTranslations('pages.cmdb');
   const tActions = useTranslations('common.actions');
   const statusLabel = useStatusLabel();
 
   const selectedTarget = ciSearchResults.find((c) => c.id === relForm.target);
-  const relationshipNodes: Node[] = [
-    {
-      id: ci.id,
-      position: { x: 320, y: 180 },
-      data: { label: ci.display_name || ci.name },
-      style: {
-        border: '2px solid #4f46e5',
-        borderRadius: 10,
-        background: '#eef2ff',
-        fontWeight: 600,
-      },
-    },
-    ...ci.relationships.incoming.map((rel, idx) => ({
-      id: rel.source_ci_id,
-      position: { x: 60, y: 60 + idx * 90 },
-      data: { label: rel.source_display_name || rel.source_name || rel.source_ci_id },
-      style: { borderRadius: 10 },
-    })),
-    ...ci.relationships.outgoing
-      .filter((rel) => rel.target_ci_id !== ci.id)
-      .map((rel, idx) => ({
-        id: rel.target_ci_id,
-        position: { x: 580, y: 60 + idx * 90 },
-        data: { label: rel.target_display_name || rel.target_name || rel.target_ci_id },
-        style: { borderRadius: 10 },
-      })),
-  ].filter((node, idx, arr) => arr.findIndex((n) => n.id === node.id) === idx);
-  const relationshipEdges: Edge[] = [
-    ...ci.relationships.incoming.map((rel) => ({
-      id: `rel-${rel.id}`,
-      source: rel.source_ci_id,
-      target: ci.id,
-      label: rel.relationship_type,
-      markerEnd: { type: MarkerType.ArrowClosed },
-      data: { relationshipId: rel.id },
-      animated: rel.relationship_type === 'depends_on',
-    })),
-    ...ci.relationships.outgoing.map((rel) => ({
-      id: `rel-${rel.id}`,
-      source: ci.id,
-      target: rel.target_ci_id,
-      label: rel.relationship_type,
-      markerEnd: { type: MarkerType.ArrowClosed },
-      data: { relationshipId: rel.id },
-      animated: rel.relationship_type === 'depends_on',
-    })),
-  ];
-  const selectedFlowRelationshipId = relationshipEdges.find((e) => e.id === selectedFlowEdgeId)?.data?.relationshipId as string | undefined;
+  const selectedFlowRelationshipId = selectedFlowEdgeId?.startsWith('rel-')
+    ? selectedFlowEdgeId.slice(4)
+    : undefined;
 
   return (
     <div className="space-y-6">
-      <Card>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold text-gray-900">{tCmdb('relationshipFlow')}</h3>
-          {canEdit && selectedFlowRelationshipId && (
-            <button
-              onClick={() => {
-                void handleDeleteRelationship(selectedFlowRelationshipId);
-                setSelectedFlowEdgeId(null);
-              }}
-              className="px-3 py-1.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100"
-            >
-              {tCmdb('removeSelectedEdge')}
-            </button>
-          )}
-        </div>
-        <div className="cmdb-relationship-flow h-[380px] border border-gray-200 rounded-lg overflow-hidden bg-white">
-          <ReactFlow
-            nodes={relationshipNodes}
-            edges={relationshipEdges}
-            fitView
-            onEdgeClick={(_, edge) => setSelectedFlowEdgeId(edge.id)}
-            onPaneClick={() => setSelectedFlowEdgeId(null)}
-            onNodeClick={(_, node) => {
-              if (node.id !== ci.id) {
-                navigate(`/cmdb/${node.id}`);
-              }
+      {canEdit && selectedFlowRelationshipId && (
+        <div className="flex justify-end">
+          <button
+            onClick={() => {
+              void handleDeleteRelationship(selectedFlowRelationshipId);
+              setSelectedFlowEdgeId(null);
             }}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            elementsSelectable
+            className="px-3 py-1.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100"
           >
-            <Background />
-            <MiniMap />
-            <Controls />
-          </ReactFlow>
+            {tCmdb('removeSelectedEdge')}
+          </button>
         </div>
-        <p className="text-xs text-gray-500 mt-2">
-          {tCmdb('flowHint')}
-        </p>
-      </Card>
+      )}
+      <CiDependencyGraph
+        root={{
+          id: ci.id,
+          name: ci.name,
+          display_name: ci.display_name,
+          status: ci.status,
+          class_name: ci.class_name,
+          class_display_name: ci.class_display_name,
+        }}
+        outgoing={ci.relationships.outgoing}
+        incoming={ci.relationships.incoming}
+        selectedFlowEdgeId={selectedFlowEdgeId}
+        setSelectedFlowEdgeId={setSelectedFlowEdgeId}
+        title={tCmdb('relationshipFlow')}
+        hint={tCmdb('flowHint')}
+      />
 
       {/* Add Relationship Button */}
       {canEdit && !showRelForm && (

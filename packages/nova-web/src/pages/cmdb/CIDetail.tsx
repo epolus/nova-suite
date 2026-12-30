@@ -25,6 +25,7 @@ export default function CIDetail() {
     impact,
     relatedProblems,
     relatedIncidents,
+    relatedChanges,
     linkedAssets,
     activeTab,
     setActiveTab,
@@ -78,7 +79,7 @@ export default function CIDetail() {
     );
   }
 
-  const relatedCount = relatedProblems.length + relatedIncidents.length;
+  const relatedCount = relatedProblems.length + relatedIncidents.length + relatedChanges.length;
   const tabs = [
     { key: 'details' as const, label: tCmdb('tabs.details') },
     { key: 'related' as const, label: tCmdb('tabs.related', { count: relatedCount }) },
@@ -150,6 +151,7 @@ export default function CIDetail() {
           ciId={id}
           relatedProblems={relatedProblems}
           relatedIncidents={relatedIncidents}
+          relatedChanges={relatedChanges}
         />
       )}
 
@@ -177,7 +179,7 @@ export default function CIDetail() {
 
       {activeTab === 'history' && <CiHistoryTab history={history} />}
 
-      {activeTab === 'impact' && <CiImpactTab impact={impact} ciName={ci.name} />}
+      {activeTab === 'impact' && <CiImpactTab impact={impact} ci={ci} />}
     </>
   );
 }

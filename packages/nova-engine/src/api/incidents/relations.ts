@@ -254,14 +254,31 @@ export async function getSimilarByText(
 
 // ─── GET /api/incidents/by-ci/:ciId ───
 
-export async function getIncidentsByCi(client: PoolClient, ciId: string): Promise<unknown[]> {
+export async function getIncidentsByCi(
+  client: PoolClient,
+  ciId: string,
+  actor: { id: string; canViewAll: boolean },
+  openOnly = false,
+): Promise<unknown[]> {
+  const params: unknown[] = [ciId];
+  let visibility = '';
+  if (!actor.canViewAll) {
+    params.push(actor.id);
+    visibility = `AND ${endUserIncidentVisibilityCondition('$2')}`;
+  }
+  const openClause = openOnly
+    ? `AND i.status::text NOT IN ('resolved', 'closed', 'cancelled')`
+    : '';
   const rows = await client.query(
-    `SELECT id, number, title, status, priority, updated_at
-       FROM incidents
-       WHERE tenant_id = current_tenant_id()
-         AND configuration_item_id = $1
-       ORDER BY updated_at DESC`,
-    [ciId],
+    `SELECT DISTINCT i.id, i.number, i.title, i.status, i.priority, i.updated_at
+       FROM incidents i
+       LEFT JOIN incident_affected_cis ac ON ac.incident_id = i.id AND ac.tenant_id = i.tenant_id
+      WHERE i.tenant_id = current_tenant_id()
+        AND (i.configuration_item_id = $1 OR ac.ci_id = $1)
+        ${openClause}
+        ${visibility}
+      ORDER BY i.updated_at DESC`,
+    params,
   );
   return rows.rows;
 }
