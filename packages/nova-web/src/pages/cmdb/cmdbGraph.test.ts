@@ -59,4 +59,25 @@ describe('cmdb graph expand/collapse', () => {
     );
     expect(collapsed.cis.map((ci) => ci.id).sort()).toEqual(['api', 'root']);
   });
+
+  it('drops expanded flags for nodes removed by a parent collapse', () => {
+    const edges = [
+      { id: 'e1', source: 'root', target: 'db', relationship_type: 'depends_on', relationshipId: 'e1' },
+      { id: 'e2', source: 'api', target: 'db', relationship_type: 'depends_on', relationshipId: 'e2' },
+      { id: 'e3', source: 'api', target: 'web', relationship_type: 'runs_on', relationshipId: 'e3' },
+    ];
+    const collapsed = pruneUnreachable(
+      'root',
+      new Set(['root', 'api']),
+      [
+        { id: 'root', name: 'Root' },
+        { id: 'db', name: 'DB' },
+        { id: 'api', name: 'API' },
+        { id: 'web', name: 'Web' },
+      ],
+      edges,
+    );
+    expect(collapsed.cis.map((ci) => ci.id).sort()).toEqual(['db', 'root']);
+    expect([...collapsed.expandedIds].sort()).toEqual(['root']);
+  });
 });

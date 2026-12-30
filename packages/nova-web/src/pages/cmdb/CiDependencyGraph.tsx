@@ -7,6 +7,8 @@ import {
   MarkerType,
   MiniMap,
   ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
   type Edge,
   type Node,
 } from '@xyflow/react';
@@ -30,6 +32,44 @@ import {
 } from './cmdbGraph';
 
 const nodeTypes = { ci: CiGraphNode };
+
+function FitGraphView({ revision }: { revision: string }) {
+  const { fitView, getNodes } = useReactFlow();
+
+  useEffect(() => {
+    let cancelled = false;
+    let tries = 0;
+    let frame = 0;
+
+    const attempt = () => {
+      if (cancelled) return;
+      const current = getNodes();
+      const measured = current.length > 0 && current.every((node) => {
+        const width = node.measured?.width ?? node.width;
+        const height = node.measured?.height ?? node.height;
+        return Boolean(width && height);
+      });
+      if (measured || tries >= 30) {
+        void fitView({
+          padding: { top: '24px', right: '220px', bottom: '170px', left: '56px' },
+          duration: 220,
+          maxZoom: 1,
+        });
+        return;
+      }
+      tries += 1;
+      frame = requestAnimationFrame(attempt);
+    };
+
+    frame = requestAnimationFrame(attempt);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [fitView, getNodes, revision]);
+
+  return null;
+}
 
 export default function CiDependencyGraph({
   root,
@@ -92,15 +132,25 @@ export default function CiDependencyGraph({
     return () => { cancelled = true; };
   }, [cis]);
 
+  const graphRevision = [
+    cis.map((ci) => ci.id).join(','),
+    edges.map((edge) => edge.id).join(','),
+    cis.map((ci) => {
+      const work = overlay[ci.id];
+      return `${ci.id}:${work?.open_incidents ?? 0}:${work?.open_changes ?? 0}`;
+    }).join(','),
+  ].join('|');
+
   const toggleExpand = useCallback(async (ciId: string) => {
     if (ciId === root.id) return;
     if (expandedIds.has(ciId)) {
       const nextExpanded = new Set(expandedIds);
       nextExpanded.delete(ciId);
       const pruned = pruneUnreachable(root.id, nextExpanded, cis, edges);
-      setExpandedIds(nextExpanded);
+      setExpandedIds(pruned.expandedIds);
       setCis(pruned.cis);
       setEdges(pruned.edges);
+      setSelectedId((current) => (pruned.cis.some((ci) => ci.id === current) ? current : root.id));
       return;
     }
     const depth = hopDepth(root.id, edges).get(ciId) ?? 0;
@@ -180,28 +230,31 @@ export default function CiDependencyGraph({
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_280px] gap-4">
         <div className="cmdb-relationship-flow h-[460px] border border-gray-200 rounded-lg overflow-hidden bg-white">
-          <ReactFlow
-            nodes={nodes}
-            edges={flowEdges}
-            nodeTypes={nodeTypes}
-            fitView
-            onEdgeClick={(_, edge) => setSelectedFlowEdgeId(edge.id)}
-            onPaneClick={() => {
-              setSelectedFlowEdgeId(null);
-              setSelectedId(root.id);
-            }}
-            onNodeClick={(_, node) => {
-              setSelectedId(node.id);
-              setSelectedFlowEdgeId(null);
-            }}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            elementsSelectable
-          >
-            <Background />
-            <MiniMap />
-            <Controls />
-          </ReactFlow>
+          <ReactFlowProvider>
+            <ReactFlow
+              nodes={nodes}
+              edges={flowEdges}
+              nodeTypes={nodeTypes}
+              fitView
+              onEdgeClick={(_, edge) => setSelectedFlowEdgeId(edge.id)}
+              onPaneClick={() => {
+                setSelectedFlowEdgeId(null);
+                setSelectedId(root.id);
+              }}
+              onNodeClick={(_, node) => {
+                setSelectedId(node.id);
+                setSelectedFlowEdgeId(null);
+              }}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              elementsSelectable
+            >
+              <FitGraphView revision={graphRevision} />
+              <Background />
+              <MiniMap />
+              <Controls />
+            </ReactFlow>
+          </ReactFlowProvider>
         </div>
         <div className="rounded-lg border border-gray-200 p-4 space-y-3">
           <div>

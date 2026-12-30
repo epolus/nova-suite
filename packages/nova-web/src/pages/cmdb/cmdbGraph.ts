@@ -124,11 +124,12 @@ export function pruneUnreachable(
   expandedIds: Set<string>,
   cis: GraphCi[],
   edges: GraphEdge[],
-): { cis: GraphCi[]; edges: GraphEdge[] } {
+): { cis: GraphCi[]; edges: GraphEdge[]; expandedIds: Set<string> } {
   const keep = reachableFromRoot(rootId, expandedIds, edges);
   return {
     cis: cis.filter((ci) => keep.has(ci.id)),
     edges: edges.filter((edge) => keep.has(edge.source) && keep.has(edge.target)),
+    expandedIds: new Set([...expandedIds].filter((id) => keep.has(id))),
   };
 }
 
