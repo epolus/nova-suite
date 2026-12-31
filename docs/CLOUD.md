@@ -116,8 +116,6 @@ Worker callbacks use `NOVA_ENGINE_URL` (Compose default `http://nova-engine:4000
 6. Start engine, worker, web, and the edge proxy.
 7. Scrape `/metrics` and ship pino logs to CloudWatch or Azure Monitor.
 
-AGPL-3.0 still applies if the hosted service is offered to others.
-
 ### Compose overlay
 
 `docker-compose.cloud.yml` points migrate, engine, and worker at managed hosts. Example:
