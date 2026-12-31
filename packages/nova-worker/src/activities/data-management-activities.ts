@@ -1,6 +1,4 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import fs from 'node:fs';
-import path from 'node:path';
 import {
   DATA_MANAGEMENT_CHUNK_SIZE,
   compileDataManagementMatch,
@@ -9,6 +7,7 @@ import {
   type DataManagementAction,
   type DataManagementFilter,
 } from '@nova-suite/shared';
+import { deleteStoredObject } from '@nova-suite/shared/node';
 import { config } from '../config';
 import { withTenantContext } from '../db';
 import { activityHeartbeat, throwIfActivityCancelled } from './activity-context';
@@ -151,7 +150,7 @@ export async function runDataManagementJob(jobId: string, tenantId: string): Pro
         throw new Error('Retention job did not advance');
       }
       cursor = nextCursor;
-      for (const key of chunk.keys) unlinkStorageKey(config.uploads.dir, key);
+      for (const key of chunk.keys) await deleteStoredObject(key);
       activityHeartbeat({ jobId, step });
     }
 
@@ -239,15 +238,3 @@ function resolveTarget(job: JobRow): ReturnType<typeof dataManagementTargetSpec>
   }
 }
 
-function unlinkStorageKey(uploadDir: string, storageKey: string): void {
-  if (!storageKey || storageKey.includes('\0') || storageKey.includes('..') || path.isAbsolute(storageKey)) return;
-  const root = path.resolve(uploadDir);
-  const resolved = path.resolve(root, storageKey);
-  const prefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
-  if (!resolved.startsWith(prefix)) return;
-  try {
-    fs.unlinkSync(resolved);
-  } catch {
-    // file may already be gone
-  }
-}

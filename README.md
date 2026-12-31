@@ -379,6 +379,7 @@ nova-suite/
 │   ├── ENVIRONMENT.md
 │   ├── EVENT_MANAGEMENT.md
 │   ├── HIGH_AVAILABILITY.md
+│   ├── CLOUD.md
 │   ├── ITAM_DISCOVERY.md
 │   ├── OBSERVABILITY.md
 │   ├── OPERATIONS_RUNBOOK.md
@@ -454,6 +455,7 @@ All endpoints are prefixed with `/api`. Full interactive documentation is availa
 - [docs/SLACK_TEAMS.md](docs/SLACK_TEAMS.md) — Slack and Teams incident threads
 - [docs/ITAM_DISCOVERY.md](docs/ITAM_DISCOVERY.md) — Intune discovery and full sync
 - [docs/HIGH_AVAILABILITY.md](docs/HIGH_AVAILABILITY.md) — HA deployment
+- [docs/CLOUD.md](docs/CLOUD.md) — Azure and AWS lift-and-shift and managed services
 - [docs/UPGRADE_STRATEGY.md](docs/UPGRADE_STRATEGY.md) — Zero-downtime upgrades
 - [docs/CATALOG_TASK_AUTOMATION.md](docs/CATALOG_TASK_AUTOMATION.md) — Catalog task HTTP automation (`automation_config`)
 - [docs/CATALOG_LOCALIZATION.md](docs/CATALOG_LOCALIZATION.md) — Catalog category, item, and request-form translations

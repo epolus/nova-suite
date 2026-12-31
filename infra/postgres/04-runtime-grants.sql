@@ -44,7 +44,8 @@ END
 $$;
 
 -- Pre-auth lookups must bypass RLS: the caller has no tenant context yet.
--- Owned by the bootstrap superuser so SECURITY DEFINER actually bypasses RLS.
+-- Owned by nova_definer after 05-managed-definer.sql so SECURITY DEFINER can
+-- read pre-auth rows under FORCE ROW LEVEL SECURITY without a superuser.
 CREATE OR REPLACE FUNCTION lookup_user_for_login(p_email text, p_tenant_id uuid)
 RETURNS TABLE (
   id uuid,

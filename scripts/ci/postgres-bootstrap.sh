@@ -75,4 +75,7 @@ psql_app -f "$ROOT/infra/postgres/rls.sql"
 echo "[ci-postgres] applying 04-runtime-grants.sql"
 psql_app -f "$ROOT/infra/postgres/04-runtime-grants.sql"
 
+echo "[ci-postgres] applying 05-managed-definer.sql"
+psql_app -f "$ROOT/infra/postgres/05-managed-definer.sql"
+
 echo "[ci-postgres] bootstrap complete"

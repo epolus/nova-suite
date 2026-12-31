@@ -31,6 +31,17 @@ describe('Phase 1 security hardening', () => {
       const pinned = await assertPublicHost('example.com', fakeLookup);
       expect(pinned).toEqual({ address: '93.184.216.34', family: 4 });
     });
+
+    it('allows a private host when it is listed in NOVA_PRIVATE_HOST_ALLOWLIST', async () => {
+      const previous = process.env.NOVA_PRIVATE_HOST_ALLOWLIST;
+      process.env.NOVA_PRIVATE_HOST_ALLOWLIST = 'imap.internal,10.0.0.5';
+      try {
+        await expect(assertPublicHost('10.0.0.5')).resolves.toEqual({ address: '10.0.0.5', family: 4 });
+      } finally {
+        if (previous === undefined) delete process.env.NOVA_PRIVATE_HOST_ALLOWLIST;
+        else process.env.NOVA_PRIVATE_HOST_ALLOWLIST = previous;
+      }
+    });
   });
 
   describe('parseInboundAlerts source_url validation', () => {

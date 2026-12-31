@@ -1,7 +1,13 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+import { envSecret } from '@nova-suite/shared/node';
+
 function env(name: string, fallback: string): string {
   const value = process.env[name];
   return value !== undefined && value !== '' ? value : fallback;
+}
+
+function secret(name: string, fallback: string): string {
+  return envSecret(name, fallback);
 }
 
 function envInt(name: string, fallback: number): number {
@@ -17,8 +23,9 @@ export const config = {
     port: envInt('POSTGRES_PORT', 5432),
     database: env('POSTGRES_DB', 'nova'),
     user: env('POSTGRES_APP_USER', 'nova_runtime'),
-    password: env('POSTGRES_APP_PASSWORD', env('POSTGRES_PASSWORD', 'changeme')),
-    expectedSchemaVersion: env('DB_SCHEMA_VERSION', 'v00.01.66'),
+    password: secret('POSTGRES_APP_PASSWORD', secret('POSTGRES_PASSWORD', 'changeme')),
+    expectedSchemaVersion: env('DB_SCHEMA_VERSION', 'v00.01.67'),
+    sslCaPath: env('POSTGRES_SSL_CA_PATH', ''),
     minSchemaVersion: env('DB_MIN_SCHEMA_VERSION', 'v00.01.53'),
     sslMode: env('POSTGRES_SSLMODE', 'disable'),
     poolMax: envInt('DB_POOL_MAX', 15),
@@ -38,14 +45,14 @@ export const config = {
   },
   /** Must match nova-engine CREDENTIALS_MASTER_KEY for pgp_sym_decrypt. */
   credentials: {
-    masterKey: env('CREDENTIALS_MASTER_KEY', ''),
+    masterKey: secret('CREDENTIALS_MASTER_KEY', ''),
   },
   uploads: {
     dir: env('UPLOAD_DIR', '/data/uploads'),
   },
   engine: {
     baseUrl: env('NOVA_ENGINE_URL', 'http://nova-engine:4000'),
-    automationKey: env('CATALOG_AUTOMATION_SHARED_KEY', ''),
+    automationKey: secret('CATALOG_AUTOMATION_SHARED_KEY', ''),
   },
   notifications: {
     emailEnabled: env('MAIL_NOTIFICATIONS_ENABLED', 'false') === 'true',
@@ -54,7 +61,7 @@ export const config = {
       host: env('SMTP_HOST', ''),
       port: envInt('SMTP_PORT', 587),
       user: env('SMTP_USER', ''),
-      pass: env('SMTP_PASS', ''),
+      pass: secret('SMTP_PASS', ''),
       secure: env('SMTP_SECURE', 'false') === 'true',
     },
   },

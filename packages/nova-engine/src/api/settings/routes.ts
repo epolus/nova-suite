@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { Router, Request, Response, NextFunction } from 'express';
 import path from 'path';
-import fs from 'fs';
 import multer from 'multer';
 import crypto from 'crypto';
 import { z } from 'zod';
@@ -11,6 +10,7 @@ import { authenticate, requireRole, setTenantRLS, releaseTenantClient } from '..
 import { validateBody } from '../../middleware/validate';
 import { cacheDel, cacheGetJson, cacheMetrics, cacheSetJson, resetCacheMetrics } from '../../cache/redis';
 import { resolveUploadPath, safeImageExtension, UnsafeUploadPathError } from '../../data/upload-path';
+import { deleteStoredObject, getStoredObject, putStoredObject } from '../../data/object-store';
 import { resolveLoginTenant } from '../../tenancy/resolve';
 
 const router = Router();
@@ -98,18 +98,19 @@ router.get('/logo', async (req: Request, res: Response, next: NextFunction) => {
     ));
     if (!row || !row.value) { res.status(204).end(); return; }
 
-    let fullPath: string;
+    let stored: Buffer | null;
     try {
-      fullPath = resolveUploadPath(config.uploads.dir, row.value);
+      resolveUploadPath(config.uploads.dir, row.value);
+      stored = await getStoredObject(row.value);
     } catch (err) {
       if (err instanceof UnsafeUploadPathError) {
         res.status(204).end(); return;
       }
       throw err;
     }
-    if (!fs.existsSync(fullPath)) { res.status(204).end(); return; }
+    if (!stored) { res.status(204).end(); return; }
 
-    const ext = path.extname(fullPath).toLowerCase();
+    const ext = path.extname(row.value).toLowerCase();
     const mimeMap: Record<string, string> = {
       '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
       '.gif': 'image/gif', '.webp': 'image/webp',
@@ -118,7 +119,7 @@ router.get('/logo', async (req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    fs.createReadStream(fullPath).pipe(res);
+    res.end(stored);
   } catch (err) {
     next(err);
   }
@@ -218,16 +219,14 @@ router.post(
 
       const ext = safeImageExtension(file.originalname, '.png');
       const storageKey = `branding/${crypto.randomUUID()}${ext}`;
-      const fullPath = resolveUploadPath(config.uploads.dir, storageKey);
-      fs.mkdirSync(path.dirname(fullPath), { recursive: true });
-      fs.writeFileSync(fullPath, file.buffer);
+      await putStoredObject(storageKey, file.buffer);
 
       const old = await db.getOne<{ value: string }>(
         `SELECT value FROM tenant_settings WHERE tenant_id = $1 AND key = 'logo_url'`,
         [tenantId],
       );
       if (old?.value) {
-        try { fs.unlinkSync(resolveUploadPath(config.uploads.dir, old.value)); } catch { /* ignore */ }
+        try { await deleteStoredObject(old.value); } catch { /* ignore */ }
       }
 
       await db.query(
@@ -315,7 +314,7 @@ router.delete(
         [tenantId],
       );
       if (old?.value) {
-        try { fs.unlinkSync(resolveUploadPath(config.uploads.dir, old.value)); } catch { /* ignore */ }
+        try { await deleteStoredObject(old.value); } catch { /* ignore */ }
       }
       await db.query(
         `INSERT INTO tenant_settings (tenant_id, key, value)

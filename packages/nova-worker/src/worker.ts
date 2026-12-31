@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { writeFile } from 'node:fs/promises';
 import { NativeConnection, Worker } from '@temporalio/worker';
+import { temporalConnectConfig } from '@nova-suite/shared/node';
 import * as activities from './activities';
 import { config } from './config';
 import { assertRuntimeRoleCannotBypassRls, checkSchemaCompatibility, heartbeat, shutdown as dbShutdown } from './db';
@@ -19,9 +20,7 @@ async function run() {
 
   console.log(`[nova-worker] Connecting to Temporal at ${config.temporal.address}...`);
 
-  const connection = await NativeConnection.connect({
-    address: config.temporal.address,
-  });
+  const connection = await NativeConnection.connect(temporalConnectConfig(config.temporal.address));
 
   const maxConcurrentActivities = Math.max(
     1,

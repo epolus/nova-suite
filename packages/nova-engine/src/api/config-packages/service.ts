@@ -1,13 +1,12 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { db } from '../../data/db';
 import { BadRequest } from '../../middleware/errorHandler';
 import { config } from '../../config';
-import { assertUuidParam, resolveUploadPath, safeImageExtension } from '../../data/upload-path';
+import { assertUuidParam, safeImageExtension } from '../../data/upload-path';
+import { deleteStoredObject, putStoredObject } from '../../data/object-store';
 import { configPackageBundleSchema } from '../../domain/schemas';
 import { parseFulfillmentModelConfig } from '@nova-suite/shared';
 import {
@@ -85,10 +84,6 @@ export const DATA_SOURCE_SECRET_KEYS = [
 ] as const;
 
 let schemaReady: Promise<void> | null = null;
-
-function ensureDir(dir: string) {
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-}
 
 function slugify(input: string): string {
   const normalized = input
@@ -886,9 +881,7 @@ async function writePicture(
 
   const ext = safeImageExtension(picture.file_name, '.bin');
   const storageKey = `catalog/${assertUuidParam(itemId)}/${crypto.randomUUID()}${ext}`;
-  const fullPath = resolveUploadPath(config.uploads.dir, storageKey);
-  ensureDir(path.dirname(fullPath));
-  fs.writeFileSync(fullPath, buffer);
+  await putStoredObject(storageKey, buffer);
 
   const old = await client.query<{ picture_storage_key: string | null }>(
     'SELECT picture_storage_key FROM service_items WHERE id = $1',
@@ -897,7 +890,7 @@ async function writePicture(
   const oldKey = old.rows[0]?.picture_storage_key;
   if (oldKey) {
     try {
-      fs.unlinkSync(resolveUploadPath(config.uploads.dir, oldKey));
+      await deleteStoredObject(oldKey);
     } catch {
       // Best effort cleanup; stale blobs should not fail a deployment.
     }

@@ -2,11 +2,16 @@
 // ─── Nova Suite – Configuration ───
 // Reads environment variables with sensible defaults.
 
+import { envSecret } from '@nova-suite/shared/node';
 import { assertValidEnv } from './env-schema';
 
 function env(name: string, fallback: string): string {
   const value = process.env[name];
   return value !== undefined && value !== '' ? value : fallback;
+}
+
+function secret(name: string, fallback: string): string {
+  return envSecret(name, fallback);
 }
 
 function envInt(name: string, fallback: number): number {
@@ -46,8 +51,9 @@ export const config = {
     port: envInt('POSTGRES_PORT', 5432),
     database: env('POSTGRES_DB', 'nova'),
     user: env('POSTGRES_APP_USER', 'nova_runtime'),
-    password: env('POSTGRES_APP_PASSWORD', env('POSTGRES_PASSWORD', 'changeme')),
-    expectedSchemaVersion: env('DB_SCHEMA_VERSION', 'v00.01.66'),
+    password: secret('POSTGRES_APP_PASSWORD', secret('POSTGRES_PASSWORD', 'changeme')),
+    expectedSchemaVersion: env('DB_SCHEMA_VERSION', 'v00.01.67'),
+    sslCaPath: env('POSTGRES_SSL_CA_PATH', ''),
     minSchemaVersion: env('DB_MIN_SCHEMA_VERSION', 'v00.01.53'),
     sslMode: env('POSTGRES_SSLMODE', 'disable'),
     poolMax: envInt('DB_POOL_MAX', 20),
@@ -84,7 +90,7 @@ export const config = {
 
   metrics: {
     /** Optional bearer token to scrape /metrics from outside loopback without an admin session. */
-    token: env('METRICS_TOKEN', ''),
+    token: secret('METRICS_TOKEN', ''),
   },
 
   session: {
@@ -126,7 +132,7 @@ export const config = {
   oidc: {
     issuer: env('OIDC_ISSUER', ''),
     clientId: env('OIDC_CLIENT_ID', ''),
-    clientSecret: env('OIDC_CLIENT_SECRET', ''),
+    clientSecret: secret('OIDC_CLIENT_SECRET', ''),
     redirectUri: env('OIDC_REDIRECT_URI', 'http://localhost/api/auth/sso/callback'),
     providerName: env('OIDC_PROVIDER_NAME', 'OpenID'),
     scope: env('OIDC_SCOPE', 'openid email profile'),
@@ -137,11 +143,11 @@ export const config = {
 
   /** Symmetric key for tenant_credentials (pgcrypto); must match nova-worker. */
   credentials: {
-    masterKey: env('CREDENTIALS_MASTER_KEY', ''),
+    masterKey: secret('CREDENTIALS_MASTER_KEY', ''),
   },
 
   catalogAutomation: {
-    sharedKey: env('CATALOG_AUTOMATION_SHARED_KEY', ''),
+    sharedKey: secret('CATALOG_AUTOMATION_SHARED_KEY', ''),
   },
 
   ai: {
@@ -154,13 +160,13 @@ export const config = {
     pendingActionTtlMinutes: envInt('AI_PENDING_ACTION_TTL_MINUTES', 60),
     maxToolRounds: envInt('AI_MAX_TOOL_ROUNDS', 8),
     openai: {
-      apiKey: env('OPENAI_API_KEY', ''),
+      apiKey: secret('OPENAI_API_KEY', ''),
       baseUrl: env('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
       model: env('OPENAI_MODEL', 'gpt-4o-mini'),
     },
     azureOpenai: {
       endpoint: env('AZURE_OPENAI_ENDPOINT', ''),
-      apiKey: env('AZURE_OPENAI_API_KEY', ''),
+      apiKey: secret('AZURE_OPENAI_API_KEY', ''),
       deployment: env('AZURE_OPENAI_DEPLOYMENT', ''),
       apiVersion: env('AZURE_OPENAI_API_VERSION', '2024-08-01-preview'),
     },
@@ -169,7 +175,7 @@ export const config = {
       model: env('OLLAMA_MODEL', 'llama3.1'),
     },
     gemini: {
-      apiKey: env('GEMINI_API_KEY', ''),
+      apiKey: secret('GEMINI_API_KEY', ''),
       baseUrl: env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
       model: env('GEMINI_MODEL', 'gemini-3.5-flash'),
     },

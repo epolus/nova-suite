@@ -80,7 +80,11 @@ const envSchema = z.looseObject({
   SMTP_PORT: port,
   SMTP_SECURE: bool,
 }).superRefine((env, ctx) => {
-  const raw = (name: string) => (typeof env[name] === 'string' ? env[name] : '');
+  const raw = (name: string) => {
+    if (typeof env[name] === 'string' && env[name] !== '') return env[name];
+    const file = env[`${name}_FILE`];
+    return typeof file === 'string' ? file : '';
+  };
   if (env.OIDC_ISSUER) {
     for (const name of ['OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET']) {
       if (!raw(name)) ctx.addIssue({ code: 'custom', path: [name], message: 'is required when OIDC_ISSUER is set' });
@@ -88,12 +92,14 @@ const envSchema = z.looseObject({
   }
   if (env.NODE_ENV === 'production') {
     const inline = raw('JWT_PRIVATE_KEY') && raw('JWT_PUBLIC_KEY');
+    const files = raw('JWT_PRIVATE_KEY_FILE') && raw('JWT_PUBLIC_KEY_FILE');
     const paths = raw('JWT_PRIVATE_KEY_PATH') && raw('JWT_PUBLIC_KEY_PATH');
-    if (!inline && !paths) {
+    if (!inline && !files && !paths) {
       ctx.addIssue({
         code: 'custom',
         path: ['JWT_PRIVATE_KEY'],
         message: 'RS256 keys are required in production (JWT_PRIVATE_KEY + JWT_PUBLIC_KEY, '
+          + 'JWT_PRIVATE_KEY_FILE + JWT_PUBLIC_KEY_FILE, '
           + 'or JWT_PRIVATE_KEY_PATH + JWT_PUBLIC_KEY_PATH)',
       });
     }

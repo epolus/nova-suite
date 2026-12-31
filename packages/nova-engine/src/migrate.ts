@@ -1,12 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { Client } from 'pg';
-
-function migrateSsl(): { rejectUnauthorized: boolean } | undefined {
-  const mode = process.env.POSTGRES_SSLMODE || 'disable';
-  if (mode === 'disable') return undefined;
-  return { rejectUnauthorized: mode === 'verify-full' || mode === 'verify-ca' };
-}
+import { envSecret, postgresSslConfig, roleCanRunMigrations } from '@nova-suite/shared/node';
 import {
   auditChecksums,
   listMigrationFiles,
@@ -42,18 +38,51 @@ function pgErrorCode(err: unknown): string | undefined {
 }
 
 async function assertCanRunDdl(client: Client, user: string): Promise<void> {
-  const result = await client.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
-    'SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user',
+  const result = await client.query<{
+    rolsuper: boolean;
+    rolbypassrls: boolean;
+    rolcreaterole: boolean;
+    is_definer_member: boolean;
+  }>(
+    `SELECT rolsuper, rolbypassrls, rolcreaterole,
+            CASE
+              WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nova_definer')
+              THEN pg_has_role(current_user, 'nova_definer', 'MEMBER')
+              ELSE false
+            END AS is_definer_member
+     FROM pg_roles WHERE rolname = current_user`,
   );
   const row = result.rows[0];
   if (!row) {
     throw new Error(`Connected database role "${user}" was not found in pg_roles`);
   }
-  if (row.rolsuper !== true && row.rolbypassrls !== true) {
+  if (!roleCanRunMigrations(row)) {
     throw new Error(
-      `Migration role "${user}" cannot run DDL (NOSUPERUSER NOBYPASSRLS). `
-      + 'nova-migrate must connect as POSTGRES_USER, not POSTGRES_APP_USER.',
+      `Migration role "${user}" cannot run DDL. `
+      + 'nova-migrate must connect as POSTGRES_USER (Compose superuser, managed admin, or nova_definer member), '
+      + 'not POSTGRES_APP_USER.',
     );
+  }
+}
+
+function definerSqlPath(migrationsDir: string): string {
+  const configured = process.env.NOVA_DEFINER_SQL;
+  if (configured) return configured;
+  return join(dirname(migrationsDir), '05-managed-definer.sql');
+}
+
+async function applyDefinerSetup(client: Client, migrationsDir: string): Promise<void> {
+  const sqlPath = definerSqlPath(migrationsDir);
+  if (!existsSync(sqlPath)) return;
+  await client.query(readFileSync(sqlPath, 'utf8'));
+}
+
+async function assumeDefinerRole(client: Client): Promise<void> {
+  const exists = await client.query<{ exists: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nova_definer') AS exists`,
+  );
+  if (exists.rows[0]?.exists) {
+    await client.query('SET ROLE nova_definer');
   }
 }
 
@@ -67,7 +96,7 @@ async function latestSchemaVersion(client: Client): Promise<string | null> {
     if (pgErrorCode(err) === SCHEMA_MIGRATIONS_MISSING) {
       throw new Error(
         'schema_migrations table is missing; this is not a Nova database. '
-        + 'Empty volumes are initialized by init.sql, not by this job.',
+        + 'Empty Compose volumes are initialized by init.sql. Managed Postgres needs scripts/bootstrap_managed_postgres.sh first.',
         { cause: err },
       );
     }
@@ -117,13 +146,15 @@ export async function runMigrations(): Promise<void> {
     port: envInt('POSTGRES_PORT', 5432),
     database: env('POSTGRES_DB', 'nova'),
     user,
-    password: env('POSTGRES_PASSWORD', 'changeme'),
-    ssl: migrateSsl(),
+    password: envSecret('POSTGRES_PASSWORD', 'changeme'),
+    ssl: postgresSslConfig(),
   });
 
   await client.connect();
   try {
     await assertCanRunDdl(client, user);
+    await applyDefinerSetup(client, migrationsDir);
+    await assumeDefinerRole(client);
     await client.query('SELECT pg_advisory_lock($1)', [ADVISORY_LOCK_KEY]);
     try {
       const currentVersion = await latestSchemaVersion(client);
@@ -135,6 +166,7 @@ export async function runMigrations(): Promise<void> {
 
       const pending = pendingMigrations(files, currentVersion);
       if (pending.length === 0) {
+        await applyDefinerSetup(client, migrationsDir);
         console.log(`[nova-migrate] Schema is up to date (${currentVersion ?? 'empty ledger'})`);
         return;
       }
@@ -158,6 +190,7 @@ export async function runMigrations(): Promise<void> {
 
       const applied = pending.map((file) => file.version).join(', ');
       console.log(`[nova-migrate] Applied ${pending.length} migration(s): ${applied}`);
+      await applyDefinerSetup(client, migrationsDir);
     } finally {
       await client.query('SELECT pg_advisory_unlock($1)', [ADVISORY_LOCK_KEY]);
     }

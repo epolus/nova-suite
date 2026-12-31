@@ -10,6 +10,19 @@ export type PgRoleBypassFlags = {
   rolbypassrls: boolean;
 };
 
+export type PgMigratorRoleFlags = PgRoleBypassFlags & {
+  rolcreaterole: boolean;
+  is_definer_member: boolean;
+};
+
+/** Migrator may be a Compose superuser, a BYPASSRLS role, a managed admin, or a nova_definer member. */
+export function roleCanRunMigrations(role: PgMigratorRoleFlags): boolean {
+  return role.rolsuper === true
+    || role.rolbypassrls === true
+    || role.rolcreaterole === true
+    || role.is_definer_member === true;
+}
+
 /** Superusers and BYPASSRLS roles ignore FORCE ROW LEVEL SECURITY. */
 export function roleBypassesRls(role: PgRoleBypassFlags): boolean {
   return role.rolsuper === true || role.rolbypassrls === true;
