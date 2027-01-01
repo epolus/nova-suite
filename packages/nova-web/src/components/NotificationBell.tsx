@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router';
 import { useTranslations } from 'use-intl';
 import { notifications as notificationsApi, type AppNotification } from '@/api/client';
 import { formatDateTime } from '@/utils/dateTime';
+import { AppIcon } from './globalSearchIcons';
+import { notificationIconName } from './notificationIcons';
 
 export default function NotificationBell() {
   const t = useTranslations('common.notifications');
@@ -115,12 +117,6 @@ export default function NotificationBell() {
     }
   };
 
-  const typeIcon: Record<string, string> = {
-    assignment: '📋',
-    mention: '💬',
-    sla_warning: '⚠️',
-  };
-
   return (
     <div className="relative" ref={panelRef}>
       <button
@@ -132,9 +128,7 @@ export default function NotificationBell() {
         className="relative p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-md transition-colors"
         title={t('title')}
       >
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0a3 3 0 01-6 0" />
-        </svg>
+        <AppIcon name="notifications" className="w-4 h-4" />
         {unread > 0 && (
           <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-0.5 flex items-center justify-center text-[10px] font-bold text-white rounded-full" style={{ backgroundColor: 'var(--color-primary)' }}>
             {unread > 99 ? '99+' : unread}
@@ -167,7 +161,10 @@ export default function NotificationBell() {
                   onClick={() => handleMarkRead(n)}
                   className={`w-full text-left px-3 py-2.5 flex gap-2.5 hover:bg-white/10 transition-colors border-b border-white/5 ${n.is_read ? 'opacity-60' : ''}`}
                 >
-                  <span className="text-base shrink-0 mt-0.5">{typeIcon[n.type] ?? '🔔'}</span>
+                  <AppIcon
+                    name={notificationIconName(n)}
+                    className={`w-4 h-4 shrink-0 mt-0.5 ${n.is_read ? 'text-slate-500' : 'text-slate-300'}`}
+                  />
                   <div className="flex-1 min-w-0">
                     <p className={`text-xs leading-snug truncate ${n.is_read ? 'text-slate-400' : 'text-white font-medium'}`}>{n.title}</p>
                     {n.body && <p className="text-xs text-slate-400 truncate mt-0.5">{n.body}</p>}
