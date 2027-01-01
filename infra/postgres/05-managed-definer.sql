@@ -105,6 +105,11 @@ END
 $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO nova_runtime;
+-- Keep the same write restrictions as 04-runtime-grants.sql. The GRANT above
+-- would otherwise restore tenant, ledger, and audit updates to nova_runtime.
+REVOKE INSERT, UPDATE, DELETE ON TABLE tenants FROM nova_runtime;
+REVOKE INSERT, UPDATE, DELETE ON TABLE schema_migrations FROM nova_runtime;
+REVOKE UPDATE ON TABLE audit_events FROM nova_runtime;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO nova_runtime;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO nova_runtime;
 
