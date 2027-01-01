@@ -81,6 +81,22 @@ export type ResolvedHostAddress = { address: string; family: 4 | 6 };
  * loopback, link-local, multicast, and reserved ranges after DNS resolution.
  * Returns the first validated address so callers can pin the connection target.
  */
+function privateHostAllowlist(): Set<string> {
+  return new Set(
+    (process.env.NOVA_PRIVATE_HOST_ALLOWLIST || '')
+      .split(',')
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+function hostIsAllowlisted(host: string, resolved: Array<{ address: string }>): boolean {
+  const allow = privateHostAllowlist();
+  if (allow.size === 0) return false;
+  if (allow.has(host.toLowerCase())) return true;
+  return resolved.some((row) => allow.has(row.address.toLowerCase()));
+}
+
 export async function assertPublicHost(
   rawHostname: string,
   lookupFn: HostLookup = defaultLookup,
@@ -89,15 +105,15 @@ export async function assertPublicHost(
   if (!host || /\s/.test(host)) {
     throw new UnsafeHttpUrlError('Invalid host');
   }
-  if (isBlockedHostname(host)) {
-    throw new UnsafeHttpUrlError('Host is not allowed');
-  }
   const ipVersion = isIP(host);
   if (ipVersion === 4 || ipVersion === 6) {
-    if (isBlockedIp(host, ipVersion)) {
+    if (isBlockedIp(host, ipVersion) && !hostIsAllowlisted(host, [{ address: host }])) {
       throw new UnsafeHttpUrlError('Host is not allowed');
     }
     return { address: host, family: ipVersion };
+  }
+  if (isBlockedHostname(host) && !hostIsAllowlisted(host, [])) {
+    throw new UnsafeHttpUrlError('Host is not allowed');
   }
   let resolved: Array<{ address: string; family: 4 | 6 }>;
   try {
@@ -105,7 +121,10 @@ export async function assertPublicHost(
   } catch {
     throw new UnsafeHttpUrlError('Host could not be resolved');
   }
-  if (resolved.length === 0 || resolved.some((row) => isBlockedIp(row.address, row.family))) {
+  if (resolved.length === 0) {
+    throw new UnsafeHttpUrlError('Host is not allowed');
+  }
+  if (resolved.some((row) => isBlockedIp(row.address, row.family)) && !hostIsAllowlisted(host, resolved)) {
     throw new UnsafeHttpUrlError('Host is not allowed');
   }
   return resolved[0];

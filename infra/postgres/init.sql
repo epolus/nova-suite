@@ -9,7 +9,15 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 -- Query statistics for admin /system-metrics (requires shared_preload_libraries; see docker-compose postgres service).
-CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+-- Managed servers without the library preloaded should still finish bootstrap.
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+EXCEPTION
+  WHEN OTHERS THEN
+    RAISE NOTICE 'pg_stat_statements is unavailable: %', SQLERRM;
+END
+$$;
 
 -- Grant CREATEDB so Temporal auto-setup can create its databases.
 -- This bootstrap role (POSTGRES_USER) is a superuser and MUST NOT be used by
@@ -1337,7 +1345,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.63', 'catalog_localization'),
   ('v00.01.64', 'recurring_holidays'),
   ('v00.01.65', 'query_performance'),
-  ('v00.01.66', 'cmdb_service_mapping');
+  ('v00.01.66', 'cmdb_service_mapping'),
+  ('v00.01.67', 'managed_cloud_definer');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT

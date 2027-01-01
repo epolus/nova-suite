@@ -1,14 +1,13 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
-import fs from 'fs';
 import path from 'path';
 import type { PoolClient } from 'pg';
 import { db } from '../../data/db';
 import { authenticate, requireRole, setTenantRLS, releaseTenantClient } from '../../middleware/auth';
 import { BadRequest } from '../../middleware/errorHandler';
 import { config } from '../../config';
-import { resolveUploadPath } from '../../data/upload-path';
+import { getStoredObject } from '../../data/object-store';
 import { recordAuditEvent } from '../../audit/events';
 import { getClientIp } from '../../middleware/client-ip';
 import {
@@ -76,21 +75,14 @@ function emptyBundle(name: string, tenantId: string): ConfigPackageBundle {
 
 async function loadPicture(storageKey: string | null): Promise<ConfigPackageServiceItem['picture']> {
   if (!storageKey) return null;
-  let fullPath: string;
-  try {
-    fullPath = resolveUploadPath(config.uploads.dir, storageKey);
-  } catch {
-    return null;
-  }
-  if (!fs.existsSync(fullPath)) return null;
-  const stat = fs.statSync(fullPath);
-  if (stat.size > 512 * 1024) return null;
-  const buffer = fs.readFileSync(fullPath);
+  const stored = await getStoredObject(storageKey);
+  if (!stored) return null;
+  if (stored.length > 512 * 1024) return null;
   return {
-    file_name: path.basename(fullPath),
-    content_type: contentTypeForFile(fullPath),
-    base64: buffer.toString('base64'),
-    sha256: crypto.createHash('sha256').update(buffer).digest('hex'),
+    file_name: path.basename(storageKey),
+    content_type: contentTypeForFile(storageKey),
+    base64: stored.toString('base64'),
+    sha256: crypto.createHash('sha256').update(stored).digest('hex'),
   };
 }
 

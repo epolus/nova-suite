@@ -3,7 +3,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import path from 'path';
-import fs from 'fs';
 import crypto from 'crypto';
 import { db } from '../../data/db';
 import { authenticate, requireRole, getRequestClient, setTenantRLS, releaseTenantClient } from '../../middleware/auth';
@@ -17,6 +16,7 @@ import {
   safeImageExtension,
   UnsafeUploadPathError,
 } from '../../data/upload-path';
+import { deleteStoredObject, getStoredObject, putStoredObject } from '../../data/object-store';
 import {
   collectCredentialSlugsFromAutomationConfig,
   ensureCredentialSlugsExist,
@@ -364,10 +364,6 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: config.uploads.maxFileSize },
 });
-
-function ensureDir(dir: string) {
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-}
 
 function canManageCatalog(req: Request): boolean {
   const roles = req.user?.roles ?? [];
@@ -720,16 +716,13 @@ router.post(
       );
       const ext = safeImageExtension(file.originalname);
       const storageKey = `catalog/${itemId}/${crypto.randomUUID()}${ext}`;
-      const fullPath = resolveUploadPath(config.uploads.dir, storageKey);
-
-      ensureDir(path.dirname(fullPath));
-      fs.writeFileSync(fullPath, file.buffer);
+      await putStoredObject(storageKey, file.buffer);
 
       // Remove old picture if exists
       const old = await client.query('SELECT picture_storage_key FROM service_items WHERE id = $1', [itemId]);
       if (old.rows[0]?.picture_storage_key) {
         try {
-          fs.unlinkSync(resolveUploadPath(config.uploads.dir, old.rows[0].picture_storage_key as string));
+          await deleteStoredObject(old.rows[0].picture_storage_key as string);
         } catch { /* ignore */ }
       }
 
@@ -758,21 +751,23 @@ router.get('/items/:id/picture', async (req: Request, res: Response, next: NextF
     if (result.rows.length === 0 || !result.rows[0].picture_storage_key) {
       res.status(204).end(); return;
     }
-    let fullPath: string;
+    const storageKey = result.rows[0].picture_storage_key as string;
+    let stored: Buffer | null;
     try {
-      fullPath = resolveUploadPath(config.uploads.dir, result.rows[0].picture_storage_key as string);
+      resolveUploadPath(config.uploads.dir, storageKey);
+      stored = await getStoredObject(storageKey);
     } catch {
       res.status(204).end(); return;
     }
-    if (!fs.existsSync(fullPath)) { res.status(204).end(); return; }
+    if (!stored) { res.status(204).end(); return; }
 
-    const ext = path.extname(fullPath).toLowerCase();
+    const ext = path.extname(storageKey).toLowerCase();
     const mimeMap: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp' };
     res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    fs.createReadStream(fullPath).pipe(res);
+    res.end(stored);
   } catch (err) {
     next(err);
   }
@@ -786,7 +781,7 @@ router.delete('/items/:id/picture', requireRole('admin', 'catalog_designer'),
       const old = await client.query('SELECT picture_storage_key FROM service_items WHERE id = $1', [req.params.id]);
       if (old.rows[0]?.picture_storage_key) {
         try {
-          fs.unlinkSync(resolveUploadPath(config.uploads.dir, old.rows[0].picture_storage_key as string));
+          await deleteStoredObject(old.rows[0].picture_storage_key as string);
         } catch { /* ignore */ }
       }
       await client.query('UPDATE service_items SET picture_storage_key = NULL, updated_at = now() WHERE id = $1', [req.params.id]);
@@ -797,13 +792,9 @@ router.delete('/items/:id/picture', requireRole('admin', 'catalog_designer'),
   },
 );
 
-function unlinkCatalogPicture(storageKey: string | null): void {
+async function unlinkCatalogPicture(storageKey: string | null): Promise<void> {
   if (!storageKey) return;
-  try {
-    fs.unlinkSync(resolveUploadPath(config.uploads.dir, storageKey));
-  } catch {
-    /* file may already be gone */
-  }
+  await deleteStoredObject(storageKey);
 }
 
 // ─── DELETE /api/catalog/items/:id ───
@@ -867,7 +858,7 @@ router.delete('/items/:id', requireRole('admin', 'catalog_designer'),
         if ((deleted.rowCount ?? 0) === 0) throw NotFound('Service item not found');
 
         await client.query('COMMIT');
-        unlinkCatalogPicture(item.rows[0].picture_storage_key as string | null);
+        await unlinkCatalogPicture(item.rows[0].picture_storage_key as string | null);
         res.json({ success: true, deleted_tasks: tasks.rowCount ?? 0 });
       } catch (err) {
         await client.query('ROLLBACK');

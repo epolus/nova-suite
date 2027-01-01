@@ -113,7 +113,7 @@ services:
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_APP_USER: nova_runtime
-      DB_SCHEMA_VERSION: v00.01.66
+      DB_SCHEMA_VERSION: v00.01.67
       JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private_key
       JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public_key
       CREDENTIALS_MASTER_KEY_FILE: /run/secrets/credentials_master_key
@@ -311,7 +311,7 @@ spec:
                   name: nova-secrets
                   key: POSTGRES_PASSWORD
             - name: DB_SCHEMA_VERSION
-              value: v00.01.66
+              value: v00.01.67
             - name: CREDENTIALS_MASTER_KEY
               valueFrom:
                 secretKeyRef:
@@ -400,7 +400,7 @@ For production, replace the single PostgreSQL instance with:
 1. **Managed Service**: AWS RDS, Google Cloud SQL, Azure Database for PostgreSQL
 2. **Self-Managed**: Patroni + pgBouncer for automatic failover
 
-Managed services are recommended for most teams — they handle backups, failover, and scaling automatically. Point `POSTGRES_HOST` / credentials at the external database and keep using `nova_runtime` for the API and worker.
+Managed services are recommended for most teams — they handle backups, failover, and scaling automatically. Point `POSTGRES_HOST` / credentials at the external database and keep using `nova_runtime` for the API and worker. Bootstrap managed Postgres with `scripts/bootstrap_managed_postgres.sh` before `nova-migrate`; see [CLOUD.md](./CLOUD.md).
 
 ## Monitoring
 

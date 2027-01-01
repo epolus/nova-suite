@@ -9,6 +9,7 @@ import {
   type SchemaCompatibilityCheck,
 } from '@nova-suite/shared/node';
 import { Pool, PoolClient, QueryResult } from 'pg';
+import { postgresSslConfig } from '@nova-suite/shared/node';
 import { config } from '../config';
 import { logger } from '../logger';
 
@@ -22,9 +23,8 @@ export const CLEAR_TENANT_CONTEXT_SQL = `SELECT set_config('app.current_tenant_i
 
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
 
-function postgresSsl(): { rejectUnauthorized: boolean } | undefined {
-  if (!config.db.sslMode || config.db.sslMode === 'disable') return undefined;
-  return { rejectUnauthorized: config.db.sslMode === 'verify-full' || config.db.sslMode === 'verify-ca' };
+function postgresSsl(): ReturnType<typeof postgresSslConfig> {
+  return postgresSslConfig(config.db.sslMode, config.db.sslCaPath || undefined);
 }
 
 const pool = new Pool({

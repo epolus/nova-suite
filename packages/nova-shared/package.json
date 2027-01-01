@@ -48,6 +48,9 @@
     "typecheck": "tsc -p tsconfig.esm.json --noEmit && tsc -p tsconfig.cjs.json --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1200.0",
+    "@azure/identity": "^4.14.1",
+    "@azure/storage-blob": "^12.34.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -7,12 +7,14 @@ For the complete baseline list, see `.env.example`.
 
 | Variable | Who uses it | Notes |
 |----------|-------------|--------|
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` | Postgres image init, `nova-migrate`, backups, Temporal role setup | Bootstrap **superuser**. Never point the API or worker at this role. |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` | Postgres image init, `nova-migrate`, backups, Temporal role setup | Bootstrap role. Compose uses a real superuser. RDS and Azure Flexible Server use a managed admin without `SUPERUSER`. Never point the API or worker at this role. |
+| `POSTGRES_HOST` / `POSTGRES_PORT` | engine, worker, migrate, bootstrap | Compose default host is `postgres`. Point at RDS or Azure Flexible Server for managed cloud. |
+| `POSTGRES_SSL_CA_PATH` | engine, worker, migrate | PEM bundle for `verify-ca` / `verify-full`. Mount the RDS or Azure CA into the container. |
 | `POSTGRES_APP_USER` / `POSTGRES_APP_PASSWORD` | `nova-engine`, `nova-worker` | Default `nova_runtime`. Must be `NOSUPERUSER NOBYPASSRLS`. Created by `infra/postgres/00-runtime-role.sh`. |
 | `TEMPORAL_DB_USER` / `TEMPORAL_DB_PASSWORD` | Temporal server and schema job | Default user `temporal`. Non-superuser role with `CREATEDB`. Password defaults to `POSTGRES_PASSWORD`. Created or refreshed by the `temporal-role` one-shot before Temporal starts. |
 | `POSTGRES_SSL` | Postgres server | `off` by default. Set `on` and provide `POSTGRES_SSL_CERT` / `POSTGRES_SSL_KEY` to require TLS. |
-| `POSTGRES_SSLMODE` | `nova-engine`, `nova-worker`, `nova-migrate` | `disable` by default. Use `require`, `verify-ca`, or `verify-full` when the server has TLS enabled. |
-| `DB_SCHEMA_VERSION` | `nova-engine`, `nova-worker` | Expected schema after `nova-migrate` (current: `v00.01.66`). A schema older than `DB_MIN_SCHEMA_VERSION` puts the API in degraded mode and stops the worker. |
+| `POSTGRES_SSLMODE` | `nova-engine`, `nova-worker`, `nova-migrate` | `disable` by default. Use `require`, `verify-ca`, or `verify-full` when the server has TLS enabled. `require` encrypts without verifying the server certificate. |
+| `DB_SCHEMA_VERSION` | `nova-engine`, `nova-worker` | Expected schema after `nova-migrate` (current: `v00.01.67`). A schema older than `DB_MIN_SCHEMA_VERSION` puts the API in degraded mode and stops the worker. |
 | `DB_MIN_SCHEMA_VERSION` | `nova-engine`, `nova-worker` | Oldest schema a new process may serve during a rolling upgrade. Default `v00.01.52`. A schema newer than `DB_SCHEMA_VERSION` stays compatible so an older process can keep serving until it is replaced. |
 | `NOVA_MIGRATIONS_DIR` | `nova-migrate` | Directory of `vNN.NN.NN__slug.sql` files. Defaults to `/app/infra/postgres/migrations` in the engine image. |
 | `NOVA_MIGRATE_ACCEPT_CHECKSUMS` | `nova-migrate` | Comma-separated versions whose edited file should be re-recorded instead of stopping the job. One-off repair only; see the forward-only policy in [UPGRADE_STRATEGY.md](./UPGRADE_STRATEGY.md). |
@@ -30,6 +32,11 @@ TEMPORAL_ADDRESS=temporal:7233
 TEMPORAL_NAMESPACE=default
 TEMPORAL_TASK_QUEUE=nova-itsm
 TEMPORAL_RETENTION_DAYS=30
+# TEMPORAL_TLS=true
+# TEMPORAL_API_KEY=
+# TEMPORAL_TLS_CERT_PATH=
+# TEMPORAL_TLS_KEY_PATH=
+# TEMPORAL_TLS_CA_PATH=
 AUDIT_RETENTION_DAYS=365
 WORKER_SHUTDOWN_GRACE_MS=20000
 
@@ -42,12 +49,19 @@ CATALOG_AUTOMATION_SHARED_KEY=
 # Identity
 NOVA_PRIMARY_TENANT_ID=a0000000-0000-0000-0000-000000000001
 
-# Optional S3-compatible attachment storage. Leave unset to keep files on UPLOAD_DIR.
+# Optional S3-compatible or Azure Blob storage. Leave unset to keep files on UPLOAD_DIR.
+# Empty S3 access keys use the AWS default credential chain (instance profile / task role).
 # S3_ENDPOINT=
 # S3_BUCKET=
 # S3_ACCESS_KEY=
 # S3_SECRET_KEY=
 # S3_REGION=us-east-1
+# AZURE_STORAGE_ACCOUNT=
+# AZURE_STORAGE_KEY=
+# AZURE_STORAGE_CONTAINER=
+# AZURE_STORAGE_CONNECTION_STRING=
+# NOVA_PRIVATE_HOST_ALLOWLIST=
+# Secrets may also be injected as NAME_FILE pointing at a mounted file.
 BCRYPT_ROUNDS=12
 OIDC_ALLOWED_EMAIL_DOMAINS=
 SESSION_COOKIE_SECURE=auto
@@ -140,8 +154,11 @@ should reach the published ports. Run `./scripts/setup.sh` before `docker compos
   - `MAIL_NOTIFICATIONS_ENABLED=false` keeps email dispatch disabled while still allowing in-app notifications.
   - Set `SMTP_HOST` and related SMTP credentials before enabling mail delivery.
   - `MAIL_FROM` sets the sender identity for outbound notification mail.
-- Redis caching is optional; when enabled, `GET /api/settings/theme` and `GET /api/settings` are cached and invalidated on settings update/logo change. Rate-limit counters also use Redis when it is enabled, keyed by tenant. Without Redis, counters stay in process memory.
-- **Attachment storage** — files are written under `UPLOAD_DIR` with a tenant prefix. Set `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` to store attachments in S3-compatible object storage. `S3_REGION` defaults to `us-east-1`. Existing local keys remain readable.
+- Redis caching is optional on a single API replica; when enabled, `GET /api/settings/theme` and `GET /api/settings` are cached and invalidated on settings update/logo change. Rate-limit counters, the settings cache, and OIDC one-time state also use Redis when it is enabled, keyed by tenant. Without Redis, those values stay in process memory, so multi-replica SSO and rate limits need Redis. Use `rediss://` for TLS to ElastiCache or Azure Cache for Redis.
+- **Temporal Cloud** — set `TEMPORAL_TLS=true` and either `TEMPORAL_API_KEY` or mTLS paths (`TEMPORAL_TLS_CERT_PATH` / `TEMPORAL_TLS_KEY_PATH`). `TEMPORAL_ADDRESS` is typically `<namespace>.<account>.tmprl.cloud:7233`.
+- **Secret files** — `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`, `CREDENTIALS_MASTER_KEY`, `CATALOG_AUTOMATION_SHARED_KEY`, `OIDC_CLIENT_SECRET`, SMTP, object-store keys, and `TEMPORAL_API_KEY` accept a matching `*_FILE` path. JWT PEMs can be `JWT_PRIVATE_KEY_FILE` / `JWT_PUBLIC_KEY_FILE`.
+- **`NOVA_PRIVATE_HOST_ALLOWLIST`** — comma-separated IMAP or SFTP hostnames or IPs that may resolve to private addresses inside a VPC. The default still blocks RFC1918, loopback, and metadata IPs.
+- **Attachment storage** — attachments, tenant logos, catalog pictures, and config-package pictures go through the object store. Local disk (`UPLOAD_DIR`) is the default. Set `S3_BUCKET` for S3-compatible storage (`S3_REGION` defaults to `us-east-1`; omit static keys to use the AWS credential chain). Set `AZURE_STORAGE_CONTAINER` plus a connection string, account key, or managed identity for Azure Blob. Existing local keys remain readable after a cutover.
 - Cache telemetry endpoint: `GET /api/settings/cache/metrics` (admin only) reports hits/misses/errors and connection status.
 - `VITE_*` values are injected at frontend build time; rebuild `nova-web` after changing them.
 - **Cloudflare + CSP** — `packages/nova-web/Caddyfile` sets `script-src 'self' 'nonce-{http.request.uuid}'`. Cloudflare JavaScript Detections reads that header nonce and applies it to `/cdn-cgi/challenge-platform/` injections. Do not move the CSP into a `<meta>` tag (Cloudflare will not rewrite those). Rebuild/redeploy `nova-web` after changing the Caddyfile.

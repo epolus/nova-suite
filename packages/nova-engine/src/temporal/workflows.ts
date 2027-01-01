@@ -7,6 +7,7 @@ import {
   ScheduleOverlapPolicy,
   WorkflowExecutionAlreadyStartedError,
 } from '@temporalio/client';
+import { temporalConnectConfig } from '@nova-suite/shared/node';
 import { config } from '../config';
 import { logger } from '../logger';
 
@@ -48,7 +49,7 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
 /** Shared lazily-connected client; concurrent callers reuse one connection attempt. */
 export function getTemporalClient(): Promise<Client> {
   if (!clientPromise) {
-    const pending = Connection.connect({ address: config.temporal.address }).then((conn) => {
+    const pending = Connection.connect(temporalConnectConfig(config.temporal.address)).then((conn) => {
       connection = conn;
       return new Client({ connection: conn, namespace: config.temporal.namespace });
     });

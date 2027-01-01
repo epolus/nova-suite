@@ -17,8 +17,11 @@ export function ensureJwtKeys(): void {
   const privatePath = env('JWT_PRIVATE_KEY_PATH', '/secrets/jwt-private.pem');
   const publicPath = env('JWT_PUBLIC_KEY_PATH', '/secrets/jwt-public.pem');
 
-  if (process.env.JWT_PRIVATE_KEY && process.env.JWT_PUBLIC_KEY) {
-    console.log('[nova-keygen] Inline JWT keys are configured; nothing to generate');
+  if (
+    (process.env.JWT_PRIVATE_KEY && process.env.JWT_PUBLIC_KEY)
+    || (process.env.JWT_PRIVATE_KEY_FILE && process.env.JWT_PUBLIC_KEY_FILE)
+  ) {
+    console.log('[nova-keygen] Inline or mounted JWT keys are configured; nothing to generate');
     return;
   }
 

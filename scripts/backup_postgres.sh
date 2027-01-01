@@ -20,6 +20,13 @@ chmod 700 "${OUT_DIR}"
 
 export PGPASSWORD="${POSTGRES_PASSWORD}"
 
+# After nova_definer owns FORCE RLS tables, dump as that role so rows are visible
+# without a customer superuser (RDS / Azure Flexible Server).
+if psql --host="${POSTGRES_HOST}" --port="${POSTGRES_PORT}" --username="${POSTGRES_USER}" \
+    --dbname="${POSTGRES_DB}" -At -c "SELECT 1 FROM pg_roles WHERE rolname = 'nova_definer'" | grep -q 1; then
+  export PGOPTIONS="${PGOPTIONS:+$PGOPTIONS }-c role=nova_definer"
+fi
+
 echo "Creating backup at ${OUT_DIR}"
 
 pg_dumpall \

@@ -29,8 +29,14 @@
 		reverse_proxy nova-engine:4000
 	}
 
-	# Health endpoint
+	# Health endpoints (load balancers should probe /readyz or /health)
 	handle /health {
+		reverse_proxy nova-engine:4000
+	}
+	handle /livez {
+		reverse_proxy nova-engine:4000
+	}
+	handle /readyz {
 		reverse_proxy nova-engine:4000
 	}
 

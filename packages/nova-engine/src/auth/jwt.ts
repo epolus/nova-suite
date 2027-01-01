@@ -17,6 +17,8 @@ function readOptionalEnv(name: string): string | undefined {
 }
 
 function loadPemFromEnvOrFile(envName: string, pathName: string): string | undefined {
+  const secretFile = process.env[`${envName}_FILE`];
+  if (secretFile) return normalizePem(readFileSync(secretFile, 'utf8'));
   const inline = readOptionalEnv(envName);
   if (inline) return normalizePem(inline);
   const path = readOptionalEnv(pathName);

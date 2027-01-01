@@ -5,11 +5,11 @@ import {
   type SchemaCompatibilityCheck,
 } from '@nova-suite/shared/node';
 import { Pool, PoolClient } from 'pg';
+import { postgresSslConfig } from '@nova-suite/shared/node';
 import { config } from './config';
 
-function postgresSsl(): { rejectUnauthorized: boolean } | undefined {
-  if (!config.db.sslMode || config.db.sslMode === 'disable') return undefined;
-  return { rejectUnauthorized: config.db.sslMode === 'verify-full' || config.db.sslMode === 'verify-ca' };
+function postgresSsl(): ReturnType<typeof postgresSslConfig> {
+  return postgresSslConfig(config.db.sslMode, config.db.sslCaPath || undefined);
 }
 
 const pool = new Pool({

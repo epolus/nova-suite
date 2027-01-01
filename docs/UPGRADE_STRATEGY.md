@@ -9,7 +9,7 @@
 
 ## Database Migration Strategy
 
-Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.66`). Those files **do not re-run** on an existing volume.
+Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.67`). Those files **do not re-run** on an existing volume.
 
 Later schema changes for **existing** volumes are numbered SQL files under `infra/postgres/migrations/` (`vNN.NN.NN__slug.sql`). Each file is incremental DDL for databases that already have an older ledger. A wiped volume does not re-apply those files; it already matches `init.sql`.
 
@@ -409,6 +409,14 @@ Apply `infra/postgres/migrations/v00.01.66__cmdb_service_mapping.sql` before dep
 - Maps service-health alerts through the linked CMDB tree, with ticket-inferred CIs as fallback.
 - Set `DB_SCHEMA_VERSION=v00.01.66`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
 
+## Managed cloud definer (`v00.01.67`)
+
+Apply `infra/postgres/migrations/v00.01.67__managed_cloud_definer.sql` before deploying engine builds that run against RDS, Azure Database for PostgreSQL, or any server without a customer superuser.
+
+- Creates the `nova_definer` role, transfers ownership of public schema objects, and adds `nova_definer_all` policies so SECURITY DEFINER login and session lookups still work under `FORCE ROW LEVEL SECURITY` without `BYPASSRLS`.
+- `nova-migrate` re-applies `infra/postgres/05-managed-definer.sql` after pending migrations so new tables inherit the same ownership and grants, and so `nova_runtime` still cannot write `tenants`, `schema_migrations`, or `audit_events`.
+- Empty Compose volumes already include this setup via `05-managed-definer.sql`. Managed servers must run `scripts/bootstrap_managed_postgres.sh` before the first `nova-migrate`.
+- Set `DB_SCHEMA_VERSION=v00.01.67`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
 
 Spreadsheet import accepts `.xlsx` and `.csv`. Legacy `.xls` files must be saved as `.xlsx` before upload.
 

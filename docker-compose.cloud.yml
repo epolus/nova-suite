@@ -1,0 +1,49 @@
+# Overlay for pointing the Compose stack at managed Postgres, Redis, Temporal,
+# and object storage. Local postgres/temporal/redis services stay defined so
+# one-host lift-and-shift still works; set the hosts below to skip them in
+# practice by aiming engine/worker/migrate at the managed endpoints.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.cloud.yml up
+#
+# Run scripts/bootstrap_managed_postgres.sh before the first nova-migrate.
+
+services:
+  nova-migrate:
+    environment:
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-require}
+      POSTGRES_SSL_CA_PATH: ${POSTGRES_SSL_CA_PATH:-}
+
+  nova-engine:
+    environment:
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-require}
+      POSTGRES_SSL_CA_PATH: ${POSTGRES_SSL_CA_PATH:-}
+      REDIS_ENABLED: ${REDIS_ENABLED:-true}
+      REDIS_URL: ${REDIS_URL}
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS}
+      TEMPORAL_TLS: ${TEMPORAL_TLS:-}
+      TEMPORAL_API_KEY: ${TEMPORAL_API_KEY:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      AZURE_STORAGE_ACCOUNT: ${AZURE_STORAGE_ACCOUNT:-}
+      AZURE_STORAGE_CONTAINER: ${AZURE_STORAGE_CONTAINER:-}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
+
+  nova-worker:
+    environment:
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-require}
+      POSTGRES_SSL_CA_PATH: ${POSTGRES_SSL_CA_PATH:-}
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS}
+      TEMPORAL_TLS: ${TEMPORAL_TLS:-}
+      TEMPORAL_API_KEY: ${TEMPORAL_API_KEY:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      AZURE_STORAGE_ACCOUNT: ${AZURE_STORAGE_ACCOUNT:-}
+      AZURE_STORAGE_CONTAINER: ${AZURE_STORAGE_CONTAINER:-}
+      NOVA_ENGINE_URL: ${NOVA_ENGINE_URL:-http://nova-engine:4000}
+      NOVA_PRIVATE_HOST_ALLOWLIST: ${NOVA_PRIVATE_HOST_ALLOWLIST:-}
