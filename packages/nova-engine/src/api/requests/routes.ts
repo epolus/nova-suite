@@ -39,6 +39,12 @@ import { listRequestTaskQueue } from './task-queue';
 import { currentSortValueSql, keysetNeighborClauses } from '../../domain/keyset-nav';
 import { getRequestApprovalTrigger } from '../../notifications/triggers';
 import { openCatalogIncidentForRequest } from '../../domain/incidents/create-catalog-incident';
+import {
+  applyRequestSlaClock,
+  completeRequestTaskSlaClock,
+  syncRequestSlaForStatus,
+} from '@nova-suite/shared';
+import { loadCustomFieldsMap, upsertCustomFields } from '../../domain/custom-fields';
 
 const SORT_DIRECTIONS: Record<string, 'ASC' | 'DESC'> = { asc: 'ASC', desc: 'DESC' };
 
@@ -185,6 +191,8 @@ router.get(
         service_item_name: 'si.name',
         requester_name: 'u.display_name',
         requested_for_name: 'rf.display_name',
+        sla: 'r.sla_due_at',
+        sla_due_at: 'r.sla_due_at',
       };
       const sortBy = typeof req.query.sort_by === 'string' && allowedSortCols[req.query.sort_by]
         ? allowedSortCols[req.query.sort_by]
@@ -341,7 +349,7 @@ router.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const client = getRequestClient(req);
-      const { service_item_id, form_data, priority, notes, requested_for, delivery_info, batch_id } = req.body;
+      const { service_item_id, form_data, priority, notes, requested_for, delivery_info, batch_id, custom_fields } = req.body;
       const userId = req.user!.id;
 
       const itemResult = await client.query(
@@ -440,6 +448,11 @@ router.post(
           ],
         );
         newRequest = result.rows[0] as Record<string, unknown>;
+        await applyRequestSlaClock(client, String(newRequest.id));
+        await upsertCustomFields(client, 'request', String(newRequest.id), custom_fields ?? {}, 'create');
+        const slaRow = await client.query('SELECT * FROM requests WHERE id = $1', [newRequest.id]);
+        if (slaRow.rows[0]) newRequest = { ...newRequest, ...slaRow.rows[0] };
+        newRequest.custom_fields = await loadCustomFieldsMap(client, 'request', String(newRequest.id));
 
         if (serviceItem.creates_incident && status !== 'pending_approval') {
           const incident = await openCatalogIncidentForRequest(client, {
@@ -590,6 +603,11 @@ router.post(
           );
 
           const newRequest = result.rows[0] as Record<string, unknown>;
+          await applyRequestSlaClock(client, String(newRequest.id));
+          await upsertCustomFields(client, 'request', String(newRequest.id), item.custom_fields ?? {}, 'create');
+          const slaRow = await client.query('SELECT * FROM requests WHERE id = $1', [newRequest.id]);
+          if (slaRow.rows[0]) Object.assign(newRequest, slaRow.rows[0]);
+          newRequest.custom_fields = await loadCustomFieldsMap(client, 'request', String(newRequest.id));
           if (serviceItem.creates_incident && status !== 'pending_approval') {
             const incident = await openCatalogIncidentForRequest(client, {
               request: {
@@ -784,6 +802,7 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
       translations.get(request.service_item_id) || [],
       locale,
     );
+    localized.custom_fields = await loadCustomFieldsMap(client, 'request', String(request.id));
     res.json(localized);
   } catch (err) {
     next(err);
@@ -847,6 +866,9 @@ router.post(
 
         // Update request status to in_progress
         await client.query("UPDATE requests SET status = 'in_progress' WHERE id = $1", [requestId]);
+        await syncRequestSlaForStatus(client, String(requestId), 'in_progress');
+      } else {
+        await syncRequestSlaForStatus(client, String(requestId), 'rejected');
       }
 
       const updatedRequest = result.rows[0];
@@ -1020,6 +1042,7 @@ router.post('/:id/tasks/:taskId/complete',
           userId, notes || null, taskId,
         ],
       );
+      await completeRequestTaskSlaClock(client, String(taskId));
 
       const updated = await client.query(
         `SELECT rt.*, u.display_name AS assigned_to_name, cb.display_name AS completed_by_name, ag.name AS assigned_group_name

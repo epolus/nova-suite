@@ -4,6 +4,7 @@ import type { RequestTask } from '../../api/client';
 import { formatDateTime } from '../../utils/dateTime';
 import { useTranslations } from 'use-intl';
 import RequestTaskCancelDialog from '../../components/RequestTaskCancelDialog';
+import SlaClockBadge from '../../components/SlaClockBadge';
 
 const STATUS_COLORS: Record<string, string> = {
   pending: 'bg-gray-100 text-gray-600',
@@ -72,6 +73,12 @@ export function TaskCard({
       </div>
 
       <div className="text-xs text-gray-400 space-y-0.5 mb-2">
+        {task.sla_due_at && (
+          <p className="flex items-center gap-2">
+            <span>{tRequests('slaDue')}</span>
+            <SlaClockBadge dueAt={task.sla_due_at} breached={task.sla_breached} />
+          </p>
+        )}
         {task.assigned_group_name && <p>{tRequests('group', { name: task.assigned_group_name })}</p>}
         {task.assigned_to_name && <p>{tRequests('assignedToLabel', { name: task.assigned_to_name })}</p>}
         {task.completed_by_name && <p>{tRequests('completedByAt', { name: task.completed_by_name, time: formatDateTime(task.completed_at) })}</p>}

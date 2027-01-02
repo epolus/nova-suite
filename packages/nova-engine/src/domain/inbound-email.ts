@@ -5,6 +5,8 @@ import { resolveSlaDueAt, startOlaClock } from './sla';
 import { copyCallerDefaults, resolveIncidentAssignment } from './incidents/assignment';
 import { openCatalogIncidentForRequest } from './incidents/create-catalog-incident';
 import { catalogWorkflowForItem } from '../api/catalog/item-fulfillment';
+import { applyRequestSlaClock } from '@nova-suite/shared';
+import { upsertCustomFields } from './custom-fields';
 import {
   enqueueCatalogFulfillmentStartJob,
   enqueueIncidentEscalationStartJob,
@@ -429,6 +431,8 @@ async function createRequestFromEmail(
     notes: string | null;
     priority: string | null;
   };
+  await applyRequestSlaClock(client, request.id);
+  await upsertCustomFields(client, 'request', request.id, {}, 'create');
 
   if (serviceItem.creates_incident && status !== 'pending_approval') {
     await openCatalogIncidentForRequest(client, {

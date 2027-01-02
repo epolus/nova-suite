@@ -62,6 +62,7 @@ export interface Problem {
   affected_ci_name?: string;
   incident_count?: number;
   open_incident_count?: number;
+  custom_fields?: Record<string, unknown>;
 }
 
 export interface ProblemIncidentLink {

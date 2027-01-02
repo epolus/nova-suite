@@ -6,6 +6,7 @@ import Card from '../../components/Card';
 import Badge from '../../components/Badge';
 import { formatDateTime } from '../../utils/dateTime';
 import { useFieldLabel } from '@/i18n/hooks';
+import SlaClockBadge from '../../components/SlaClockBadge';
 
 export function RequestDetailsCard({ req }: { req: ServiceRequest }) {
   const tRequests = useTranslations('pages.requests');
@@ -35,6 +36,26 @@ export function RequestDetailsCard({ req }: { req: ServiceRequest }) {
           <dt className="text-gray-500">{fieldLabel('created')}</dt>
           <dd className="font-medium text-gray-900 mt-0.5">{formatDateTime(req.created_at)}</dd>
         </div>
+        <div>
+          <dt className="text-gray-500">{fieldLabel('sla')}</dt>
+          <dd className="mt-0.5">
+            <SlaClockBadge dueAt={req.sla_due_at} breached={req.sla_breached} pausedAt={req.sla_paused_at} />
+          </dd>
+        </div>
+        {req.sla_due_at && (
+          <div>
+            <dt className="text-gray-500">{tRequests('slaDue')}</dt>
+            <dd className="font-medium text-gray-900 mt-0.5">{formatDateTime(req.sla_due_at)}</dd>
+          </div>
+        )}
+        {req.response_due_at && (
+          <div>
+            <dt className="text-gray-500">{tRequests('responseDue')}</dt>
+            <dd className="mt-0.5">
+              <SlaClockBadge dueAt={req.response_due_at} breached={req.response_breached} pausedAt={req.sla_paused_at} />
+            </dd>
+          </div>
+        )}
         {req.approved_by_name && (
           <div>
             <dt className="text-gray-500">{tRequests('approvedBy')}</dt>

@@ -14,4 +14,9 @@ export const customFields = {
     request<{ custom_fields: Record<string, unknown> }>(
       `/custom-fields/${entityType}/${entityId}/values`,
     ),
+  saveValues: (entityType: CustomFieldEntityType, entityId: string, custom_fields: Record<string, unknown>) =>
+    request<{ custom_fields: Record<string, unknown> }>(
+      `/custom-fields/${entityType}/${entityId}/values`,
+      { method: 'PUT', body: JSON.stringify({ custom_fields }) },
+    ),
 };

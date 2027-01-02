@@ -15,6 +15,9 @@ import {
   type AutomationSuspension,
   type FulfillmentModelConfig,
   type FulfillmentTemplateContext,
+  completeRequestTaskSlaClock,
+  copyRequestTaskSlaHours,
+  startRequestTaskSlaClock,
 } from '@nova-suite/shared';
 import type { PoolClient } from 'pg';
 import { config } from '../config';
@@ -149,6 +152,7 @@ async function createInFlowApprovalTask(
     ],
   );
   const approvalTaskId = inserted.rows[0].id as string;
+  await startRequestTaskSlaClock(client, approvalTaskId);
   if (assignee.assignedTo) {
     const locale = await loadUserLocale(client, assignee.assignedTo);
     await client.query(
@@ -219,7 +223,9 @@ async function createInFlowManualTask(
       notes.length ? notes.join(' ') : null,
     ],
   );
-  return inserted.rows[0].id as string;
+  const taskId = inserted.rows[0].id as string;
+  if (wait) await startRequestTaskSlaClock(client, taskId);
+  return taskId;
 }
 
 function parseCheckpoint(raw: unknown): AutomationCheckpoint | null {

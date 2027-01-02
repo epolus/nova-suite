@@ -21,3 +21,5 @@ export * from './data-management';
 export * from './html-to-markdown';
 export * from './knowledge-import';
 export * from './location-import';
+export * from './sla-calendar';
+export * from './request-sla';

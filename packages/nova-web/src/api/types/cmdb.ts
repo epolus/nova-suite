@@ -42,6 +42,7 @@ export interface CI {
   supported_by_name?: string;
   linked_service_id?: string | null;
   linked_service_name?: string | null;
+  custom_fields?: Record<string, unknown>;
 }
 
 export interface CIRelationship {

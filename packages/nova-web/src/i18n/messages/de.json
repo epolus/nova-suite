@@ -941,7 +941,9 @@
           "skip": "Überspringen",
           "cancel": "Abbrechen"
         }
-      }
+      },
+      "slaDue": "SLA fällig",
+      "responseDue": "Reaktion fällig"
     },
     "changes": {
       "title": "Änderungen",
@@ -1617,7 +1619,36 @@
       "count": "{count, plural, one {# Release} other {# Releases}}",
       "loadFailed": "Releases konnten nicht geladen werden",
       "saveFailed": "Release konnte nicht gespeichert werden",
-      "titleRequired": "Titel ist erforderlich."
+      "titleRequired": "Titel ist erforderlich.",
+      "backToList": "Zurück zu Releases",
+      "selectOwner": "Eigentümer auswählen...",
+      "linkedChanges": "Verknüpfte Änderungen",
+      "noLinkedChanges": "Keine Änderungen mit diesem Release verknüpft.",
+      "searchChanges": "Änderungen suchen...",
+      "linkedCis": "Verknüpfte Konfigurationselemente",
+      "noLinkedCis": "Keine Konfigurationselemente mit diesem Release verknüpft.",
+      "searchCis": "Konfigurationselemente suchen...",
+      "environments": "Umgebungen",
+      "noEnvironments": "Noch keine Umgebungen hinzugefügt.",
+      "environmentName": "Umgebungsname",
+      "addEnvironment": "Umgebung hinzufügen",
+      "types": {
+        "major": "Major",
+        "minor": "Minor",
+        "emergency": "Notfall"
+      },
+      "risks": {
+        "low": "Niedrig",
+        "medium": "Mittel",
+        "high": "Hoch"
+      },
+      "envStatus": {
+        "planned": "Geplant",
+        "in_progress": "In Bearbeitung",
+        "deployed": "Bereitgestellt",
+        "failed": "Fehlgeschlagen",
+        "rolled_back": "Zurückgerollt"
+      }
     },
     "cmdb": {
       "title": "CMDB",
@@ -1815,7 +1846,8 @@
       "requestNumbers": "Anfragenummern",
       "viewMyRequests": "Meine Anfragen anzeigen",
       "submitOrder": "Bestellung absenden",
-      "submitOrderFailed": "Bestellung konnte nicht übermittelt werden"
+      "submitOrderFailed": "Bestellung konnte nicht übermittelt werden",
+      "requestCustomFields": "Zusätzliche Anfragefelder"
     },
     "profile": {
       "title": "Profileinstellungen",
@@ -2081,7 +2113,7 @@
       },
       "customFields": {
         "title": "Benutzerdefinierte Felder",
-        "description": "Zusätzliche typisierte Felder für Vorfälle, Änderungen und Assets definieren. Wählen Sie einen Formularabschnitt, um jedes Feld zu platzieren.",
+        "description": "Zusätzliche typisierte Felder für Vorfälle, Änderungen, Assets, Probleme, Anfragen, Releases und Konfigurationselemente definieren. Wählen Sie einen Formularabschnitt, um jedes Feld zu platzieren.",
         "entityLabel": "benutzerdefiniertes Feld",
         "fieldKey": "Feldschlüssel",
         "fieldType": "Typ",
@@ -2096,7 +2128,11 @@
         "entity": {
           "incident": "Vorfälle",
           "change": "Änderungen",
-          "asset": "Assets"
+          "asset": "Assets",
+          "problem": "Probleme",
+          "request": "Anfragen",
+          "release": "Releases",
+          "configuration_item": "Konfigurationselemente"
         },
         "sections": {
           "incident": {
@@ -2117,6 +2153,19 @@
             "general": "Allgemein",
             "purchase": "Kauf und Garantie",
             "notes": "Notizen"
+          },
+          "problem": {
+            "summary": "Zusammenfassung",
+            "details": "Problemdetails"
+          },
+          "request": {
+            "details": "Anfragedetails"
+          },
+          "release": {
+            "details": "Releasedetails"
+          },
+          "configuration_item": {
+            "general": "Allgemein"
           }
         }
       },
@@ -4867,7 +4916,9 @@
     "customFields": {
       "title": "Benutzerdefinierte Felder",
       "yes": "Ja",
-      "no": "Nein"
+      "no": "Nein",
+      "loadFailed": "Benutzerdefinierte Felder konnten nicht geladen werden",
+      "saveFailed": "Benutzerdefinierte Felder konnten nicht gespeichert werden"
     },
     "workLogs": {
       "title": "Arbeitsprotokolle",

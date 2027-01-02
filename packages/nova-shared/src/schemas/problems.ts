@@ -17,6 +17,7 @@ export const createProblemSchema = z.object({
   assignment_group_id: uuidSchema,
   affected_ci: uuidSchema.nullable().optional(),
   resolution_notes: z.string().max(10000).optional(),
+  custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const updateProblemSchema = createProblemSchema.partial();

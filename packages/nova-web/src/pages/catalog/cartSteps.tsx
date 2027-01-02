@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'use-intl';
 import { type CartItem } from '../../context/CartContext';
-import { auth } from '../../api/client';
+import { auth, customFields as customFieldsApi } from '../../api/client';
 import type { FormField, UserListItem, ServiceRequest } from '../../api/client';
 import Card from '../../components/Card';
 import UserDateInput from '../../components/UserDateInput';
@@ -12,6 +13,7 @@ import { useApiObjectUrl } from '../../hooks/useApiObjectUrl';
 import { formatCurrency } from '../../utils/currency';
 import { useStatusLabel } from '@/i18n/hooks';
 import { FormFieldValue } from '../requests/ResolvedRefs';
+import CustomFieldsSection from '../../components/CustomFieldsSection';
 
 const STEP_KEYS = ['review', 'delivery', 'confirm'] as const;
 
@@ -157,17 +159,30 @@ export function ReviewStep({ items, onRemove, onUpdate, currencyCode }: {
   );
 }
 
-export function DeliveryStep({ delivery, setDelivery, orderForSelf, setOrderForSelf, selectedUser, setSelectedUser }: {
+export function DeliveryStep({
+  delivery, setDelivery, orderForSelf, setOrderForSelf, selectedUser, setSelectedUser,
+  customFields, setCustomFields,
+}: {
   delivery: { location: string; date_needed: string; instructions: string };
   setDelivery: (d: { location: string; date_needed: string; instructions: string }) => void;
   orderForSelf: boolean;
   setOrderForSelf: (v: boolean) => void;
   selectedUser: string;
   setSelectedUser: (v: string) => void;
+  customFields: Record<string, unknown>;
+  setCustomFields: (v: Record<string, unknown>) => void;
 }) {
   const t = useTranslations('pages.catalog');
   const [users, setUsers] = useState<UserListItem[]>([]);
   const [userSearch, setUserSearch] = useState('');
+  const { data: requestFieldDefs } = useQuery({
+    queryKey: ['custom-fields', 'request'],
+    queryFn: () => customFieldsApi.definitions('request').then((r) => r.definitions),
+  });
+  const hasRequestCustomFields = useMemo(
+    () => (requestFieldDefs || []).some((d) => d.is_active),
+    [requestFieldDefs],
+  );
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -268,6 +283,19 @@ export function DeliveryStep({ delivery, setDelivery, orderForSelf, setOrderForS
           </div>
         </div>
       </Card>
+
+      {hasRequestCustomFields && (
+        <Card>
+          <h3 className="font-semibold text-gray-900 mb-4">{t('requestCustomFields')}</h3>
+          <CustomFieldsSection
+            entityType="request"
+            section="details"
+            values={customFields}
+            onChange={setCustomFields}
+            mode="create"
+          />
+        </Card>
+      )}
     </div>
   );
 }

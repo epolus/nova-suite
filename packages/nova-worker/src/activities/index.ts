@@ -76,6 +76,10 @@ export {
 } from './incident-ops-activities';
 
 export {
+  scanRequestSlaForAllTenants,
+} from './request-sla-activities';
+
+export {
   runDataManagementJob,
 } from './data-management-activities';
 

@@ -941,7 +941,9 @@
           "skip": "Ignorer",
           "cancel": "Annuler"
         }
-      }
+      },
+      "slaDue": "Échéance SLA",
+      "responseDue": "Réponse due"
     },
     "changes": {
       "title": "Changements",
@@ -1617,7 +1619,36 @@
       "count": "{count, plural, one {# version} other {# versions}}",
       "loadFailed": "Échec du chargement des releases",
       "saveFailed": "Échec de l'enregistrement de la release",
-      "titleRequired": "Le titre est obligatoire."
+      "titleRequired": "Le titre est obligatoire.",
+      "backToList": "Retour aux releases",
+      "selectOwner": "Sélectionner un propriétaire...",
+      "linkedChanges": "Changements liés",
+      "noLinkedChanges": "Aucun changement lié à cette release.",
+      "searchChanges": "Rechercher des changements...",
+      "linkedCis": "Éléments de configuration liés",
+      "noLinkedCis": "Aucun élément de configuration lié à cette release.",
+      "searchCis": "Rechercher des éléments de configuration...",
+      "environments": "Environnements",
+      "noEnvironments": "Aucun environnement ajouté pour le moment.",
+      "environmentName": "Nom de l'environnement",
+      "addEnvironment": "Ajouter un environnement",
+      "types": {
+        "major": "Majeure",
+        "minor": "Mineure",
+        "emergency": "Urgence"
+      },
+      "risks": {
+        "low": "Faible",
+        "medium": "Moyen",
+        "high": "Élevé"
+      },
+      "envStatus": {
+        "planned": "Planifié",
+        "in_progress": "En cours",
+        "deployed": "Déployé",
+        "failed": "Échoué",
+        "rolled_back": "Annulé"
+      }
     },
     "cmdb": {
       "title": "CMDB",
@@ -1815,7 +1846,8 @@
       "requestNumbers": "Numéros de demande",
       "viewMyRequests": "Voir mes demandes",
       "submitOrder": "Soumettre la commande",
-      "submitOrderFailed": "Échec de l'envoi de la commande"
+      "submitOrderFailed": "Échec de l'envoi de la commande",
+      "requestCustomFields": "Champs de demande supplémentaires"
     },
     "profile": {
       "title": "Paramètres du profil",
@@ -2081,7 +2113,7 @@
       },
       "customFields": {
         "title": "Champs personnalisés",
-        "description": "Définissez des champs typés supplémentaires pour les incidents, changements et actifs. Choisissez une section de formulaire pour placer chaque champ.",
+        "description": "Définissez des champs typés supplémentaires pour les incidents, changements, actifs, problèmes, demandes, releases et éléments de configuration. Choisissez une section de formulaire pour placer chaque champ.",
         "entityLabel": "champ personnalisé",
         "fieldKey": "Clé du champ",
         "fieldType": "Type",
@@ -2096,7 +2128,11 @@
         "entity": {
           "incident": "Incidents",
           "change": "Changements",
-          "asset": "Actifs"
+          "asset": "Actifs",
+          "problem": "Problèmes",
+          "request": "Demandes",
+          "release": "Releases",
+          "configuration_item": "Éléments de configuration"
         },
         "sections": {
           "incident": {
@@ -2117,6 +2153,19 @@
             "general": "Général",
             "purchase": "Achat et garantie",
             "notes": "Notes"
+          },
+          "problem": {
+            "summary": "Résumé",
+            "details": "Détails du problème"
+          },
+          "request": {
+            "details": "Détails de la demande"
+          },
+          "release": {
+            "details": "Détails de la release"
+          },
+          "configuration_item": {
+            "general": "Général"
           }
         }
       },
@@ -4867,7 +4916,9 @@
     "customFields": {
       "title": "Champs personnalisés",
       "yes": "Oui",
-      "no": "Non"
+      "no": "Non",
+      "loadFailed": "Échec du chargement des champs personnalisés",
+      "saveFailed": "Échec de l'enregistrement des champs personnalisés"
     },
     "workLogs": {
       "title": "Journal de travail",

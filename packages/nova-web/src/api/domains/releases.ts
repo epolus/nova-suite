@@ -16,4 +16,18 @@ export const releases = {
     request<Release>('/releases', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: UpdateReleaseInput) =>
     request<Release>(`/releases/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  linkChange: (id: string, change_id: string) =>
+    request<Release>(`/releases/${id}/changes`, { method: 'POST', body: JSON.stringify({ change_id }) }),
+  unlinkChange: (id: string, changeId: string) =>
+    request<Release>(`/releases/${id}/changes/${changeId}`, { method: 'DELETE' }),
+  linkCi: (id: string, ci_id: string) =>
+    request<Release>(`/releases/${id}/cis`, { method: 'POST', body: JSON.stringify({ ci_id }) }),
+  unlinkCi: (id: string, ciId: string) =>
+    request<Release>(`/releases/${id}/cis/${ciId}`, { method: 'DELETE' }),
+  addEnvironment: (id: string, data: { name: string; status?: string; deployed_at?: string | null; notes?: string | null; sort_order?: number }) =>
+    request<Release>(`/releases/${id}/environments`, { method: 'POST', body: JSON.stringify(data) }),
+  updateEnvironment: (id: string, envId: string, data: { name?: string; status?: string; deployed_at?: string | null; notes?: string | null; sort_order?: number }) =>
+    request<Release>(`/releases/${id}/environments/${envId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  removeEnvironment: (id: string, envId: string) =>
+    request<Release>(`/releases/${id}/environments/${envId}`, { method: 'DELETE' }),
 };

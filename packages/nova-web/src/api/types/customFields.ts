@@ -1,5 +1,12 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-export type CustomFieldEntityType = 'incident' | 'change' | 'asset';
+export type CustomFieldEntityType =
+  | 'incident'
+  | 'change'
+  | 'asset'
+  | 'problem'
+  | 'request'
+  | 'release'
+  | 'configuration_item';
 
 export type CustomFieldType =
   | 'text'

@@ -24,6 +24,9 @@ export interface RequestTask {
   /** From parent request when tasks are loaded with the request (e.g. GET /requests/:id/tasks). */
   requester_id?: string;
   requested_for?: string | null;
+  sla_hours?: number | null;
+  sla_due_at?: string | null;
+  sla_breached?: boolean;
 }
 
 export interface RequestTaskListItem extends RequestTask {

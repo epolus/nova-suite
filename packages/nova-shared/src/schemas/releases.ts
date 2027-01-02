@@ -20,6 +20,7 @@ export const createReleaseSchema = z.object({
   change_id: uuidSchema.nullable().optional(),
   validation_notes: z.string().max(10000).nullable().optional(),
   rollback_plan: z.string().max(10000).nullable().optional(),
+  custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const updateReleaseSchema = createReleaseSchema.partial();

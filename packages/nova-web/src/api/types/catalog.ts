@@ -101,6 +101,13 @@ export interface ServiceRequest {
   batch_count?: number;
   incident_id?: string | null;
   incident_number?: string | null;
+  sla_due_at?: string | null;
+  sla_breached?: boolean;
+  sla_paused_at?: string | null;
+  response_due_at?: string | null;
+  response_breached?: boolean;
+  responded_at?: string | null;
+  custom_fields?: Record<string, unknown>;
 }
 
 export interface FulfillmentModelTask {

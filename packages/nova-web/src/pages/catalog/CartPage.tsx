@@ -23,6 +23,7 @@ export default function CartPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState<{ batchId: string; requests: ServiceRequest[] } | null>(null);
+  const [customFields, setCustomFields] = useState<Record<string, unknown>>({});
 
   useEffect(() => {
     if (selectedUser) {
@@ -84,6 +85,7 @@ export default function CartPage() {
           form_data: i.formData,
           priority: i.priority,
           notes: i.notes || undefined,
+          custom_fields: customFields,
         })),
         requested_for: !orderForSelf && selectedUser ? selectedUser : undefined,
         delivery_info: deliveryInfo,
@@ -131,6 +133,8 @@ export default function CartPage() {
           setOrderForSelf={setOrderForSelf}
           selectedUser={selectedUser}
           setSelectedUser={setSelectedUser}
+          customFields={customFields}
+          setCustomFields={setCustomFields}
         />
       )}
 

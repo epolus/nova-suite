@@ -17,6 +17,7 @@ export type CIFormSnapshot = {
   externalId2: string;
   isActive: boolean;
   attributes: Record<string, string>;
+  customFields: Record<string, unknown>;
 };
 
 export const EMPTY_CI_FORM: CIFormSnapshot = {
@@ -34,6 +35,7 @@ export const EMPTY_CI_FORM: CIFormSnapshot = {
   externalId2: '',
   isActive: true,
   attributes: {},
+  customFields: {},
 };
 
 export function buildFormFromCI(ci: CI): CIFormSnapshot {
@@ -56,6 +58,7 @@ export function buildFormFromCI(ci: CI): CIFormSnapshot {
     externalId2: ci.external_id_2 || '',
     isActive: ci.is_active !== false,
     attributes: attrMap,
+    customFields: ci.custom_fields || {},
   };
 }
 

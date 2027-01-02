@@ -41,6 +41,7 @@ import { hasConfigurationRole } from '../roles';
 import { currentSortValueSql, keysetNeighborClauses } from '../../domain/keyset-nav';
 import { parseUuidList } from '../../domain/cmdb-service-map';
 import { loadWorkOverlay } from './work';
+import { loadCustomFieldsMap, upsertCustomFields } from '../../domain/custom-fields';
 
 const router = Router();
 
@@ -584,10 +585,14 @@ router.post(
           [result.rows[0].id, req.user!.id, JSON.stringify(result.rows[0])],
         );
 
+        await upsertCustomFields(tx, 'configuration_item', String(result.rows[0].id), req.body.custom_fields ?? {}, 'create');
         return result.rows[0];
       });
 
-      res.status(201).json(created);
+      res.status(201).json({
+        ...created,
+        custom_fields: await loadCustomFieldsMap(client, 'configuration_item', String(created.id)),
+      });
     } catch (err) {
       next(err);
     }
@@ -679,6 +684,7 @@ router.get('/items/:id', async (req: Request, res: Response, next: NextFunction)
 
     res.json({
       ...result.rows[0],
+      custom_fields: await loadCustomFieldsMap(client, 'configuration_item', String(req.params.id)),
       relationships: {
         outgoing: relsOut.rows,
         incoming: relsIn.rows,
@@ -739,8 +745,15 @@ router.patch(
         params.push(value);
       }
 
+      if (req.body.custom_fields !== undefined) {
+        await upsertCustomFields(client, 'configuration_item', String(ciId), req.body.custom_fields, 'update');
+      }
+
       if (setClauses.length === 0) {
-        res.json(current);
+        res.json({
+          ...current,
+          custom_fields: await loadCustomFieldsMap(client, 'configuration_item', String(ciId)),
+        });
         return;
       }
 
@@ -768,7 +781,10 @@ router.patch(
         return result.rows[0];
       });
 
-      res.json(updated);
+      res.json({
+        ...updated,
+        custom_fields: await loadCustomFieldsMap(client, 'configuration_item', String(ciId)),
+      });
     } catch (err) {
       next(err);
     }

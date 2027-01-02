@@ -636,6 +636,14 @@ CREATE TABLE requests (
   approved_by     uuid REFERENCES users(id),
   approved_at     timestamptz,
   notes           text,
+  sla_definition_id uuid,
+  sla_due_at      timestamptz,
+  sla_breached    boolean NOT NULL DEFAULT false,
+  response_due_at timestamptz,
+  response_breached boolean NOT NULL DEFAULT false,
+  responded_at    timestamptz,
+  sla_paused_at   timestamptz,
+  sla_paused_ms   bigint NOT NULL DEFAULT 0,
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, number)
@@ -647,6 +655,8 @@ CREATE INDEX idx_requests_status ON requests(tenant_id, status);
 CREATE INDEX idx_requests_batch ON requests(batch_id) WHERE batch_id IS NOT NULL;
 CREATE INDEX idx_requests_form_data_gin ON requests USING gin (form_data);
 CREATE INDEX idx_requests_delivery_info_gin ON requests USING gin (delivery_info);
+CREATE INDEX idx_requests_sla ON requests(tenant_id, sla_breached, sla_due_at);
+CREATE INDEX idx_requests_sla_definition ON requests(sla_definition_id) WHERE sla_definition_id IS NOT NULL;
 
 -- Request number sequence per tenant
 CREATE SEQUENCE request_number_seq START 1000;
@@ -1362,7 +1372,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.69', 'email_channel'),
   ('v00.01.70', 'itam_contracts_entitlements_jamf'),
   ('v00.01.71', 'reporting_exports_and_schedules'),
-  ('v00.01.72', 'knowledge_localization');
+  ('v00.01.72', 'knowledge_localization'),
+  ('v00.01.73', 'request_sla_releases_custom_fields');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -1585,7 +1596,7 @@ CREATE TABLE field_definitions (
   id            uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
   tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   entity_type   text NOT NULL
-                CHECK (entity_type IN ('incident', 'change', 'asset')),
+                CHECK (entity_type IN ('incident', 'change', 'asset', 'problem', 'request', 'release', 'configuration_item')),
   field_key     text NOT NULL
                 CHECK (
                   char_length(field_key) BETWEEN 1 AND 64
@@ -1633,7 +1644,7 @@ CREATE TABLE field_values (
   id                 uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
   tenant_id          uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   entity_type        text NOT NULL
-                     CHECK (entity_type IN ('incident', 'change', 'asset')),
+                     CHECK (entity_type IN ('incident', 'change', 'asset', 'problem', 'request', 'release', 'configuration_item')),
   entity_id          uuid NOT NULL,
   field_id           uuid NOT NULL REFERENCES field_definitions(id) ON DELETE RESTRICT,
   value_text         text,
@@ -3096,9 +3107,14 @@ CREATE TABLE request_tasks (
   notes             text,
   automation_checkpoint jsonb,
   parent_task_id    uuid REFERENCES request_tasks(id) ON DELETE CASCADE,
+  sla_hours         integer,
+  sla_definition_id uuid,
+  sla_due_at        timestamptz,
+  sla_breached      boolean NOT NULL DEFAULT false,
   created_at        timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_request_tasks_request ON request_tasks(request_id, task_order);
+CREATE INDEX idx_request_tasks_sla ON request_tasks(tenant_id, sla_breached, sla_due_at) WHERE sla_due_at IS NOT NULL;
 
 -- Demo catalog workflow tasks (request fulfillment)
 INSERT INTO catalog_tasks (
@@ -3332,6 +3348,14 @@ ALTER TABLE incidents
 
 CREATE INDEX idx_incidents_sla_definition ON incidents(sla_definition_id);
 
+ALTER TABLE requests
+  ADD CONSTRAINT requests_sla_definition_id_fkey
+  FOREIGN KEY (sla_definition_id) REFERENCES sla_definitions(id) ON DELETE SET NULL;
+
+ALTER TABLE request_tasks
+  ADD CONSTRAINT request_tasks_sla_definition_id_fkey
+  FOREIGN KEY (sla_definition_id) REFERENCES sla_definitions(id) ON DELETE SET NULL;
+
 CREATE TRIGGER trg_sla_definitions_updated_at
   BEFORE UPDATE ON sla_definitions
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
@@ -3438,7 +3462,19 @@ INSERT INTO sla_definitions (tenant_id, name, description, process_type, conditi
    'incident', 5, 72, 24, 7, 80,
    '["notify_assignee"]',
    '["notify_assignee"]',
-   50);
+   50),
+  ('a0000000-0000-0000-0000-000000000001',
+   'Standard request', 'Default catalog request SLA',
+   'request', NULL, 72, 8, 7, 80,
+   '["notify_assignee"]',
+   '["notify_assignee"]',
+   60),
+  ('a0000000-0000-0000-0000-000000000001',
+   'Standard request task', 'Default fulfillment task SLA',
+   'task', NULL, 24, 4, 7, 80,
+   '["notify_assignee"]',
+   '["notify_assignee"]',
+   65);
 
 -- ============================================================
 -- TENANT CREDENTIALS
@@ -4438,11 +4474,51 @@ CREATE TABLE releases (
   rollback_plan           text,
   created_at              timestamptz NOT NULL DEFAULT now(),
   updated_at              timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, number)
+  UNIQUE (tenant_id, number),
+  CONSTRAINT releases_status_check CHECK (status IN ('planned', 'in_progress', 'deployed', 'cancelled')),
+  CONSTRAINT releases_release_type_check CHECK (release_type IN ('major', 'minor', 'emergency')),
+  CONSTRAINT releases_risk_level_check CHECK (risk_level IN ('low', 'medium', 'high'))
 );
 CREATE INDEX idx_releases_tenant_status ON releases(tenant_id, status, planned_start);
 CREATE TRIGGER trg_releases_updated_at
   BEFORE UPDATE ON releases
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TABLE release_changes (
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  release_id  uuid NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
+  change_id   uuid NOT NULL REFERENCES changes(id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (release_id, change_id)
+);
+CREATE INDEX idx_release_changes_change ON release_changes(tenant_id, change_id);
+
+CREATE TABLE release_cis (
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  release_id  uuid NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
+  ci_id       uuid NOT NULL REFERENCES configuration_items(id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (release_id, ci_id)
+);
+CREATE INDEX idx_release_cis_ci ON release_cis(tenant_id, ci_id);
+
+CREATE TABLE release_environments (
+  id           uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id    uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  release_id   uuid NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
+  name         text NOT NULL,
+  status       text NOT NULL DEFAULT 'planned'
+               CHECK (status IN ('planned', 'in_progress', 'deployed', 'failed', 'rolled_back')),
+  deployed_at  timestamptz,
+  notes        text,
+  sort_order   integer NOT NULL DEFAULT 0,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (release_id, name)
+);
+CREATE INDEX idx_release_environments_release ON release_environments(tenant_id, release_id, sort_order);
+CREATE TRIGGER trg_release_environments_updated_at
+  BEFORE UPDATE ON release_environments
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 -- ============================================================
