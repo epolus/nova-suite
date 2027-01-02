@@ -32,6 +32,7 @@ import { registerCoreGaps } from './paths/coreGaps';
 import { registerProblemPaths } from './paths/problems';
 import { registerChangePaths } from './paths/changes';
 import { registerAssetPaths } from './paths/assets';
+import { registerItamPaths } from './paths/itam';
 import { registerAlertPaths } from './paths/alerts';
 import { registerMajorIncidentPaths } from './paths/majorIncidents';
 import { registerTemporalPaths } from './paths/temporal';
@@ -675,6 +676,7 @@ export function registerApiPaths(registry: OpenAPIRegistry): void {
   registerProblemPaths(registry);
   registerChangePaths(registry);
   registerAssetPaths(registry);
+  registerItamPaths(registry);
   registerAlertPaths(registry);
   registerMajorIncidentPaths(registry);
   registerTemporalPaths(registry);

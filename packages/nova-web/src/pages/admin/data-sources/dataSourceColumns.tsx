@@ -15,6 +15,7 @@ function sourceTypeLabel(
     case 'rest_api': return t('sourceTypes.restApi');
     case 'sftp': return t('sourceTypes.sftp');
     case 'intune': return t('sourceTypes.intune');
+    case 'jamf': return t('sourceTypes.jamf');
     default: return sourceType;
   }
 }

@@ -41,6 +41,9 @@ export function registerDatasourcePaths(registry: OpenAPIRegistry): void {
   registerOp(registry, 'post', '/datasources/discovery/intune/sync', 'Data sources', 'Trigger Intune discovery sync', {
     202: { description: 'Sync queued' },
   });
+  registerOp(registry, 'post', '/datasources/discovery/jamf/sync', 'Data sources', 'Trigger Jamf discovery sync', {
+    200: { description: 'Sync result' },
+  });
   registerOp(registry, 'get', '/datasources/{id}', 'Data sources', 'Get data source details', {
     200: { description: 'Data source' },
     404: { description: 'Not found' },

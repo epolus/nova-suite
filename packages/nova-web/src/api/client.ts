@@ -16,6 +16,7 @@ export { majorIncidents } from './domains/majorIncidents';
 export { problems } from './domains/problems';
 export { changes } from './domains/changes';
 export { assets } from './domains/assets';
+export { itam } from './domains/itam';
 export { releases } from './domains/releases';
 export { improvements } from './domains/improvements';
 export { alerts } from './domains/alerts';

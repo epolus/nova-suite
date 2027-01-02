@@ -9,7 +9,7 @@
 
 ## Database Migration Strategy
 
-Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.69`). Those files **do not re-run** on an existing volume.
+Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.70`). Those files **do not re-run** on an existing volume.
 
 Later schema changes for **existing** volumes are numbered SQL files under `infra/postgres/migrations/` (`vNN.NN.NN__slug.sql`). Each file is incremental DDL for databases that already have an older ledger. A wiped volume does not re-apply those files; it already matches `init.sql`.
 
@@ -436,6 +436,16 @@ Apply `infra/postgres/migrations/v00.01.69__email_channel.sql` before using Micr
 - POP3 is not supported.
 - Set `DB_SCHEMA_VERSION=v00.01.69`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
 - See [INBOUND_EMAIL.md](./INBOUND_EMAIL.md).
+
+## ITAM contracts, entitlements, and Jamf (`v00.01.70`)
+
+Apply `infra/postgres/migrations/v00.01.70__itam_contracts_entitlements_jamf.sql` before using supplier contracts, software entitlements, asset import, or the Jamf discovery connector.
+
+- New tables: `suppliers`, `supplier_contracts`, `software_products`, `software_entitlements`, `software_entitlement_assignments`. Assets gain optional `contract_id`.
+- Spreadsheet and data-source import accept entity type `assets`.
+- Data sources may use `source_type: jamf`. Discovery runs engine-side, same as Intune.
+- Set `DB_SCHEMA_VERSION=v00.01.70`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
+- See [ITAM_DISCOVERY.md](./ITAM_DISCOVERY.md).
 
 Spreadsheet import accepts `.xlsx` and `.csv`. Legacy `.xls` files must be saved as `.xlsx` before upload.
 

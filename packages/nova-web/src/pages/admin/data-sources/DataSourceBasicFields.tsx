@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import type { EntityFieldDef } from '@/api/client';
 import Card from '@/components/Card';
 import type { FormData } from './dataSourceForm';
+import DataSourceJamfFields from './DataSourceJamfFields';
 
 interface DataSourceBasicFieldsProps {
   form: FormData;
@@ -22,6 +23,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
     { value: 'rest_api', label: t('sourceTypes.restApi') },
     { value: 'sftp', label: t('sourceTypes.sftp') },
     { value: 'intune', label: t('sourceTypes.intune') },
+    { value: 'jamf', label: t('sourceTypes.jamf') },
   ], [t]);
 
   const IMPORT_MODES = useMemo(() => {
@@ -29,7 +31,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
       { value: 'insert', label: t('importModes.insert') },
       { value: 'upsert', label: t('importModes.upsert') },
     ];
-    if (form.source_type === 'intune' || form.import_mode === 'full_sync') {
+    if (form.source_type === 'intune' || form.source_type === 'jamf' || form.import_mode === 'full_sync') {
       modes.push({ value: 'full_sync', label: t('importModes.fullSync') });
     }
     return modes;
@@ -89,8 +91,8 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
               </select>
             </div>
           </div>
-          {form.source_type === 'intune' && form.import_mode === 'full_sync' && (
-            <p className="text-xs text-gray-500">{t('importModes.intuneFullSyncHint')}</p>
+          {(form.source_type === 'intune' || form.source_type === 'jamf') && form.import_mode === 'full_sync' && (
+            <p className="text-xs text-gray-500">{t('importModes.discoveryFullSyncHint')}</p>
           )}
           {form.import_mode === 'upsert' && (
             <div>
@@ -113,7 +115,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
                 {!form.upsert_key && form.entity_type && (
                   <span className="text-primary">
                     {' '}{t('upsertDefaultKey', {
-                      key: { departments: 'name', locations: 'code', cost_centers: 'code', users: 'email', assignment_groups: 'name', cmdb: 'name', knowledge_articles: 'external_id' }[form.entity_type] || tStates('none').toLowerCase(),
+                      key: { departments: 'name', locations: 'code', cost_centers: 'code', users: 'email', assignment_groups: 'name', cmdb: 'name', assets: 'asset_tag', knowledge_articles: 'external_id' }[form.entity_type] || tStates('none').toLowerCase(),
                     })}
                   </span>
                 )}
@@ -133,7 +135,7 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
               onChange={(e) => {
                 const next = e.target.value;
                 setField('source_type', next);
-                if (next !== 'intune' && form.import_mode === 'full_sync') {
+                if (next !== 'intune' && next !== 'jamf' && form.import_mode === 'full_sync') {
                   setField('import_mode', 'upsert');
                 }
               }}
@@ -193,8 +195,12 @@ export default function DataSourceBasicFields({ form, setField, entities }: Data
             </>
           )}
 
+          {form.source_type === 'jamf' && (
+            <DataSourceJamfFields form={form} setField={setField} />
+          )}
+
           {/* ── HTTP-based sources (csv_url, json_url, rest_api) ── */}
-          {form.source_type !== 'sftp' && form.source_type !== 'intune' && (
+          {form.source_type !== 'sftp' && form.source_type !== 'intune' && form.source_type !== 'jamf' && (
             <>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">{t('url')}</label>

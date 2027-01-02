@@ -44,7 +44,7 @@ resource engine 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'POSTGRES_HOST', value: postgresHost }
             { name: 'POSTGRES_APP_USER', value: 'nova_runtime' }
             { name: 'POSTGRES_SSLMODE', value: 'require' }
-            { name: 'DB_SCHEMA_VERSION', value: 'v00.01.69' }
+            { name: 'DB_SCHEMA_VERSION', value: 'v00.01.70' }
             { name: 'REDIS_ENABLED', value: 'true' }
             { name: 'REDIS_URL', value: 'rediss://${redisHost}:6380' }
             { name: 'AZURE_STORAGE_ACCOUNT', value: storageAccount }
@@ -96,7 +96,7 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'POSTGRES_HOST', value: postgresHost }
             { name: 'POSTGRES_APP_USER', value: 'nova_runtime' }
             { name: 'POSTGRES_SSLMODE', value: 'require' }
-            { name: 'DB_SCHEMA_VERSION', value: 'v00.01.69' }
+            { name: 'DB_SCHEMA_VERSION', value: 'v00.01.70' }
             { name: 'AZURE_STORAGE_ACCOUNT', value: storageAccount }
             { name: 'AZURE_STORAGE_CONTAINER', value: 'nova' }
             { name: 'NOVA_ENGINE_URL', value: 'https://${engine.properties.configuration.ingress.fqdn}' }

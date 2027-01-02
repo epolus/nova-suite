@@ -83,7 +83,8 @@ Nova Suite provides a complete service management solution — service catalog, 
 - Class-specific attributes (string, integer, number, boolean)
 - Relationship management (depends_on, used_by, runs_on, connected_to, part_of, manages)
 - Recursive impact analysis (blast radius) and CI history
-- Microsoft Intune discovery with optional full-sync retire-missing
+- Microsoft Intune and Jamf discovery with optional full-sync retire-missing
+- Supplier contracts, software entitlements, and asset spreadsheet import
 - IT assets linked to CIs, including purchase, warranty, contract reference, and assign/return history
 
 ### Events, Chat, and Improvement
@@ -454,7 +455,7 @@ All endpoints are prefixed with `/api`. Full interactive documentation is availa
 - [docs/AI_ASSISTANT.md](docs/AI_ASSISTANT.md) — AI assistant (ESS + Agent personas, providers, API)
 - [docs/EVENT_MANAGEMENT.md](docs/EVENT_MANAGEMENT.md) — Alert ingest and definitions
 - [docs/SLACK_TEAMS.md](docs/SLACK_TEAMS.md) — Slack and Teams incident threads
-- [docs/ITAM_DISCOVERY.md](docs/ITAM_DISCOVERY.md) — Intune discovery and full sync
+- [docs/ITAM_DISCOVERY.md](docs/ITAM_DISCOVERY.md) — Intune and Jamf discovery, contracts, and entitlements
 - [docs/HIGH_AVAILABILITY.md](docs/HIGH_AVAILABILITY.md) — HA deployment
 - [docs/CLOUD.md](docs/CLOUD.md) — Azure and AWS lift-and-shift and managed services
 - [docs/UPGRADE_STRATEGY.md](docs/UPGRADE_STRATEGY.md) — Zero-downtime upgrades

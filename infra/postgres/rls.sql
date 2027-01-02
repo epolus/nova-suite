@@ -90,6 +90,11 @@ ALTER TABLE system_metrics_db_size_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE metric_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE suppliers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE supplier_contracts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE software_products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE software_entitlements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE software_entitlement_assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE releases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE improvements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE improvement_journal ENABLE ROW LEVEL SECURITY;
@@ -632,6 +637,22 @@ CREATE POLICY tenant_isolation_assets ON assets
 CREATE POLICY tenant_isolation_asset_assignments ON asset_assignments
   FOR ALL USING (tenant_id = current_tenant_id());
 
+CREATE POLICY tenant_isolation_suppliers ON suppliers
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_supplier_contracts ON supplier_contracts
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_software_products ON software_products
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_software_entitlements ON software_entitlements
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation_software_entitlement_assignments ON software_entitlement_assignments
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+
 -- ─── Releases ───
 CREATE POLICY tenant_isolation_releases ON releases
   FOR ALL USING (tenant_id = current_tenant_id());
@@ -1036,6 +1057,11 @@ ALTER TABLE system_metrics_db_size_snapshots FORCE ROW LEVEL SECURITY;
 ALTER TABLE metric_snapshots FORCE ROW LEVEL SECURITY;
 ALTER TABLE assets FORCE ROW LEVEL SECURITY;
 ALTER TABLE asset_assignments FORCE ROW LEVEL SECURITY;
+ALTER TABLE suppliers FORCE ROW LEVEL SECURITY;
+ALTER TABLE supplier_contracts FORCE ROW LEVEL SECURITY;
+ALTER TABLE software_products FORCE ROW LEVEL SECURITY;
+ALTER TABLE software_entitlements FORCE ROW LEVEL SECURITY;
+ALTER TABLE software_entitlement_assignments FORCE ROW LEVEL SECURITY;
 ALTER TABLE releases FORCE ROW LEVEL SECURITY;
 ALTER TABLE improvements FORCE ROW LEVEL SECURITY;
 ALTER TABLE improvement_journal FORCE ROW LEVEL SECURITY;

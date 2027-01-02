@@ -52,6 +52,12 @@ export interface FormData {
   intune_client_id: string;
   intune_client_secret: string;
   intune_class_name: string;
+  jamf_url: string;
+  jamf_username: string;
+  jamf_password: string;
+  jamf_client_id: string;
+  jamf_client_secret: string;
+  jamf_class_name: string;
 }
 
 export const EMPTY_FORM: FormData = {
@@ -100,6 +106,12 @@ export const EMPTY_FORM: FormData = {
   intune_client_id: '',
   intune_client_secret: '',
   intune_class_name: 'laptop',
+  jamf_url: '',
+  jamf_username: '',
+  jamf_password: '',
+  jamf_client_id: '',
+  jamf_client_secret: '',
+  jamf_class_name: 'laptop',
 };
 
 export function formatDate(d: string | null, emDash: string) {
@@ -141,6 +153,14 @@ export function buildSaveSourceConfig(
     if (form.intune_client_id) sourceConfig.client_id = form.intune_client_id;
     if (form.intune_client_secret) sourceConfig.client_secret = form.intune_client_secret;
     if (form.intune_class_name) sourceConfig.class_name = form.intune_class_name;
+    sourceConfig.create_assets = true;
+  } else if (form.source_type === 'jamf') {
+    if (form.jamf_url) sourceConfig.jamf_url = form.jamf_url;
+    if (form.jamf_username) sourceConfig.username = form.jamf_username;
+    if (form.jamf_password) sourceConfig.password = form.jamf_password;
+    if (form.jamf_client_id) sourceConfig.client_id = form.jamf_client_id;
+    if (form.jamf_client_secret) sourceConfig.client_secret = form.jamf_client_secret;
+    if (form.jamf_class_name) sourceConfig.class_name = form.jamf_class_name;
     sourceConfig.create_assets = true;
   } else if (form.source_type === 'sftp') {
     sourceConfig.sftp_host = form.sftp_host;
@@ -185,6 +205,7 @@ export function buildSaveSourceConfig(
     delete sourceConfig.oauth2_client_secret;
     delete sourceConfig.sftp_password;
     delete sourceConfig.client_secret;
+    delete sourceConfig.password;
   }
 
   return sourceConfig;
@@ -200,6 +221,13 @@ export function buildTestSourceConfig(
     if (form.intune_client_id) sourceConfig.client_id = form.intune_client_id;
     if (form.intune_client_secret) sourceConfig.client_secret = form.intune_client_secret;
     if (form.intune_class_name) sourceConfig.class_name = form.intune_class_name;
+  } else if (form.source_type === 'jamf') {
+    if (form.jamf_url) sourceConfig.jamf_url = form.jamf_url;
+    if (form.jamf_username) sourceConfig.username = form.jamf_username;
+    if (form.jamf_password) sourceConfig.password = form.jamf_password;
+    if (form.jamf_client_id) sourceConfig.client_id = form.jamf_client_id;
+    if (form.jamf_client_secret) sourceConfig.client_secret = form.jamf_client_secret;
+    if (form.jamf_class_name) sourceConfig.class_name = form.jamf_class_name;
   } else if (form.source_type === 'sftp') {
     sourceConfig.sftp_host = form.sftp_host;
     if (form.sftp_port) sourceConfig.sftp_port = parseInt(form.sftp_port, 10);
@@ -243,6 +271,7 @@ export function buildTestSourceConfig(
     delete sourceConfig.oauth2_client_secret;
     delete sourceConfig.sftp_password;
     delete sourceConfig.client_secret;
+    delete sourceConfig.password;
   }
 
   return sourceConfig;

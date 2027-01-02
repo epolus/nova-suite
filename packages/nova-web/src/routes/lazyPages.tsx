@@ -27,6 +27,11 @@ export const ChangeTaskDetailPage = lazy(() => import('@/pages/changes/ChangeTas
 export const ChangeDetailPage = lazy(() => import('@/pages/changes/ChangeDetail'));
 export const AssetsPage = lazy(() => import('@/pages/assets/AssetsPage'));
 export const AssetDetailPage = lazy(() => import('@/pages/assets/AssetDetailPage'));
+export const ContractsPage = lazy(() => import('@/pages/assets/ContractsPage'));
+export const ContractDetailPage = lazy(() => import('@/pages/assets/ContractDetailPage'));
+export const SupplierDetailPage = lazy(() => import('@/pages/assets/SupplierDetailPage'));
+export const LicensesPage = lazy(() => import('@/pages/assets/LicensesPage'));
+export const LicenseDetailPage = lazy(() => import('@/pages/assets/LicenseDetailPage'));
 export const ImprovementsPage = lazy(() => import('@/pages/improvements/ImprovementsPage'));
 export const AlertsPage = lazy(() => import('@/pages/alerts/AlertsPage'));
 export const AlertDetailPage = lazy(() => import('@/pages/alerts/AlertDetailPage'));

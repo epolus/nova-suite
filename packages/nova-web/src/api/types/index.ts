@@ -11,6 +11,7 @@ export * from './problems';
 export * from './changes';
 export * from './cmdb';
 export * from './assets';
+export * from './itam';
 export * from './reports';
 export * from './workflows';
 export * from './importer';

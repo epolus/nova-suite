@@ -13,6 +13,7 @@ export interface Asset {
   purchase_date: string | null;
   warranty_expires_at: string | null;
   contract_ref: string | null;
+  contract_id: string | null;
   depreciation_months: number | null;
   notes: string | null;
   created_at: string;

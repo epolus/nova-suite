@@ -2,7 +2,7 @@
 /**
  * Discovery connectors pull devices from MDM / inventory APIs into CMDB + ITAM.
  * Generic CSV/JSON/REST data-source import remains the fallback for systems
- * without a first-party connector (Jamf, custom CMDB exports, etc.).
+ * without a first-party connector (custom CMDB exports, etc.).
  */
 
 export type AssetLifecycleStatus =
@@ -26,7 +26,7 @@ export interface DiscoveredDevice {
   model?: string | null;
   operatingSystem?: string | null;
   osVersion?: string | null;
-  /** Preferred asset_tag; falls back to INTUNE-{externalId} when absent. */
+  /** Preferred asset_tag; falls back to {CONNECTOR}-{externalId} when absent. */
   assetTag?: string | null;
   statusHint?: AssetLifecycleStatus;
   raw?: Record<string, unknown>;

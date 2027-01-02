@@ -26,6 +26,7 @@ export const createAssetSchema = z.object({
   purchase_date: z.string().max(32).nullable().optional(),
   warranty_expires_at: z.string().max(32).nullable().optional(),
   contract_ref: z.string().max(255).nullable().optional(),
+  contract_id: uuidSchema.nullable().optional(),
   depreciation_months: z.number().int().nullable().optional(),
   notes: z.string().max(10000).nullable().optional(),
   external_id_1: z.string().max(255).nullable().optional(),

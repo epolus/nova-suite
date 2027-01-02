@@ -86,6 +86,14 @@ export default function AppRoutes() {
           <Route path="/changes/calendar" element={<Lazy><Pages.ChangeCalendarPage /></Lazy>} />
           <Route path="/assets" element={<Lazy><Pages.AssetsPage /></Lazy>} />
           <Route path="/assets/new" element={<Lazy><Pages.AssetDetailPage /></Lazy>} />
+          <Route path="/contracts" element={<Lazy><Pages.ContractsPage /></Lazy>} />
+          <Route path="/contracts/new" element={<Lazy><Pages.ContractDetailPage /></Lazy>} />
+          <Route path="/contracts/:id" element={<Lazy><Pages.ContractDetailPage /></Lazy>} />
+          <Route path="/suppliers/new" element={<Lazy><Pages.SupplierDetailPage /></Lazy>} />
+          <Route path="/suppliers/:id" element={<Lazy><Pages.SupplierDetailPage /></Lazy>} />
+          <Route path="/licenses" element={<Lazy><Pages.LicensesPage /></Lazy>} />
+          <Route path="/licenses/new" element={<Lazy><Pages.LicenseDetailPage /></Lazy>} />
+          <Route path="/licenses/:id" element={<Lazy><Pages.LicenseDetailPage /></Lazy>} />
           <Route path="/releases" element={<Lazy><Pages.ReleasesPage /></Lazy>} />
           <Route path="/releases/new" element={<Lazy><Pages.ReleaseDetailPage /></Lazy>} />
           <Route path="/releases/:id" element={<Lazy><Pages.ReleaseDetailPage /></Lazy>} />

@@ -98,6 +98,8 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   { id: 'knownErrors', path: '/known-errors', icon: 'known_errors' },
   { id: 'improvements', path: '/improvements', icon: 'improvements' },
   { id: 'assets', path: '/assets', icon: 'assets' },
+  { id: 'contracts', path: '/contracts', icon: 'assets' },
+  { id: 'licenses', path: '/licenses', icon: 'assets' },
   { id: 'cmdb', path: '/cmdb', icon: 'ci' },
   { id: 'reports', path: '/reports', icon: 'reports' },
   // Admin · Organization
