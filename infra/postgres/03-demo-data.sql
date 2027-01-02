@@ -202,8 +202,7 @@ BEGIN
     (tenant, 'f6000000-0000-0000-0000-000000000006', ci_fw, 'connected_to', NULL),
     (tenant, 'f7000000-0000-0000-0000-000000000001', 'f6000000-0000-0000-0000-000000000007', 'depends_on', 'Email service uses the mail gateway'),
     (tenant, 'f7000000-0000-0000-0000-000000000002', 'f6000000-0000-0000-0000-000000000002', 'depends_on', 'VPN service uses the concentrator'),
-    (tenant, 'f7000000-0000-0000-0000-000000000004', 'f6000000-0000-0000-0000-000000000004', 'depends_on', 'Corporate network uses the core switch'),
-    (tenant, 'f7000000-0000-0000-0000-000000000005', 'f0000000-0000-0000-0000-000000000003', 'depends_on', 'File storage uses the production database');
+    (tenant, 'f7000000-0000-0000-0000-000000000004', 'f6000000-0000-0000-0000-000000000004', 'depends_on', 'Corporate network uses the core switch');
 
   INSERT INTO ci_history (tenant_id, ci_id, changed_by, change_type, field_name, old_value, new_value) VALUES
     (tenant, ci_db, dba_id, 'update', 'attributes.version', '16.1', '16.2');

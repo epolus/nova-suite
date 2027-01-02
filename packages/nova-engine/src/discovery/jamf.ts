@@ -44,10 +44,16 @@ export const JAMF_MOCK_DEVICES: DiscoveredDevice[] = [
   },
 ];
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 export function resolveJamfCredentials(
   explicit?: Partial<JamfCredentials> | null,
 ): JamfCredentials | null {
-  const url = (explicit?.url || process.env.JAMF_URL || '').trim().replace(/\/+$/, '');
+  const url = stripTrailingSlashes((explicit?.url || process.env.JAMF_URL || '').trim());
   const username = (explicit?.username || process.env.JAMF_USERNAME || '').trim();
   const password = (explicit?.password || process.env.JAMF_PASSWORD || '').trim();
   const clientId = (explicit?.clientId || process.env.JAMF_CLIENT_ID || '').trim();

@@ -5283,6 +5283,14 @@
           "title": "Assets",
           "subtitle": "Asset management"
         },
+        "contracts": {
+          "title": "Contrats",
+          "subtitle": "Fournisseurs et accords commerciaux"
+        },
+        "licenses": {
+          "title": "Licences",
+          "subtitle": "Droits logiciels et sièges"
+        },
         "releases": {
           "title": "Releases",
           "subtitle": "Release management"

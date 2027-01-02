@@ -41,6 +41,16 @@ describe('resolveJamfCredentials', () => {
       password: 'secret',
     });
   });
+
+  it('strips repeated trailing slashes from the Jamf URL', () => {
+    expect(resolveJamfCredentials({
+      url: 'https://jamf.example.com///',
+      username: 'api',
+      password: 'secret',
+    })).toMatchObject({
+      url: 'https://jamf.example.com',
+    });
+  });
 });
 
 describe('createJamfConnector', () => {

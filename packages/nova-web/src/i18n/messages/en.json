@@ -5291,6 +5291,14 @@
           "title": "Assets",
           "subtitle": "Asset management"
         },
+        "contracts": {
+          "title": "Contracts",
+          "subtitle": "Suppliers and commercial agreements"
+        },
+        "licenses": {
+          "title": "Licenses",
+          "subtitle": "Software entitlements and seats"
+        },
         "releases": {
           "title": "Releases",
           "subtitle": "Release management"
