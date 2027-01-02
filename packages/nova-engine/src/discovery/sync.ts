@@ -61,6 +61,7 @@ async function upsertConfigurationItem(
   client: PoolClient,
   classId: string,
   device: DiscoveredDevice,
+  connectorName: string,
 ): Promise<string> {
   const existing = await client.query<{ id: string }>(
     `SELECT id FROM configuration_items
@@ -70,7 +71,7 @@ async function upsertConfigurationItem(
   );
 
   const attributes = {
-    source: 'intune',
+    source: connectorName,
     serial_number: device.serialNumber || undefined,
     manufacturer: device.manufacturer || undefined,
     model: device.model || undefined,
@@ -133,14 +134,16 @@ async function upsertAsset(
   client: PoolClient,
   device: DiscoveredDevice,
   linkedCiId: string,
+  connectorName: string,
 ): Promise<void> {
-  const assetTag = (device.assetTag || `INTUNE-${device.externalId}`).slice(0, 255);
+  const prefix = connectorName.toUpperCase();
+  const assetTag = (device.assetTag || `${prefix}-${device.externalId}`).slice(0, 255);
   const status = assetStatusFromHint(device.statusHint);
   const vendor = device.manufacturer || null;
   const notesParts = [
     device.model ? `Model: ${device.model}` : null,
     device.operatingSystem ? `OS: ${device.operatingSystem} ${device.osVersion || ''}`.trim() : null,
-    'Source: Intune discovery',
+    `Source: ${prefix} discovery`,
   ].filter(Boolean);
   const notes = notesParts.join(' | ');
 
@@ -246,10 +249,10 @@ export async function persistDiscoveredDevices(
 
   for (const device of devices) {
     try {
-      const ciId = await upsertConfigurationItem(client, classId, device);
+      const ciId = await upsertConfigurationItem(client, classId, device, connectorName);
       cisUpserted += 1;
       if (createAssets) {
-        await upsertAsset(client, device, ciId);
+        await upsertAsset(client, device, ciId, connectorName);
         assetsUpserted += 1;
       }
     } catch (err) {

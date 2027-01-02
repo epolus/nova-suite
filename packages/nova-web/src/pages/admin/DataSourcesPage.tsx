@@ -215,6 +215,12 @@ function formFromSource(ds: DataSource): FormData {
     intune_client_id: cfg.client_id || '',
     intune_client_secret: cfg.client_secret || '',
     intune_class_name: cfg.class_name || 'laptop',
+    jamf_url: cfg.jamf_url || cfg.url || '',
+    jamf_username: cfg.username || '',
+    jamf_password: cfg.password || '',
+    jamf_client_id: cfg.client_id || '',
+    jamf_client_secret: cfg.client_secret || '',
+    jamf_class_name: cfg.class_name || 'laptop',
   };
 }
 
@@ -328,6 +334,7 @@ export default function DataSourcesPage() {
 
   const handleRun = async (ds: DataSource) => {
     setRunningId(ds.id);
+    setActionError('');
     try {
       await api.run(ds.id);
       await loadSources();
@@ -335,6 +342,8 @@ export default function DataSourcesPage() {
         const { runs: nextRuns } = await api.runs(ds.id);
         setRunsState({ id: ds.id, runs: nextRuns });
       }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : t('runFailed'));
     } finally {
       setTimeout(() => setRunningId(null), 2000);
     }

@@ -692,6 +692,86 @@ async function commitRow(
       break;
     }
 
+    case 'assets': {
+      const existing = await client.query(
+        `SELECT id FROM assets WHERE tenant_id = current_tenant_id() AND asset_tag = $1 LIMIT 1`,
+        [data.asset_tag],
+      );
+      if (existing.rows[0]?.id) {
+        await client.query(
+          `UPDATE assets SET
+             name = $2,
+             category = COALESCE($3, category),
+             status = COALESCE($4, status),
+             owner_user_id = COALESCE($5, owner_user_id),
+             linked_ci_id = COALESCE($6, linked_ci_id),
+             vendor_name = COALESCE($7, vendor_name),
+             purchase_cost = COALESCE($8, purchase_cost),
+             purchase_currency = COALESCE($9, purchase_currency),
+             purchase_date = COALESCE($10, purchase_date),
+             warranty_expires_at = COALESCE($11, warranty_expires_at),
+             contract_ref = COALESCE($12, contract_ref),
+             contract_id = COALESCE($13, contract_id),
+             depreciation_months = COALESCE($14, depreciation_months),
+             notes = COALESCE($15, notes),
+             external_id_1 = COALESCE($16, external_id_1),
+             external_id_2 = COALESCE($17, external_id_2),
+             updated_at = now()
+           WHERE id = $1 AND tenant_id = current_tenant_id()`,
+          [
+            existing.rows[0].id,
+            data.name,
+            data.category || null,
+            data.status || null,
+            data.owner_user_id || null,
+            data.linked_ci_id || null,
+            data.vendor_name || null,
+            data.purchase_cost ?? null,
+            data.purchase_currency || null,
+            data.purchase_date || null,
+            data.warranty_expires_at || null,
+            data.contract_ref || null,
+            data.contract_id || null,
+            data.depreciation_months ?? null,
+            data.notes || null,
+            data.external_id_1 || null,
+            data.external_id_2 || null,
+          ],
+        );
+      } else {
+        await client.query(
+          `INSERT INTO assets (
+             tenant_id, asset_tag, name, category, status, owner_user_id, linked_ci_id, vendor_name,
+             purchase_cost, purchase_currency, purchase_date, warranty_expires_at, contract_ref, contract_id,
+             depreciation_months, notes, external_id_1, external_id_2
+           ) VALUES (
+             current_tenant_id(), $1, $2, COALESCE($3, 'hardware'), COALESCE($4, 'in_use'), $5, $6, $7,
+             $8, COALESCE($9, 'USD'), $10, $11, $12, $13, $14, $15, $16, $17
+           )`,
+          [
+            data.asset_tag,
+            data.name,
+            data.category || null,
+            data.status || null,
+            data.owner_user_id || null,
+            data.linked_ci_id || null,
+            data.vendor_name || null,
+            data.purchase_cost ?? null,
+            data.purchase_currency || null,
+            data.purchase_date || null,
+            data.warranty_expires_at || null,
+            data.contract_ref || null,
+            data.contract_id || null,
+            data.depreciation_months ?? null,
+            data.notes || null,
+            data.external_id_1 || null,
+            data.external_id_2 || null,
+          ],
+        );
+      }
+      break;
+    }
+
     case 'knowledge_articles': {
       const externalId = typeof data.external_id === 'string' ? data.external_id.trim() : '';
       await writeKnowledgeArticle(client, data, {

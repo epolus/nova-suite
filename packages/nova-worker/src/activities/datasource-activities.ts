@@ -789,6 +789,11 @@ const ENTITY_FK_FIELDS: Record<string, { field: string; table: string; matchCol:
   cost_centers: [],
   locations: [],
   knowledge_articles: [],
+  assets: [
+    { field: 'owner_user', table: 'users', matchCol: 'email', idField: 'owner_user_id' },
+    { field: 'linked_ci', table: 'configuration_items', matchCol: 'name', idField: 'linked_ci_id' },
+    { field: 'contract', table: 'supplier_contracts', matchCol: 'number', idField: 'contract_id' },
+  ],
 };
 
 async function buildFkCaches(
@@ -836,6 +841,7 @@ const ENTITY_TABLES: Record<string, string> = {
   incidents: 'incidents',
   knowledge_articles: 'knowledge_articles',
   locations: 'locations',
+  assets: 'assets',
 };
 
 const DEFAULT_UPSERT_KEYS: Record<string, string> = {
@@ -846,6 +852,7 @@ const DEFAULT_UPSERT_KEYS: Record<string, string> = {
   cmdb: 'name',
   knowledge_articles: 'external_id',
   locations: 'code',
+  assets: 'asset_tag',
 };
 
 const ALLOWED_UPSERT_KEYS: Record<string, Set<string>> = {
@@ -857,6 +864,7 @@ const ALLOWED_UPSERT_KEYS: Record<string, Set<string>> = {
   incidents: new Set(['number']),
   knowledge_articles: new Set(['external_id', 'title']),
   locations: new Set(['code', 'name']),
+  assets: new Set(['asset_tag', 'external_id_1', 'external_id_2']),
 };
 
 async function upsertRow(
@@ -950,6 +958,7 @@ function getUpdateFields(
     ],
     assignment_groups: ['name', 'description', 'manager_id', 'cost_center_id', 'parent_group_id', 'is_active'],
     cmdb: ['name', 'display_name', 'class_id', 'status', 'environment', 'managed_by_id', 'assigned_to_id', 'supported_by_id', 'location_id', 'external_id_1', 'external_id_2', 'is_active', 'notes'],
+    assets: ['name', 'category', 'status', 'owner_user_id', 'linked_ci_id', 'vendor_name', 'purchase_cost', 'purchase_currency', 'purchase_date', 'warranty_expires_at', 'contract_ref', 'contract_id', 'depreciation_months', 'notes', 'external_id_1', 'external_id_2', 'asset_tag'],
   };
 
   const allowed = fieldMap[entityType] || [];
@@ -1108,6 +1117,38 @@ async function insertRow(
       );
       break;
     }
+
+    case 'assets':
+      await client.query(
+        `INSERT INTO assets (
+          tenant_id, asset_tag, name, category, status, owner_user_id, linked_ci_id, vendor_name,
+          purchase_cost, purchase_currency, purchase_date, warranty_expires_at, contract_ref, contract_id,
+          depreciation_months, notes, external_id_1, external_id_2
+        ) VALUES (
+          current_tenant_id(), $1, $2, COALESCE($3, 'hardware'), COALESCE($4, 'in_use'), $5, $6, $7,
+          $8, COALESCE($9, 'USD'), $10, $11, $12, $13, $14, $15, $16, $17
+        )`,
+        [
+          data.asset_tag,
+          data.name,
+          data.category || null,
+          data.status || null,
+          data.owner_user_id || null,
+          data.linked_ci_id || null,
+          data.vendor_name || null,
+          data.purchase_cost ?? null,
+          data.purchase_currency || null,
+          data.purchase_date || null,
+          data.warranty_expires_at || null,
+          data.contract_ref || null,
+          data.contract_id || null,
+          data.depreciation_months ?? null,
+          data.notes || null,
+          data.external_id_1 || null,
+          data.external_id_2 || null,
+        ],
+      );
+      break;
 
     case 'knowledge_articles':
       await writeKnowledgeArticle(client, data, { authorId: null, mode: 'insert' });

@@ -23,12 +23,14 @@ import {
   UnsafeHttpUrlError,
 } from '@nova-suite/shared/node';
 import { createIntuneConnector } from '../../discovery/intune';
+import { createJamfConnector } from '../../discovery/jamf';
 import { persistDiscoveredDevices } from '../../discovery/sync';
+import type { DiscoveredDevice, DiscoverySyncResult } from '../../discovery/types';
 
 const router = Router();
 router.use(authenticate, requireRole('admin'), setTenantRLS, releaseTenantClient);
 
-type SourceType = 'csv_url' | 'json_url' | 'rest_api' | 'sftp' | 'intune';
+type SourceType = 'csv_url' | 'json_url' | 'rest_api' | 'sftp' | 'intune' | 'jamf';
 type SourceConfig = {
   url?: string;
   headers?: Record<string, string>;
@@ -41,6 +43,10 @@ type SourceConfig = {
   client_secret?: string;
   class_name?: string;
   create_assets?: boolean;
+  /** Jamf Pro base URL, e.g. https://example.jamfcloud.com */
+  jamf_url?: string;
+  username?: string;
+  password?: string;
   auth_type?: 'none' | 'bearer' | 'basic' | 'oauth2';
   bearer_token?: string;
   basic_username?: string;
@@ -359,8 +365,9 @@ async function resolveCredentialForDataSourcePreview(
         next.bearer_token = secret;
         if (!next.auth_type || next.auth_type === 'none') next.auth_type = 'bearer';
       }
-      // Intune (and similar) store the app client_secret under credential_slug.
+      // Intune / Jamf store the app secret under credential_slug.
       if (!next.client_secret) next.client_secret = secret;
+      if (!next.password) next.password = secret;
       if (next.sftp_host && !next.sftp_private_key) {
         next.sftp_password = secret;
       }
@@ -373,6 +380,10 @@ async function resolveCredentialForDataSourcePreview(
   }
 }
 
+function isDiscoverySource(sourceType: string | undefined): boolean {
+  return sourceType === 'intune' || sourceType === 'jamf';
+}
+
 function intuneConnectorFromConfig(cfg: SourceConfig) {
   return createIntuneConnector({
     tenantId: cfg.azure_tenant_id || cfg.tenant_id || '',
@@ -381,9 +392,21 @@ function intuneConnectorFromConfig(cfg: SourceConfig) {
   });
 }
 
-function devicesToPreviewRows(
-  devices: Awaited<ReturnType<ReturnType<typeof createIntuneConnector>['fetchDevices']>>,
-): Record<string, string>[] {
+function jamfConnectorFromConfig(cfg: SourceConfig) {
+  return createJamfConnector({
+    url: cfg.jamf_url || cfg.url || '',
+    username: cfg.username || cfg.basic_username || '',
+    password: cfg.password || cfg.basic_password || cfg.client_secret || '',
+    clientId: cfg.client_id || cfg.oauth2_client_id || '',
+    clientSecret: cfg.client_secret || cfg.oauth2_client_secret || '',
+  });
+}
+
+function discoveryConnectorFromConfig(sourceType: string, cfg: SourceConfig) {
+  return sourceType === 'jamf' ? jamfConnectorFromConfig(cfg) : intuneConnectorFromConfig(cfg);
+}
+
+function devicesToPreviewRows(devices: DiscoveredDevice[]): Record<string, string>[] {
   return devices.slice(0, 5).map((d) => ({
     id: d.externalId,
     deviceName: d.name,
@@ -393,6 +416,99 @@ function devicesToPreviewRows(
     operatingSystem: d.operatingSystem || '',
     azureADDeviceId: d.externalIdSecondary || '',
   }));
+}
+
+async function runDiscoverySync(opts: {
+  tenantId: string;
+  userId: string;
+  roles: string;
+  sourceType: string;
+  cfg: SourceConfig;
+  dryRun: boolean;
+  createAssets: boolean;
+  className: string;
+  fullSync: boolean;
+}) {
+  const connector = discoveryConnectorFromConfig(opts.sourceType, opts.cfg);
+  const devices = await connector.fetchDevices({ dryRun: opts.dryRun });
+  if (opts.dryRun) {
+    return {
+      connector: connector.name,
+      dryRun: true,
+      fetched: devices.length,
+      cisUpserted: 0,
+      assetsUpserted: 0,
+      cisRetired: 0,
+      assetsRetired: 0,
+      errors: [] as string[],
+      sample: devices.slice(0, 5),
+    };
+  }
+  return db.withTenantContext(opts.tenantId, opts.userId, opts.roles, (client) =>
+    persistDiscoveredDevices(client, connector.name, devices, {
+      createAssets: opts.createAssets,
+      className: opts.className,
+      fullSync: opts.fullSync,
+    }),
+  );
+}
+
+/** Persist last-run fields after the request client has been released. */
+async function recordDiscoveryDataSourceRun(opts: {
+  tenantId: string;
+  userId: string;
+  roles: string;
+  dataSourceId: string;
+  startedAt: Date;
+  result?: DiscoverySyncResult;
+  errorMessage?: string;
+}): Promise<void> {
+  const errors = opts.result?.errors ?? (opts.errorMessage ? [opts.errorMessage] : []);
+  const status = errors.length > 0 ? 'failed' : 'completed';
+  const fetched = opts.result?.fetched ?? 0;
+  const committed = (opts.result?.cisUpserted ?? 0) + (opts.result?.assetsUpserted ?? 0);
+  await db.withTenantContext(opts.tenantId, opts.userId, opts.roles, async (client) => {
+    await client.query(
+      `UPDATE data_sources
+       SET last_run_at = now(), last_run_status = $2
+       WHERE id = $1 AND tenant_id = $3`,
+      [opts.dataSourceId, status, opts.tenantId],
+    );
+    await client.query(
+      `INSERT INTO data_source_runs (
+         data_source_id, tenant_id, status, trigger_type,
+         total_rows, committed_rows, error_rows, skipped_rows,
+         error_message, error_samples, run_meta, started_at, completed_at
+       ) VALUES (
+         $1, $2, $3, 'manual',
+         $4, $5, $6, 0,
+         $7, $8::jsonb, $9::jsonb, $10, now()
+       )`,
+      [
+        opts.dataSourceId,
+        opts.tenantId,
+        status,
+        fetched,
+        committed,
+        errors.length,
+        errors[0] || null,
+        JSON.stringify(errors.slice(0, 20).map((error, index) => ({
+          row_index: index + 1,
+          error,
+          data: {},
+        }))),
+        JSON.stringify({
+          connector: opts.result?.connector ?? null,
+          dryRun: opts.result?.dryRun ?? false,
+          cisUpserted: opts.result?.cisUpserted ?? 0,
+          assetsUpserted: opts.result?.assetsUpserted ?? 0,
+          cisRetired: opts.result?.cisRetired ?? 0,
+          assetsRetired: opts.result?.assetsRetired ?? 0,
+        }),
+        opts.startedAt.toISOString(),
+      ],
+    );
+  });
 }
 
 // ─── POST /api/datasources/discovery/intune/sync ───
@@ -453,6 +569,56 @@ router.post('/discovery/intune/sync', async (req: Request, res: Response, next: 
   }
 });
 
+// ─── POST /api/datasources/discovery/jamf/sync ───
+router.post('/discovery/jamf/sync', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const body = req.body || {};
+    const dryRun = body.dry_run === true;
+    const createAssets = body.create_assets !== false;
+    const className = typeof body.class_name === 'string' && body.class_name.trim()
+      ? body.class_name.trim()
+      : 'laptop';
+
+    let password = typeof body.password === 'string' ? body.password : '';
+    let clientSecret = typeof body.client_secret === 'string' ? body.client_secret : '';
+    const slug = typeof body.credential_slug === 'string' ? body.credential_slug.trim() : '';
+    if (slug) {
+      const secrets = await loadCredentialSecretsBySlugs(
+        getRequestClient(req),
+        config.credentials.masterKey,
+        req.user!.tenant_id,
+        [slug],
+      );
+      password = secrets[slug] || password;
+      clientSecret = secrets[slug] || clientSecret;
+    }
+
+    const cfg: SourceConfig = {
+      jamf_url: body.jamf_url || body.url || '',
+      url: body.url || body.jamf_url || '',
+      username: body.username || '',
+      password,
+      client_id: body.client_id || '',
+      client_secret: clientSecret,
+    };
+    await releaseRequestClientNow(req);
+    const result = await runDiscoverySync({
+      tenantId: req.user!.tenant_id,
+      userId: req.user!.id,
+      roles: req.user!.roles.join(','),
+      sourceType: 'jamf',
+      cfg,
+      dryRun,
+      createAssets,
+      className,
+      fullSync: body.full_sync === true,
+    });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ─── POST /api/datasources/test-source ───
 // Returns HTTP 200 with either `{ result }` or `{ error }` so the browser does
 // not log a failed network request for expected config/source failures.
@@ -474,11 +640,11 @@ router.post('/test-source', async (req: Request, res: Response, next: NextFuncti
     if (!sourceType) { fail('source_type is required'); return; }
     let rows: Record<string, string>[] = [];
     let contentType = '';
-    if (sourceType === 'intune') {
-      const connector = intuneConnectorFromConfig(sourceConfig);
+    if (isDiscoverySource(sourceType)) {
+      const connector = discoveryConnectorFromConfig(sourceType, sourceConfig);
       const devices = await connector.fetchDevices({ dryRun: true });
       rows = devicesToPreviewRows(devices);
-      contentType = 'application/json; connector=intune';
+      contentType = `application/json; connector=${sourceType}`;
     } else if (sourceType === 'sftp') {
       const r = await fetchSftpPreview(sourceConfig);
       rows = r.rows;
@@ -612,9 +778,9 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
       res.status(400).json({ error: 'name and entity_type are required' }); return;
     }
 
-    // Intune sync is engine-side (discovery connector); Temporal schedule is unsupported.
+    // Discovery connectors run engine-side; Temporal schedule is unsupported.
     const resolvedType = source_type || 'csv_url';
-    const resolvedSchedule = resolvedType === 'intune' ? false : !!schedule_enabled;
+    const resolvedSchedule = isDiscoverySource(resolvedType) ? false : !!schedule_enabled;
 
     const result = await db.getOne<{ id: string }>(
       `INSERT INTO data_sources (
@@ -668,7 +834,7 @@ router.patch('/:id', async (req: Request, res: Response, next: NextFunction): Pr
     if (!existing) { res.status(404).json({ error: 'Data source not found' }); return; }
 
     const nextSourceType = String(req.body.source_type ?? existing.source_type);
-    if (nextSourceType === 'intune') {
+    if (isDiscoverySource(nextSourceType)) {
       req.body.schedule_enabled = false;
     }
 
@@ -702,7 +868,7 @@ router.patch('/:id', async (req: Request, res: Response, next: NextFunction): Pr
       params,
     );
 
-    const newEnabled = nextSourceType === 'intune'
+    const newEnabled = isDiscoverySource(nextSourceType)
       ? false
       : Boolean(req.body.schedule_enabled ?? existing.schedule_enabled);
     const newCron = String(req.body.schedule_cron ?? existing.schedule_cron);
@@ -813,40 +979,47 @@ router.post('/:id/run', async (req: Request, res: Response, next: NextFunction):
     );
     if (!ds) { res.status(404).json({ error: 'Data source not found' }); return; }
 
-    // Intune runs through the discovery connector (engine-side), not Temporal fetch.
-    if (ds.source_type === 'intune') {
+    // Discovery connectors run engine-side, not Temporal fetch.
+    if (isDiscoverySource(ds.source_type)) {
       let cfg = (ds.source_config || {}) as SourceConfig;
       cfg = await resolveCredentialForDataSourcePreview(cfg, tenantId, req.user!.id);
       const dryRun = req.body?.dry_run === true;
-      const connector = intuneConnectorFromConfig(cfg);
       await releaseRequestClientNow(req);
-      const devices = await connector.fetchDevices({ dryRun });
-      const result = dryRun
-        ? {
-            connector: connector.name,
-            dryRun: true,
-            fetched: devices.length,
-            cisUpserted: 0,
-            assetsUpserted: 0,
-            cisRetired: 0,
-            assetsRetired: 0,
-            errors: [] as string[],
-            sample: devices.slice(0, 5),
-          }
-        : await db.withTenantContext(tenantId, req.user!.id, req.user!.roles.join(','), (client) =>
-            persistDiscoveredDevices(client, connector.name, devices, {
-              createAssets: cfg.create_assets !== false,
-              className: cfg.class_name || 'laptop',
-              fullSync: ds.import_mode === 'full_sync',
-            }),
-          );
-      await db.query(
-        `UPDATE data_sources
-         SET last_run_at = now(), last_run_status = $2
-         WHERE id = $1 AND tenant_id = $3`,
-        [ds.id, result.errors.length > 0 ? 'failed' : 'completed', tenantId],
-      );
-      res.json(result);
+      const startedAt = new Date();
+      const roles = req.user!.roles.join(',');
+      try {
+        const result = await runDiscoverySync({
+          tenantId,
+          userId: req.user!.id,
+          roles,
+          sourceType: ds.source_type,
+          cfg,
+          dryRun,
+          createAssets: cfg.create_assets !== false,
+          className: cfg.class_name || 'laptop',
+          fullSync: ds.import_mode === 'full_sync',
+        });
+        await recordDiscoveryDataSourceRun({
+          tenantId,
+          userId: req.user!.id,
+          roles,
+          dataSourceId: ds.id,
+          startedAt,
+          result,
+        });
+        res.json(result);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        await recordDiscoveryDataSourceRun({
+          tenantId,
+          userId: req.user!.id,
+          roles,
+          dataSourceId: ds.id,
+          startedAt,
+          errorMessage: message,
+        }).catch(() => undefined);
+        throw err;
+      }
       return;
     }
 

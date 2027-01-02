@@ -61,9 +61,11 @@ export default function DataSourceFormView({
   const entityFields = entities.find((e) => e.key === form.entity_type)?.fields || [];
   const sourceReady = form.source_type === 'intune'
     ? true
-    : form.source_type === 'sftp'
-      ? Boolean(form.sftp_host && form.sftp_path)
-      : Boolean(form.url);
+    : form.source_type === 'jamf'
+      ? Boolean(form.jamf_url)
+      : form.source_type === 'sftp'
+        ? Boolean(form.sftp_host && form.sftp_path)
+        : Boolean(form.url);
   const canSave = !saving && Boolean(form.name) && Boolean(form.entity_type) && sourceReady;
   const canTest = !testingSource && Boolean(form.entity_type) && sourceReady;
 

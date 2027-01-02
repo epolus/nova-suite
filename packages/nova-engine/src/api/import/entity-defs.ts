@@ -144,6 +144,30 @@ export const ENTITY_DEFS: Record<string, EntityDef> = {
     ],
   },
 
+  assets: {
+    key: 'assets',
+    label: 'Assets',
+    fields: [
+      { key: 'asset_tag', label: 'Asset tag', required: true, unique: { table: 'assets', column: 'asset_tag' }, aliases: ['tag', 'asset_id', 'inventory_tag'] },
+      { key: 'name', label: 'Name', required: true, aliases: ['asset_name', 'hostname', 'device_name'] },
+      { key: 'category', label: 'Category', type: 'enum', enumValues: ['hardware', 'software', 'license', 'consumable'], aliases: ['type', 'asset_type'] },
+      { key: 'status', label: 'Status', type: 'enum', enumValues: ['ordered', 'received', 'in_stock', 'in_use', 'maintenance', 'retired', 'disposed'], aliases: ['lifecycle', 'asset_status'] },
+      { key: 'owner_user', label: 'Owner (email)', resolve: { table: 'users', matchColumn: 'email' }, aliases: ['owner', 'owner_email', 'assigned_to'] },
+      { key: 'linked_ci', label: 'CI (name)', resolve: { table: 'configuration_items', matchColumn: 'name' }, aliases: ['ci', 'ci_name', 'configuration_item'] },
+      { key: 'vendor_name', label: 'Vendor', aliases: ['vendor', 'manufacturer'] },
+      { key: 'purchase_cost', label: 'Purchase cost', type: 'number', aliases: ['cost', 'price'] },
+      { key: 'purchase_currency', label: 'Currency', aliases: ['currency'] },
+      { key: 'purchase_date', label: 'Purchase date', type: 'date', aliases: ['bought_on'] },
+      { key: 'warranty_expires_at', label: 'Warranty expires', type: 'date', aliases: ['warranty', 'warranty_end'] },
+      { key: 'contract_ref', label: 'Contract reference', aliases: ['contract'] },
+      { key: 'contract', label: 'Contract (number)', resolve: { table: 'supplier_contracts', matchColumn: 'number' }, aliases: ['contract_number'] },
+      { key: 'depreciation_months', label: 'Depreciation months', type: 'integer', aliases: ['depreciation'] },
+      { key: 'external_id_1', label: 'External ID 1', aliases: ['ext_id_1', 'externalid1', 'sys_id'] },
+      { key: 'external_id_2', label: 'External ID 2', aliases: ['ext_id_2', 'externalid2'] },
+      { key: 'notes', label: 'Notes', aliases: ['description', 'comments'] },
+    ],
+  },
+
   knowledge_articles: {
     key: 'knowledge_articles',
     label: 'Knowledge Articles',

@@ -4,7 +4,7 @@ export interface DataSource {
   name: string;
   description: string | null;
   entity_type: string;
-  source_type: 'csv_url' | 'json_url' | 'rest_api' | 'sftp' | 'intune';
+  source_type: 'csv_url' | 'json_url' | 'rest_api' | 'sftp' | 'intune' | 'jamf';
   source_config: {
     url?: string;
     headers?: Record<string, string>;
@@ -18,6 +18,9 @@ export interface DataSource {
     client_secret?: string;
     class_name?: string;
     create_assets?: boolean;
+    jamf_url?: string;
+    username?: string;
+    password?: string;
     // OAuth2
     auth_type?: 'none' | 'bearer' | 'basic' | 'oauth2';
     bearer_token?: string;

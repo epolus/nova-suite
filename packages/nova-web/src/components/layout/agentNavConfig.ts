@@ -70,6 +70,8 @@ export const agentNavSections: RawAgentNavSection[] = [
     labelKey: 'agentSections.assetsAndCmdb',
     items: [
       { to: '/assets', labelKey: 'agent.assets', icon: 'assets' },
+      { to: '/contracts', labelKey: 'agent.contracts', icon: 'assets' },
+      { to: '/licenses', labelKey: 'agent.licenses', icon: 'assets' },
       { to: '/cmdb', labelKey: 'agent.cmdb', icon: 'ci' },
     ],
   },
@@ -120,6 +122,9 @@ export function isNavItemActive(itemTo: string, pathname: string | undefined, fa
   }
   if (itemTo === '/admin/workflows/editor') {
     return isWorkflowEditorPath(pathname);
+  }
+  if (itemTo === '/contracts') {
+    return pathname === '/contracts' || pathname.startsWith('/contracts/') || pathname.startsWith('/suppliers/');
   }
   if (fallbackIsActive && hasMoreSpecificNavMatch(itemTo, pathname)) return false;
   return fallbackIsActive;

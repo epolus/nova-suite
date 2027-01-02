@@ -367,7 +367,9 @@
       "cmdb": "CMDB",
       "catalogDesigner": "Catalog Designer",
       "changeTasks": "Change Tasks",
-      "changeCalendar": "Change Calendar"
+      "changeCalendar": "Change Calendar",
+      "contracts": "Contracts",
+      "licenses": "Licenses"
     },
     "agentSections": {
       "myWork": "My work",
@@ -1464,7 +1466,9 @@
         "loadFailed": "Failed to load assignment history",
         "assignFailed": "Failed to assign asset",
         "returnFailed": "Failed to return asset"
-      }
+      },
+      "contract": "Contract",
+      "noContract": "No contract"
     },
     "improvements": {
       "title": "Improvements",
@@ -2541,6 +2545,7 @@
         "copy": "Copy",
         "copying": "Copying...",
         "copyFailed": "Failed to copy data source",
+        "runFailed": "Failed to run data source",
         "testFailed": "Test source failed",
         "detailDescription": "Data source details and run history",
         "backToList": "Back to List",
@@ -2584,13 +2589,15 @@
           "jsonUrl": "JSON (URL)",
           "restApi": "REST API",
           "sftp": "SFTP / SSH",
-          "intune": "Microsoft Intune"
+          "intune": "Microsoft Intune",
+          "jamf": "Jamf Pro"
         },
         "importModes": {
           "insert": "Insert only (skip existing)",
           "upsert": "Upsert (insert or update)",
           "fullSync": "Full sync (retire missing)",
-          "intuneFullSyncHint": "Devices previously imported from Intune that are absent from this feed are marked retired. An empty feed does not retire anything."
+          "intuneFullSyncHint": "Devices previously imported from Intune that are absent from this feed are marked retired. An empty feed does not retire anything.",
+          "discoveryFullSyncHint": "Devices previously imported from this connector that are absent from this feed are marked retired. An empty feed does not retire anything."
         },
         "upsertKey": "Upsert Key",
         "upsertKeyHint": "(match existing records by this field)",
@@ -2691,7 +2698,12 @@
         "suggestedMapping": "Suggested mapping",
         "applySuggestion": "Apply suggestion",
         "sampleRows": "Sample rows",
-        "unknownType": "unknown"
+        "unknownType": "unknown",
+        "jamfHint": "Jamf Pro computers-inventory API. Username/password or API client credentials. Missing credentials return mock devices.",
+        "jamfUrl": "Jamf URL",
+        "jamfClientId": "API client ID",
+        "jamfClientSecret": "API client secret",
+        "jamfClassName": "CI class name"
       },
       "workflows": {
         "title": "Workflows",
@@ -3585,7 +3597,8 @@
           "assignment_groups": "Assignment Groups",
           "cmdb": "CMDB / Configuration Items",
           "incidents": "Incidents",
-          "knowledge_articles": "Knowledge Articles"
+          "knowledge_articles": "Knowledge Articles",
+          "assets": "Assets"
         }
       },
       "dataManagement": {
@@ -3729,7 +3742,8 @@
           "assignment_groups": "Assignment Groups",
           "cmdb": "CMDB",
           "incidents": "Incidents",
-          "knowledge_articles": "Knowledge Articles"
+          "knowledge_articles": "Knowledge Articles",
+          "assets": "Assets"
         },
         "table": {
           "date": "Date",
@@ -4718,6 +4732,92 @@
       "changeStatus": "Change status",
       "taskDetails": "Task details",
       "completed": "Completed"
+    },
+    "contracts": {
+      "title": "Contracts",
+      "description": "Suppliers and commercial agreements for hardware and software.",
+      "newSupplier": "New supplier",
+      "supplierName": "Supplier name",
+      "contactEmail": "Contact email",
+      "newContract": "New contract",
+      "selectSupplier": "Select supplier…",
+      "contractNumber": "Contract number",
+      "contractName": "Contract name",
+      "endDate": "End date",
+      "suppliers": "Suppliers",
+      "contracts": "Contracts",
+      "emptySuppliers": "No suppliers yet.",
+      "emptyContracts": "No contracts yet.",
+      "noEmail": "No email",
+      "noEndDate": "No end date",
+      "loadFailed": "Failed to load contracts",
+      "saveFailed": "Failed to save",
+      "supplier": "Supplier",
+      "phone": "Phone",
+      "website": "Website",
+      "status": "Status",
+      "contractType": "Type",
+      "startDate": "Start date",
+      "cost": "Cost",
+      "currency": "Currency",
+      "notes": "Notes",
+      "searchPlaceholder": "Search by number, name, supplier, or status...",
+      "searchSuppliers": "Search by name, email, or phone...",
+      "emptySearch": "No contracts matching \"{query}\"",
+      "emptySupplierSearch": "No suppliers matching \"{query}\"",
+      "count": "{count, plural, one {# contract} other {# contracts}}",
+      "supplierCount": "{count, plural, one {# supplier} other {# suppliers}}",
+      "allStatuses": "All",
+      "requiredFields": "Supplier, contract number, and name are required.",
+      "invalidCost": "Cost must be a number.",
+      "supplierRequired": "Supplier name is required.",
+      "linkedAssets": "Linked assets",
+      "noLinkedAssets": "No assets are linked to this contract.",
+      "activeSupplier": "Active supplier",
+      "types": {
+        "purchase": "Purchase",
+        "lease": "Lease",
+        "support": "Support",
+        "maintenance": "Maintenance",
+        "subscription": "Subscription",
+        "other": "Other"
+      }
+    },
+    "licenses": {
+      "title": "Licenses",
+      "description": "Software products, purchased seats, and assignments.",
+      "newEntitlement": "New entitlement",
+      "productName": "Product name",
+      "seats": "Seats",
+      "noContract": "No contract",
+      "entitlements": "Entitlements",
+      "empty": "No entitlements yet.",
+      "assignments": "Assignments",
+      "selectEntitlement": "Select an entitlement to assign seats.",
+      "selectAsset": "Select asset…",
+      "assign": "Assign",
+      "noAssignments": "No seats assigned yet.",
+      "unassignedSeat": "Assigned seat",
+      "unassign": "Unassign",
+      "seatUsage": "{used} of {purchased} seats used",
+      "invalidSeats": "Seats must be a whole number.",
+      "loadFailed": "Failed to load licenses",
+      "saveFailed": "Failed to save",
+      "licenseType": "License type",
+      "contract": "Contract",
+      "expiresAt": "Expires",
+      "notes": "Notes",
+      "searchPlaceholder": "Search by product, publisher, contract, or type...",
+      "emptySearch": "No licenses matching \"{query}\"",
+      "count": "{count, plural, one {# license} other {# licenses}}",
+      "requiredFields": "Product name is required.",
+      "types": {
+        "perpetual": "Perpetual",
+        "subscription": "Subscription",
+        "concurrent": "Concurrent",
+        "oem": "OEM",
+        "other": "Other"
+      }
     }
   },
   "components": {
@@ -5426,7 +5526,8 @@
     "connectedTo": "Connected To",
     "partOf": "Part Of",
     "manages": "Manages",
-    "all": "All"
+    "all": "All",
+    "expired": "Expired"
   },
   "impact": {
     "high": "High",

@@ -1358,7 +1358,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.66', 'cmdb_service_mapping'),
   ('v00.01.67', 'managed_cloud_definer'),
   ('v00.01.68', 'ldap_mfa'),
-  ('v00.01.69', 'email_channel');
+  ('v00.01.69', 'email_channel'),
+  ('v00.01.70', 'itam_contracts_entitlements_jamf');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -1426,6 +1427,7 @@ CREATE TABLE assets (
   purchase_date         date,
   warranty_expires_at   date,
   contract_ref          text,
+  contract_id           uuid,
   depreciation_months   integer,
   notes                 text,
   external_id_1         text,
@@ -1470,6 +1472,108 @@ CREATE UNIQUE INDEX uq_asset_assignments_open
 CREATE TRIGGER trg_asset_assignments_updated_at
   BEFORE UPDATE ON asset_assignments
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TABLE suppliers (
+  id              uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id       uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name            text NOT NULL,
+  contact_email   text,
+  phone           text,
+  website         text,
+  notes           text,
+  is_active       boolean NOT NULL DEFAULT true,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, name)
+);
+CREATE INDEX idx_suppliers_tenant ON suppliers(tenant_id, is_active);
+CREATE TRIGGER trg_suppliers_updated_at
+  BEFORE UPDATE ON suppliers
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TABLE supplier_contracts (
+  id              uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id       uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  supplier_id     uuid NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
+  number          text NOT NULL,
+  name            text NOT NULL,
+  contract_type   text NOT NULL DEFAULT 'support'
+                  CHECK (contract_type IN ('purchase', 'lease', 'support', 'maintenance', 'subscription', 'other')),
+  status          text NOT NULL DEFAULT 'active'
+                  CHECK (status IN ('draft', 'active', 'expired', 'cancelled')),
+  start_date      date,
+  end_date        date,
+  cost            numeric(12,2),
+  currency        text NOT NULL DEFAULT 'USD',
+  notes           text,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, number)
+);
+CREATE INDEX idx_supplier_contracts_tenant_status ON supplier_contracts(tenant_id, status, end_date);
+CREATE INDEX idx_supplier_contracts_supplier ON supplier_contracts(tenant_id, supplier_id);
+CREATE TRIGGER trg_supplier_contracts_updated_at
+  BEFORE UPDATE ON supplier_contracts
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+ALTER TABLE assets
+  ADD CONSTRAINT assets_contract_id_fkey
+  FOREIGN KEY (contract_id) REFERENCES supplier_contracts(id) ON DELETE SET NULL;
+CREATE INDEX idx_assets_contract ON assets(tenant_id, contract_id)
+  WHERE contract_id IS NOT NULL;
+
+CREATE TABLE software_products (
+  id              uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id       uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name            text NOT NULL,
+  publisher       text,
+  version         text NOT NULL DEFAULT '',
+  category        text,
+  notes           text,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, name, version)
+);
+CREATE INDEX idx_software_products_tenant ON software_products(tenant_id, name);
+CREATE TRIGGER trg_software_products_updated_at
+  BEFORE UPDATE ON software_products
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TABLE software_entitlements (
+  id              uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id       uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  product_id      uuid NOT NULL REFERENCES software_products(id) ON DELETE RESTRICT,
+  contract_id     uuid REFERENCES supplier_contracts(id) ON DELETE SET NULL,
+  license_type    text NOT NULL DEFAULT 'subscription'
+                  CHECK (license_type IN ('perpetual', 'subscription', 'concurrent', 'oem', 'other')),
+  seats_purchased integer NOT NULL DEFAULT 1 CHECK (seats_purchased >= 0),
+  expires_at      date,
+  notes           text,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_software_entitlements_tenant ON software_entitlements(tenant_id, product_id);
+CREATE TRIGGER trg_software_entitlements_updated_at
+  BEFORE UPDATE ON software_entitlements
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TABLE software_entitlement_assignments (
+  id              uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id       uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  entitlement_id  uuid NOT NULL REFERENCES software_entitlements(id) ON DELETE CASCADE,
+  user_id         uuid REFERENCES users(id) ON DELETE SET NULL,
+  asset_id        uuid REFERENCES assets(id) ON DELETE SET NULL,
+  assigned_at     timestamptz NOT NULL DEFAULT now(),
+  notes           text,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  CHECK (user_id IS NOT NULL OR asset_id IS NOT NULL)
+);
+CREATE UNIQUE INDEX uq_entitlement_assignment_user
+  ON software_entitlement_assignments(tenant_id, entitlement_id, user_id)
+  WHERE user_id IS NOT NULL;
+CREATE UNIQUE INDEX uq_entitlement_assignment_asset
+  ON software_entitlement_assignments(tenant_id, entitlement_id, asset_id)
+  WHERE asset_id IS NOT NULL;
 
 -- ============================================================
 -- CUSTOM FIELDS (incident / change / asset)
@@ -3372,7 +3476,7 @@ CREATE TABLE data_sources (
   description     text,
   entity_type     text NOT NULL,
   source_type     text NOT NULL DEFAULT 'csv_url'
-                  CHECK (source_type IN ('csv_url', 'json_url', 'rest_api', 'sftp', 'intune')),
+                  CHECK (source_type IN ('csv_url', 'json_url', 'rest_api', 'sftp', 'intune', 'jamf')),
   source_config   jsonb NOT NULL DEFAULT '{}',
   column_mapping  jsonb NOT NULL DEFAULT '{}',
   schedule_cron   text NOT NULL DEFAULT '0 2 * * *',

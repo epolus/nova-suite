@@ -367,7 +367,9 @@
       "knownErrors": "Known Errors",
       "changeTasks": "Attività di change",
       "changeCalendar": "Calendario dei cambiamenti",
-      "serviceHealth": "Salute dei servizi"
+      "serviceHealth": "Salute dei servizi",
+      "contracts": "Contratti",
+      "licenses": "Licenze"
     },
     "agentSections": {
       "myWork": "Il mio lavoro",
@@ -1464,7 +1466,9 @@
         "loadFailed": "Failed to load assignment history",
         "assignFailed": "Failed to assign asset",
         "returnFailed": "Failed to return asset"
-      }
+      },
+      "contract": "Contratto",
+      "noContract": "Nessun contratto"
     },
     "improvements": {
       "title": "Improvements",
@@ -2541,6 +2545,7 @@
         "copy": "Copia",
         "copying": "Copia in corso...",
         "copyFailed": "Copia dell'origine dati non riuscita",
+        "runFailed": "Esecuzione dell'origine dati non riuscita",
         "testFailed": "Test source failed",
         "detailDescription": "Data source details and run history",
         "backToList": "Back to List",
@@ -2584,13 +2589,15 @@
           "jsonUrl": "JSON (URL)",
           "restApi": "REST API",
           "sftp": "SFTP / SSH",
-          "intune": "Microsoft Intune"
+          "intune": "Microsoft Intune",
+          "jamf": "Jamf Pro"
         },
         "importModes": {
           "insert": "Insert only (skip existing)",
           "upsert": "Upsert (insert or update)",
           "fullSync": "Full sync (retire missing)",
-          "intuneFullSyncHint": "Devices previously imported from Intune that are absent from this feed are marked retired. An empty feed does not retire anything."
+          "intuneFullSyncHint": "Devices previously imported from Intune that are absent from this feed are marked retired. An empty feed does not retire anything.",
+          "discoveryFullSyncHint": "I dispositivi importati in precedenza da questo connettore e assenti da questo feed vengono contrassegnati come ritirati. Un feed vuoto non ritira nulla."
         },
         "upsertKey": "Upsert Key",
         "upsertKeyHint": "(match existing records by this field)",
@@ -2691,7 +2698,12 @@
         "suggestedMapping": "Suggested mapping",
         "applySuggestion": "Apply suggestion",
         "sampleRows": "Sample rows",
-        "unknownType": "unknown"
+        "unknownType": "unknown",
+        "jamfHint": "API computers-inventory di Jamf Pro. Nome utente/password o credenziali client API. Senza credenziali vengono restituiti dispositivi di prova.",
+        "jamfUrl": "URL Jamf",
+        "jamfClientId": "ID client API",
+        "jamfClientSecret": "Segreto client API",
+        "jamfClassName": "Nome classe CI"
       },
       "workflows": {
         "title": "Workflows",
@@ -3585,7 +3597,8 @@
           "assignment_groups": "Assignment Groups",
           "cmdb": "CMDB / Configuration Items",
           "incidents": "Incidents",
-          "knowledge_articles": "Articoli della knowledge base"
+          "knowledge_articles": "Articoli della knowledge base",
+          "assets": "Asset"
         }
       },
       "dataManagement": {
@@ -3729,7 +3742,8 @@
           "assignment_groups": "Assignment Groups",
           "cmdb": "CMDB",
           "incidents": "Incidents",
-          "knowledge_articles": "Articoli della knowledge base"
+          "knowledge_articles": "Articoli della knowledge base",
+          "assets": "Asset"
         },
         "table": {
           "date": "Date",
@@ -4718,6 +4732,92 @@
         "warning": "Avviso",
         "ok": "OK"
       }
+    },
+    "contracts": {
+      "title": "Contratti",
+      "description": "Fornitori e accordi commerciali per hardware e software.",
+      "newSupplier": "Nuovo fornitore",
+      "supplierName": "Nome fornitore",
+      "contactEmail": "Email di contatto",
+      "newContract": "Nuovo contratto",
+      "selectSupplier": "Seleziona fornitore…",
+      "contractNumber": "Numero contratto",
+      "contractName": "Nome contratto",
+      "endDate": "Data di fine",
+      "suppliers": "Fornitori",
+      "contracts": "Contratti",
+      "emptySuppliers": "Nessun fornitore.",
+      "emptyContracts": "Nessun contratto.",
+      "noEmail": "Nessuna email",
+      "noEndDate": "Nessuna data di fine",
+      "loadFailed": "Impossibile caricare i contratti",
+      "saveFailed": "Salvataggio non riuscito",
+      "supplier": "Fornitore",
+      "phone": "Telefono",
+      "website": "Sito web",
+      "status": "Stato",
+      "contractType": "Tipo",
+      "startDate": "Data di inizio",
+      "cost": "Costo",
+      "currency": "Valuta",
+      "notes": "Note",
+      "searchPlaceholder": "Cerca per numero, nome, fornitore o stato...",
+      "searchSuppliers": "Cerca per nome, email o telefono...",
+      "emptySearch": "Nessun contratto corrispondente a \"{query}\"",
+      "emptySupplierSearch": "Nessun fornitore corrispondente a \"{query}\"",
+      "count": "{count, plural, one {# contratto} other {# contratti}}",
+      "supplierCount": "{count, plural, one {# fornitore} other {# fornitori}}",
+      "allStatuses": "Tutti",
+      "requiredFields": "Fornitore, numero e nome del contratto sono obbligatori.",
+      "invalidCost": "Il costo deve essere un numero.",
+      "supplierRequired": "Il nome del fornitore è obbligatorio.",
+      "linkedAssets": "Asset collegati",
+      "noLinkedAssets": "Nessun asset è collegato a questo contratto.",
+      "activeSupplier": "Fornitore attivo",
+      "types": {
+        "purchase": "Acquisto",
+        "lease": "Leasing",
+        "support": "Supporto",
+        "maintenance": "Manutenzione",
+        "subscription": "Abbonamento",
+        "other": "Altro"
+      }
+    },
+    "licenses": {
+      "title": "Licenze",
+      "description": "Prodotti software, posti acquistati e assegnazioni.",
+      "newEntitlement": "Nuova entitlement",
+      "productName": "Nome prodotto",
+      "seats": "Posti",
+      "noContract": "Nessun contratto",
+      "entitlements": "Entitlement",
+      "empty": "Nessuna entitlement.",
+      "assignments": "Assegnazioni",
+      "selectEntitlement": "Seleziona un'entitlement per assegnare i posti.",
+      "selectAsset": "Seleziona asset…",
+      "assign": "Assegna",
+      "noAssignments": "Nessun posto assegnato.",
+      "unassignedSeat": "Posto assegnato",
+      "unassign": "Rimuovi",
+      "seatUsage": "{used} di {purchased} posti usati",
+      "invalidSeats": "I posti devono essere un numero intero.",
+      "loadFailed": "Impossibile caricare le licenze",
+      "saveFailed": "Salvataggio non riuscito",
+      "licenseType": "Tipo di licenza",
+      "contract": "Contratto",
+      "expiresAt": "Scadenza",
+      "notes": "Note",
+      "searchPlaceholder": "Cerca per prodotto, editore, contratto o tipo...",
+      "emptySearch": "Nessuna licenza corrispondente a \"{query}\"",
+      "count": "{count, plural, one {# licenza} other {# licenze}}",
+      "requiredFields": "Il nome del prodotto è obbligatorio.",
+      "types": {
+        "perpetual": "Perpetua",
+        "subscription": "Abbonamento",
+        "concurrent": "Concorrente",
+        "oem": "OEM",
+        "other": "Altro"
+      }
     }
   },
   "components": {
@@ -5426,7 +5526,8 @@
     "connectedTo": "Connected To",
     "partOf": "Part Of",
     "manages": "Manages",
-    "all": "All"
+    "all": "All",
+    "expired": "Scaduto"
   },
   "impact": {
     "high": "High",

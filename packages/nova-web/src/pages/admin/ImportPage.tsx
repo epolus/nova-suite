@@ -16,6 +16,7 @@ const ENTITY_KEYS = [
   'users',
   'assignment_groups',
   'cmdb',
+  'assets',
   'incidents',
   'knowledge_articles',
 ] as const;

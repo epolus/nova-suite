@@ -2,7 +2,7 @@
 
 ## Vision
 
-Nova Suite is a production-ready, open-source ITSM Suite for internal IT, managed service providers, and small enterprises. Schema version is `v00.01.69`.
+Nova Suite is a production-ready, open-source ITSM Suite for internal IT, managed service providers, and small enterprises. Schema version is `v00.01.70`.
 
 ## Implemented Modules
 
@@ -12,7 +12,8 @@ Nova Suite is a production-ready, open-source ITSM Suite for internal IT, manage
 - **Change Enablement**: Standard, normal, and emergency changes, risk questionnaire, CAB, schedule and dependency conflict checks with an emergency override, blackout windows, and a structured post-implementation review. Closing a standard change updates that template’s success rate from closed outcomes.
 - **Problem Management**: Problem records, linked incidents, a daily recurrence scan, known-error control (symptoms and workaround to enter, permanent fix or a linked change to close), and task tracking.
 - **Knowledge Management**: Article authoring, versioning, review, and publishing, approval workflows, ratings, suggestions, and markdown with attachments.
-- **CMDB**: CI classes, relationship mapping, impact traversal, relationship graph, audit history, and Microsoft Intune discovery. A full sync retires Intune devices missing from a non-empty feed.
+- **CMDB**: CI classes, relationship mapping, impact traversal, relationship graph, audit history, and Microsoft Intune and Jamf discovery. A full sync retires connector devices missing from a non-empty feed.
+- **ITAM**: Asset register and assignments, supplier contracts, software entitlements and seats, and spreadsheet/data-source asset import.
 - **IT Asset Management**: Asset records linked to configuration items, lifecycle through received, in stock, in use, maintenance, retired, and disposed, plus purchase cost, warranty, contract reference, depreciation, and assign/return history.
 - **On-call rota**: Assignment-group shift calendar (`rota_shifts`); alert-created incidents assign to the user covering `now()` when a shift exists. Roles: `on_call_admin` (manage), `on_call` (view / be scheduled).
 - **Continual Improvement**: A register of improvements created by hand, from a postmortem action item, from an unsuccessful change, or from a problem’s permanent fix, with an activity journal of comments, work notes, and status or owner changes.
@@ -48,12 +49,14 @@ Nova Suite is a production-ready, open-source ITSM Suite for internal IT, manage
 - Recursive impact analysis for the blast radius of a change
 - Audit trail for compliance and change tracking
 - Custom attributes via JSON
-- Intune discovery into configuration items and assets, with retire-missing on full sync
+- Intune and Jamf discovery into configuration items and assets, with retire-missing on full sync
+- Supplier contracts and software entitlements with seat assignment
 
 ### 4. IT Asset Management
 - Hardware, software, license, and consumable records
 - Lifecycle from ordered and received through disposal
-- Purchase, warranty, and contract reference on the asset form, using the user’s date format
+- Purchase, warranty, contract reference, and linked supplier contract on the asset form, using the user’s date format
+- Spreadsheet and data-source import of assets by asset tag
 - Assign to a user and return, with assignment history on the asset
 - Optional link to a configuration item
 
@@ -78,5 +81,4 @@ Nova Suite is a production-ready, open-source ITSM Suite for internal IT, manage
 
 ## What's Next
 
-- Jamf discovery, after it uses the same connector pattern as Intune
-- Supplier contracts, software entitlements, and release environments
+- Release environments

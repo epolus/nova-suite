@@ -1,9 +1,9 @@
-# ITAM discovery (Intune)
+# ITAM discovery (Intune and Jamf)
 
-Nova includes a first-party Microsoft Intune discovery connector under
+Nova includes first-party discovery connectors under
 `packages/nova-engine/src/discovery/`.
 
-## Sync
+## Intune
 
 - **Admin API:** `POST /api/datasources/discovery/intune/sync`
   - Body (optional): `azure_tenant_id`, `client_id`, `client_secret`,
@@ -16,23 +16,48 @@ Nova includes a first-party Microsoft Intune discovery connector under
 
 Missing credentials (or `dry_run: true`) returns mock devices without calling Graph.
 
+## Jamf Pro
+
+- **Admin API:** `POST /api/datasources/discovery/jamf/sync`
+  - Body (optional): `jamf_url` (or `url`), `username`, `password`,
+    `client_id`, `client_secret`, `credential_slug`, `class_name`,
+    `create_assets`, `full_sync`, `dry_run`
+  - Env fallbacks: `JAMF_URL`, `JAMF_USERNAME`, `JAMF_PASSWORD`,
+    `JAMF_CLIENT_ID`, `JAMF_CLIENT_SECRET`
+- **Data source:** create a source with `source_type: jamf`. Jamf hosts
+  must be reachable from the engine; internal hosts belong on
+  `NOVA_PRIVATE_HOST_ALLOWLIST`.
+- Auth: username/password (`POST /api/v1/auth/token`) or API client
+  credentials (`POST /api/oauth/token`). Inventory uses
+  `GET /api/v1/computers-inventory`.
+
+Missing URL/credentials (or `dry_run: true`) returns mock devices.
+
 ## Full sync (retire missing)
 
 When `full_sync` is true on the API call, or the data source uses
-`import_mode: full_sync`, Nova retires Intune-sourced configuration items and
-assets whose `external_id_1` is missing from the feed.
+`import_mode: full_sync`, Nova retires connector-sourced configuration items
+and assets whose `external_id_1` is missing from the feed.
 
 - An **empty** feed never retires.
 - A feed that returned upsert errors does not retire.
 - Status becomes `retired` (and the CI is marked inactive).
+- Retire is scoped by CI `attributes.source` (`intune` or `jamf`).
 
 Without full sync, missing devices stay as they are; only devices present in
 the feed are upserted.
 
+## Contracts, entitlements, and asset import
+
+Schema `v00.01.70` adds suppliers, supplier contracts, software products,
+entitlements, and seat assignments. Agents manage them at `/contracts` and
+`/licenses`. Assets can link to a contract.
+
+Spreadsheet and data-source import accept entity type `assets` (upsert by
+`asset_tag` by default). Generic CSV / JSON / REST / SFTP import remains the
+fallback for inventory systems without a first-party connector.
+
 ## Fallback
 
-Generic CSV / JSON / REST / SFTP data-source import (and `/api/import`) remains
-the fallback for Jamf and other inventory systems without a first-party connector.
-Map device ids to CMDB `external_id_1` / asset `external_id_1` and use upsert.
-Jamf can use `import_mode: full_sync` on a generic source once the feed and
-upsert key are wired the same way as Intune.
+Map device ids to CMDB `external_id_1` / asset `external_id_1` and use upsert
+when a source has no first-party connector.

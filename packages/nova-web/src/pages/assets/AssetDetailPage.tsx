@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslations } from 'use-intl';
-import { assets, cmdb } from '@/api/client';
-import type { Asset, CI } from '@/api/client';
+import { assets, cmdb, itam } from '@/api/client';
+import type { Asset, CI, SupplierContract } from '@/api/client';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
 import CustomFieldsSection from '@/components/CustomFieldsSection';
@@ -31,6 +31,7 @@ interface AssetForm {
   purchase_date: string;
   warranty_expires_at: string;
   contract_ref: string;
+  contract_id: string;
   depreciation_months: string;
   notes: string;
 }
@@ -47,6 +48,7 @@ const EMPTY_FORM: AssetForm = {
   purchase_date: '',
   warranty_expires_at: '',
   contract_ref: '',
+  contract_id: '',
   depreciation_months: '',
   notes: '',
 };
@@ -80,6 +82,7 @@ export default function AssetDetailPage() {
   const [ciOptions, setCiOptions] = useState<CI[]>([]);
   const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
   const [ownerName, setOwnerName] = useState<string | null>(null);
+  const [contracts, setContracts] = useState<SupplierContract[]>([]);
   const [prevId, setPrevId] = useState(id);
 
   if (id !== prevId) {
@@ -106,6 +109,13 @@ export default function AssetDetailPage() {
       .catch(() => {
         if (!cancelled) setCiOptions([]);
       });
+    itam.contracts()
+      .then((res) => {
+        if (!cancelled) setContracts(res.contracts);
+      })
+      .catch(() => {
+        if (!cancelled) setContracts([]);
+      });
     return () => { cancelled = true; };
   }, []);
 
@@ -127,6 +137,7 @@ export default function AssetDetailPage() {
           purchase_date: dateInput(asset.purchase_date),
           warranty_expires_at: dateInput(asset.warranty_expires_at),
           contract_ref: asset.contract_ref || '',
+          contract_id: asset.contract_id || '',
           depreciation_months: textInput(asset.depreciation_months),
           notes: asset.notes || '',
         };
@@ -201,6 +212,7 @@ export default function AssetDetailPage() {
         purchase_date: form.purchase_date || null,
         warranty_expires_at: form.warranty_expires_at || null,
         contract_ref: form.contract_ref.trim() || null,
+        contract_id: form.contract_id || null,
         depreciation_months: depreciationMonths,
         notes: form.notes || null,
         custom_fields: customFields,
@@ -340,6 +352,15 @@ export default function AssetDetailPage() {
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{t('contractRef')}</label>
               <input value={form.contract_ref} onChange={(e) => setForm((p) => ({ ...p, contract_ref: e.target.value }))} className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-500 mb-1">{t('contract')}</label>
+              <select value={form.contract_id} onChange={(e) => setForm((p) => ({ ...p, contract_id: e.target.value }))} className={inputCls}>
+                <option value="">{t('noContract')}</option>
+                {contracts.map((c) => (
+                  <option key={c.id} value={c.id}>{c.number} · {c.name}</option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{t('depreciationMonths')}</label>
