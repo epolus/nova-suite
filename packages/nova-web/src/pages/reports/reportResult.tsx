@@ -21,6 +21,9 @@ type ChartRow = ChartPoint & { key: string; fill: string };
 function datasetBasePath(dataset: ReportDatasetKey): string {
   if (dataset === 'incidents') return '/incidents';
   if (dataset === 'changes') return '/changes';
+  if (dataset === 'problems') return '/problems';
+  if (dataset === 'cmdb') return '/cmdb';
+  if (dataset === 'assets') return '/assets';
   return '/requests';
 }
 

@@ -70,6 +70,11 @@ export function registerReportPaths(registry: OpenAPIRegistry): void {
     200: { description: 'Exports' },
   });
 
+  registerOp(registry, 'get', '/reports/exports/{id}/download', 'Reports', 'Download a report export as JSON, CSV, or PDF', {
+    200: { description: 'Export file' },
+    404: { description: 'Not found' },
+  }, { params: uuidParam });
+
   registerOp(registry, 'get', '/reports/activity', 'Reports', 'List recent report activity', {
     200: { description: 'Activity' },
   }, { query: activityQuery });

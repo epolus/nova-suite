@@ -2,7 +2,7 @@
 
 ## Vision
 
-Nova Suite is a production-ready, open-source ITSM Suite for internal IT, managed service providers, and small enterprises. Schema version is `v00.01.70`.
+Nova Suite is a production-ready, open-source ITSM Suite for internal IT, managed service providers, and small enterprises. Schema version is `v00.01.71`.
 
 ## Implemented Modules
 
@@ -18,7 +18,7 @@ Nova Suite is a production-ready, open-source ITSM Suite for internal IT, manage
 - **On-call rota**: Assignment-group shift calendar (`rota_shifts`); alert-created incidents assign to the user covering `now()` when a shift exists. Roles: `on_call_admin` (manage), `on_call` (view / be scheduled).
 - **Continual Improvement**: A register of improvements created by hand, from a postmortem action item, from an unsuccessful change, or from a problem’s permanent fix, with an activity journal of comments, work notes, and status or owner changes.
 - **Service Level Management**: SLA definitions, business calendars, warning and breach actions on a bound definition, an attainment report with pause-adjusted MTTR, and OLA targets on assignment groups that start a handoff clock on the incident.
-- **Reports**: Saved reports and an SLA attainment card on the reports library.
+- **Reports**: Saved reports over incidents, changes, requests, problems, CMDB, and assets, with CSV/PDF download and optional scheduled runs.
 - **Notifications**: In-app, email, and Slack and Teams messages that stay on the incident thread. A reply that names the incident, or that arrives on a known thread, is added to the journal. Status changes are posted back. Slack learns the thread id when a bot token is set; Teams follow-ups are another card on the same webhook. Setup is in `docs/SLACK_TEAMS.md`.
 - **Event management**: Alertmanager and generic events roll up into alert episodes. A definition opens an incident or starts an `alert.firing` notification. When opening an incident, Nova Suite sets `assigned_to` from the covering on-call shift for that group if one exists. A planned change on the CI suppresses that action. A cleared alert resolves the incident only when nobody has worked it. `event_operator` works the queue. `event_manager` owns the definitions. Setup is in `docs/EVENT_MANAGEMENT.md`.
 - **AI Assist**: Optional agent and employee copilots, plus create-time triage suggestions. Priority auto-apply stays off unless enabled.

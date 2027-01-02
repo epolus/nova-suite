@@ -291,6 +291,88 @@ export async function startDataSourceSync(params: {
   }
 }
 
+const REPORT_SCHEDULE_RUN_TIMEOUT = '10 minutes' as const;
+
+export function reportScheduleId(reportDefinitionId: string): string {
+  return `report-schedule-${reportDefinitionId}`;
+}
+
+function reportScheduleAction(params: { reportDefinitionId: string; tenantId: string }) {
+  return {
+    type: 'startWorkflow' as const,
+    workflowType: 'reportSchedule',
+    taskQueue: TASK_QUEUE,
+    workflowId: `report-scheduled-${params.reportDefinitionId}`,
+    args: [{
+      reportDefinitionId: params.reportDefinitionId,
+      tenantId: params.tenantId,
+    }],
+    workflowExecutionTimeout: REPORT_SCHEDULE_RUN_TIMEOUT,
+    workflowRunTimeout: REPORT_SCHEDULE_RUN_TIMEOUT,
+  };
+}
+
+export async function startReportSchedule(params: {
+  reportDefinitionId: string;
+  tenantId: string;
+  cronSchedule?: string;
+}): Promise<string> {
+  const cronSchedule = params.cronSchedule?.trim() || '0 6 * * *';
+  const scheduleId = reportScheduleId(params.reportDefinitionId);
+  const cl = await getTemporalClient();
+  const action = reportScheduleAction(params);
+  const policies = {
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: '1 day' as const,
+    pauseOnFailure: false,
+  };
+
+  try {
+    await cl.schedule.create({
+      scheduleId,
+      spec: { cronExpressions: [cronSchedule] },
+      action,
+      policies,
+    });
+    logger.info({ scheduleId, reportDefinitionId: params.reportDefinitionId, cronSchedule }, 'Created report schedule');
+  } catch (err) {
+    if (!(err instanceof ScheduleAlreadyRunning)) throw err;
+    const handle = cl.schedule.getHandle(scheduleId);
+    await handle.update((previous) => ({
+      spec: { cronExpressions: [cronSchedule] },
+      action,
+      policies: {
+        ...previous.policies,
+        ...policies,
+      },
+      state: {
+        paused: false,
+        note: 'Scheduled report',
+      },
+    }));
+    logger.info({ scheduleId, reportDefinitionId: params.reportDefinitionId, cronSchedule }, 'Updated report schedule');
+  }
+
+  return scheduleId;
+}
+
+export async function cancelReportSchedule(reportDefinitionId: string): Promise<void> {
+  const scheduleId = reportScheduleId(reportDefinitionId);
+  try {
+    const cl = await getTemporalClient();
+    try {
+      await cl.schedule.getHandle(scheduleId).delete();
+      logger.info({ reportDefinitionId, scheduleId }, 'Deleted report schedule');
+    } catch (err) {
+      if (!(err instanceof ScheduleNotFoundError)) {
+        logger.warn({ err, reportDefinitionId, scheduleId }, 'Could not delete report schedule');
+      }
+    }
+  } catch (err) {
+    logger.warn({ err, reportDefinitionId }, 'Could not cancel report schedule (may not exist)');
+  }
+}
+
 export async function cancelDataSourceSchedule(dataSourceId: string): Promise<void> {
   const scheduleId = dataSourceScheduleId(dataSourceId);
   try {

@@ -86,3 +86,7 @@ export {
 export {
   purgeAuditEventsForAllTenants,
 } from './audit-retention-activities';
+
+export {
+  runScheduledReport,
+} from './report-schedule-activities';

@@ -2,11 +2,18 @@
 import nodemailer from 'nodemailer';
 import { config } from '../config';
 
+export type SendEmailAttachment = {
+  filename: string;
+  content: Buffer;
+  contentType?: string;
+};
+
 export type SendEmailInput = {
   to: string;
   subject: string;
   text: string | null;
   html: string | null;
+  attachments?: SendEmailAttachment[];
 };
 
 export type SendEmailResult = {
@@ -47,6 +54,11 @@ class SmtpEmailProvider implements EmailProvider {
         subject: input.subject,
         text: input.text || undefined,
         html: input.html || undefined,
+        attachments: input.attachments?.map((attachment) => ({
+          filename: attachment.filename,
+          content: attachment.content,
+          contentType: attachment.contentType,
+        })),
       });
       return {
         accepted: info.accepted.length > 0,

@@ -27,6 +27,7 @@ import {
   emptyState,
   ensureComponentIds,
 } from './reportBuilderHelpers';
+import { ReportScheduleFields } from './ReportScheduleFields';
 
 export default function ReportBuilderPage() {
   const t = useTranslations('pages.reports');
@@ -79,6 +80,10 @@ export default function ReportBuilderPage() {
         is_shared: res.report.is_shared,
         allowed_roles: (res.report.allowed_roles || []).join(', '),
         components,
+        schedule_enabled: Boolean(res.report.schedule_enabled),
+        schedule_cron: res.report.schedule_cron || '0 6 * * *',
+        schedule_format: res.report.schedule_format === 'pdf' ? 'pdf' : 'csv',
+        schedule_email: res.report.schedule_email || '',
       });
       setSelectedComponentId(components[0]?.id ?? null);
     } catch (err) {
@@ -116,6 +121,10 @@ export default function ReportBuilderPage() {
           is_shared: res.report.is_shared,
           allowed_roles: (res.report.allowed_roles || []).join(', '),
           components,
+          schedule_enabled: Boolean(res.report.schedule_enabled),
+          schedule_cron: res.report.schedule_cron || '0 6 * * *',
+          schedule_format: res.report.schedule_format === 'pdf' ? 'pdf' : 'csv',
+          schedule_email: res.report.schedule_email || '',
         });
         setSelectedComponentId(components[0]?.id ?? null);
       })
@@ -163,6 +172,10 @@ export default function ReportBuilderPage() {
           : [],
         components,
         layout: { order: components.map((component) => component.id) },
+        schedule_enabled: state.schedule_enabled,
+        schedule_cron: state.schedule_cron.trim() || '0 6 * * *',
+        schedule_format: state.schedule_format,
+        schedule_email: state.schedule_email.trim() || null,
       };
       if (isExistingReport) {
         await reports.updateDefinition(reportId, payload);
@@ -208,7 +221,7 @@ export default function ReportBuilderPage() {
     }
   };
 
-  const exportReport = async () => {
+  const exportReport = async (format: 'csv' | 'pdf') => {
     if (!isExistingReport) {
       setError(t('saveFirstExport'));
       return;
@@ -216,7 +229,9 @@ export default function ReportBuilderPage() {
     setExporting(true);
     setError(null);
     try {
-      await reports.createDefinitionExport(reportId);
+      const created = await reports.createDefinitionExport(reportId, format);
+      const fileName = created.export.filename || `${state.name || 'report'}.${format}`;
+      await reports.downloadExport(created.export.id, format, fileName);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('exportFailed'));
     } finally {
@@ -252,8 +267,11 @@ export default function ReportBuilderPage() {
             <Button type="button" variant="outline" onClick={() => void runReport()} disabled={running}>
               {running ? t('running') : t('run')}
             </Button>
-            <Button type="button" variant="outline" onClick={() => void exportReport()} disabled={exporting}>
-              {exporting ? t('exporting') : t('export')}
+            <Button type="button" variant="outline" onClick={() => void exportReport('csv')} disabled={exporting}>
+              {exporting ? t('exporting') : t('exportCsv')}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void exportReport('pdf')} disabled={exporting}>
+              {exporting ? t('exporting') : t('exportPdf')}
             </Button>
             <Button type="button" onClick={() => void save()} disabled={saving || !canEdit}>
               {saving ? tActions('saving') : tActions('save')}
@@ -333,6 +351,7 @@ export default function ReportBuilderPage() {
                   />
                 </div>
               )}
+              <ReportScheduleFields state={state} setState={setState} />
             </div>
           </Card>
 

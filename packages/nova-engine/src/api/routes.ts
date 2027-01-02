@@ -42,6 +42,7 @@ import analyticsRoutes from './analytics/routes';
 import inboundWebhookRoutes from './webhooks/inbound';
 import alertRoutes from './alerts/routes';
 import internalEventRoutes from './internal/events';
+import internalReportRoutes from './internal/reports';
 import dataManagementRoutes from './data-management/routes';
 import {
   inboundEmailInternalRoutes,
@@ -118,6 +119,7 @@ router.use('/alerts', alertRoutes);
 router.use('/data-management', dataManagementRoutes);
 router.use('/internal', inboundEmailInternalRoutes);
 router.use('/internal', internalEventRoutes);
+router.use('/internal', internalReportRoutes);
 router.use('/platform', platformRoutes);
 
 export default router;

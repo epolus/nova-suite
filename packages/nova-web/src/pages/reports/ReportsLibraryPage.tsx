@@ -6,7 +6,7 @@ import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
 import Spinner from '../../components/Spinner';
 import { Button } from '@/components/ui/button';
-import { reports, type ReportDefinitionSummary } from '../../api/client';
+import { reports, type ReportDefinitionSummary, type ReportExport } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { hasReportingCreateRole, hasReportingViewRole } from '../../utils/roles';
 import { formatDateTime } from '../../utils/dateTime';
@@ -51,6 +51,7 @@ export default function ReportsLibraryPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [items, setItems] = useState<ReportDefinitionSummary[]>([]);
+  const [exports, setExports] = useState<ReportExport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -64,12 +65,14 @@ export default function ReportsLibraryPage() {
     setLoading(true);
     setError(null);
     try {
-      const [res, kpis] = await Promise.all([
+      const [res, kpis, exportRes] = await Promise.all([
         reports.listDefinitions(),
         reports.kpis(),
+        reports.listExports(),
       ]);
       setItems(res.reports);
       setSla(kpis.incidents);
+      setExports(exportRes.exports);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('loadFailed'));
     } finally {
@@ -90,11 +93,13 @@ export default function ReportsLibraryPage() {
     Promise.all([
       reports.listDefinitions(),
       reports.kpis(),
+      reports.listExports(),
     ])
-      .then(([res, kpis]) => {
+      .then(([res, kpis, exportRes]) => {
         if (!cancelled) {
           setItems(res.reports);
           setSla(kpis.incidents);
+          setExports(exportRes.exports);
         }
       })
       .catch((err) => {
@@ -192,6 +197,9 @@ export default function ReportsLibraryPage() {
                         : t('sharedAllRoles')
                       : t('private')}
                   </p>
+                  {item.schedule_enabled && (
+                    <p className="text-xs mt-1 text-gray-500">{t('scheduledBadge', { cron: item.schedule_cron || '' })}</p>
+                  )}
                 </div>
                 <div className="shrink-0 flex gap-2">
                   <Button variant="outline" size="sm" asChild>
@@ -226,6 +234,44 @@ export default function ReportsLibraryPage() {
             </Card>
           )}
         </div>
+      )}
+
+      {!loading && (
+        <Card className="mt-4">
+          <h3 className="text-sm font-semibold text-gray-900">{t('exports')}</h3>
+          {exports.length === 0 ? (
+            <p className="text-sm text-gray-500 mt-2">{t('emptyExports')}</p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {exports.slice(0, 12).map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="truncate text-gray-800">{item.filename || item.report_key}</p>
+                    <p className="text-xs text-gray-500">{formatDateTime(item.generated_at)} · {item.format || 'json'}</p>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void reports.downloadExport(item.id, 'csv', item.filename?.replace(/\.(json|csv|pdf)$/i, '.csv') || 'report.csv').catch((err) => setError(err instanceof Error ? err.message : t('downloadFailed')))}
+                    >
+                      {t('downloadCsv')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void reports.downloadExport(item.id, 'pdf', item.filename?.replace(/\.(json|csv|pdf)$/i, '.pdf') || 'report.pdf').catch((err) => setError(err instanceof Error ? err.message : t('downloadFailed')))}
+                    >
+                      {t('downloadPdf')}
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       )}
     </>
   );

@@ -3,9 +3,11 @@ import { db } from '../data/db';
 import { logger } from '../logger';
 import {
   cancelDataSourceSchedule,
+  cancelReportSchedule,
   checkTemporalHealth,
   startCatalogFulfillment,
   startDataSourceSync,
+  startReportSchedule,
   startInboundEmailPollSchedule,
   startIncidentAutoClose,
   startIncidentEscalation,
@@ -22,7 +24,8 @@ type WorkflowStartJobType =
   | 'incident_autoclose_start'
   | 'datasource_schedule_start'
   | 'knowledge_approval_start'
-  | 'major_incident_workflow_start';
+  | 'major_incident_workflow_start'
+  | 'report_schedule_start';
 
 type WorkflowStartJobRow = {
   id: string;
@@ -60,6 +63,11 @@ type IncidentAutoClosePayload = {
 
 type DataSourceSchedulePayload = {
   dataSourceId: string;
+  cronSchedule?: string;
+};
+
+type ReportSchedulePayload = {
+  reportDefinitionId: string;
   cronSchedule?: string;
 };
 
@@ -179,6 +187,25 @@ function isDataSourceSchedulePayload(value: unknown): value is DataSourceSchedul
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const v = value as Record<string, unknown>;
   return typeof v.dataSourceId === 'string' && (v.cronSchedule === undefined || typeof v.cronSchedule === 'string');
+}
+
+function isReportSchedulePayload(value: unknown): value is ReportSchedulePayload {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.reportDefinitionId === 'string' && (v.cronSchedule === undefined || typeof v.cronSchedule === 'string');
+}
+
+async function isReportScheduleEnabled(tenantId: string, reportDefinitionId: string): Promise<boolean> {
+  return withTenantSystemClient(tenantId, async (queryable) => {
+    const result = await queryable.query(
+      `SELECT schedule_enabled
+       FROM report_definitions
+       WHERE id = $1`,
+      [reportDefinitionId],
+    ) as { rows: { schedule_enabled: boolean }[] };
+    const row = result.rows[0];
+    return !!row && row.schedule_enabled === true;
+  });
 }
 
 async function isDataSourceScheduleEnabled(tenantId: string, dataSourceId: string): Promise<boolean> {
@@ -383,6 +410,25 @@ async function processJob(job: WorkflowStartJobRow): Promise<void> {
       }
       await startDataSourceSync({
         dataSourceId: job.payload.dataSourceId,
+        tenantId: job.tenant_id,
+        cronSchedule: job.payload.cronSchedule,
+      });
+      await markJobCompleted(job.id);
+      return;
+    }
+
+    if (job.job_type === 'report_schedule_start') {
+      if (!isReportSchedulePayload(job.payload)) {
+        throw new Error('Invalid payload for report schedule workflow start job');
+      }
+      const stillEnabled = await isReportScheduleEnabled(job.tenant_id, job.payload.reportDefinitionId);
+      if (!stillEnabled) {
+        await cancelReportSchedule(job.payload.reportDefinitionId);
+        await markJobCompleted(job.id);
+        return;
+      }
+      await startReportSchedule({
+        reportDefinitionId: job.payload.reportDefinitionId,
         tenantId: job.tenant_id,
         cronSchedule: job.payload.cronSchedule,
       });
@@ -616,6 +662,69 @@ export async function enqueueDataSourceScheduleStartJob(params: {
       }),
     ],
   );
+}
+
+export async function enqueueReportScheduleStartJob(params: {
+  tenantId: string;
+  reportDefinitionId: string;
+  cronSchedule?: string;
+  queryable?: Queryable;
+}): Promise<void> {
+  const workflowId = `report-schedule-${params.reportDefinitionId}`;
+  await runWithQueryable(
+    params.queryable,
+    `INSERT INTO workflow_start_jobs (
+       tenant_id, job_type, workflow_id, payload, status, attempt_count, max_attempts, next_attempt_at
+     ) VALUES (
+       $1, 'report_schedule_start', $2, $3::jsonb, 'pending', 0, ${DEFAULT_MAX_ATTEMPTS}, now()
+     )
+     ON CONFLICT (tenant_id, job_type, workflow_id)
+     DO UPDATE SET
+       payload = EXCLUDED.payload,
+       status = 'pending',
+       attempt_count = 0,
+       next_attempt_at = now(),
+       locked_at = NULL,
+       completed_at = NULL,
+       last_error = NULL,
+       updated_at = now()`,
+    [
+      params.tenantId,
+      workflowId,
+      JSON.stringify({
+        reportDefinitionId: params.reportDefinitionId,
+        cronSchedule: params.cronSchedule,
+      }),
+    ],
+  );
+}
+
+export async function reconcileReportSchedules(): Promise<number> {
+  const tenants = await systemQuery<{ id: string }>(`SELECT id FROM tenants`);
+  let enqueued = 0;
+  for (const tenant of tenants.rows) {
+    const tenantId = tenant.id;
+    await withTenantSystemClient(tenantId, async (queryable) => {
+      const result = await queryable.query(
+        `SELECT id, schedule_cron
+         FROM report_definitions
+         WHERE schedule_enabled = true`,
+      ) as { rows: { id: string; schedule_cron: string }[] };
+      for (const report of result.rows) {
+        await enqueueReportScheduleStartJob({
+          tenantId,
+          reportDefinitionId: report.id,
+          cronSchedule: report.schedule_cron,
+          queryable,
+        });
+        enqueued += 1;
+      }
+    });
+  }
+  if (enqueued > 0) {
+    logger.info({ enqueued }, 'Re-queued enabled report schedules');
+  }
+  return enqueued;
 }
 
 export async function reconcileDataSourceSchedules(): Promise<number> {

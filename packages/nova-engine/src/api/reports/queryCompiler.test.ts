@@ -84,5 +84,31 @@ describe('report query compiler', () => {
       metric: 'count',
     })).toThrow(AppError);
   });
+
+  it('compiles problems, CMDB, and asset table queries', () => {
+    const problems = compileTableQuery({
+      type: 'table',
+      dataset: 'problems',
+      columns: ['number', 'status', 'priority'],
+      limit: 10,
+    });
+    expect(problems.text).toContain('FROM problems t');
+
+    const cmdb = compileTableQuery({
+      type: 'table',
+      dataset: 'cmdb',
+      columns: ['name', 'status', 'environment'],
+      limit: 10,
+    });
+    expect(cmdb.text).toContain('FROM configuration_items t');
+
+    const assets = compileKpiQuery({
+      type: 'kpi',
+      dataset: 'assets',
+      metric: 'sum',
+      metric_field: 'purchase_cost',
+    });
+    expect(assets.text).toContain('sum(t.purchase_cost)');
+  });
 });
 

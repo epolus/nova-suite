@@ -28,6 +28,7 @@ export interface ReportSort {
 
 export interface TableComponentConfig {
   id?: string;
+  title?: string;
   type: 'table';
   dataset: ReportDatasetKey;
   columns: string[];
@@ -38,6 +39,7 @@ export interface TableComponentConfig {
 
 export interface KpiComponentConfig {
   id?: string;
+  title?: string;
   type: 'kpi';
   dataset: ReportDatasetKey;
   metric: ReportKpiMetric;
@@ -47,6 +49,7 @@ export interface KpiComponentConfig {
 
 export interface ChartComponentConfig {
   id?: string;
+  title?: string;
   type: 'bar_chart' | 'pie_chart';
   dataset: ReportDatasetKey;
   group_by: string;
@@ -278,6 +281,13 @@ function readComponentId(raw: Record<string, unknown>): string | undefined {
   return id;
 }
 
+function readComponentTitle(raw: Record<string, unknown>): string | undefined {
+  if (typeof raw.title !== 'string') return undefined;
+  const title = raw.title.trim();
+  if (!title) return undefined;
+  return title.slice(0, 120);
+}
+
 export function normalizeComponentConfig(input: unknown): ReportComponentConfig {
   if (!input || typeof input !== 'object') throw new AppError(400, 'Invalid component config');
   const raw = input as Record<string, unknown>;
@@ -286,6 +296,7 @@ export function normalizeComponentConfig(input: unknown): ReportComponentConfig 
   if (type === 'table') {
     return {
       id,
+      title: readComponentTitle(raw),
       type,
       dataset: String(raw.dataset || '').trim() as ReportDatasetKey,
       columns: Array.isArray(raw.columns) ? raw.columns.map((col) => String(col)) : [],
@@ -303,6 +314,7 @@ export function normalizeComponentConfig(input: unknown): ReportComponentConfig 
   if (type === 'kpi') {
     return {
       id,
+      title: readComponentTitle(raw),
       type,
       dataset: String(raw.dataset || '').trim() as ReportDatasetKey,
       metric: String(raw.metric || '').trim() as ReportKpiMetric,
@@ -314,6 +326,7 @@ export function normalizeComponentConfig(input: unknown): ReportComponentConfig 
   if (type === 'bar_chart' || type === 'pie_chart') {
     return {
       id,
+      title: readComponentTitle(raw),
       type,
       dataset: String(raw.dataset || '').trim() as ReportDatasetKey,
       group_by: String(raw.group_by || '').trim(),
