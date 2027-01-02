@@ -11,7 +11,7 @@ One EC2 or Azure VM running Docker and `docker-compose.deploy.yml`. Postgres and
 3. Copy `.env.deploy.example` to `.env`, pin `NOVA_TAG`, and generate the three required secrets.
 4. Restrict the security group or NSG to 80/443. Keep 5432, 7233, and Temporal UI private.
 5. Point DNS at the VM. Terminate TLS in Caddy (`NOVA_SITE_ADDRESS=itsm.example.com`) or on an ALB / Application Gateway with `NOVA_SITE_ADDRESS=:8080` and `TRUST_PROXY=1`.
-6. Allow outbound SMTP, IMAP, OIDC, Slack, Teams, and Intune as needed.
+6. Allow outbound SMTP, IMAP, Microsoft Graph, OIDC, Slack, Teams, and Intune as needed.
 7. Back up Postgres, uploads, and JWT / `CREDENTIALS_MASTER_KEY` as in [OPERATIONS_RUNBOOK.md](./OPERATIONS_RUNBOOK.md).
 
 This path does not provide managed failover, multi-AZ databases, or independent API scaling.
@@ -102,7 +102,7 @@ Keep the SPA and `/api` on one public host, or set `TRUSTED_ORIGINS`. Raise the 
 
 Caddy publishes `/health`, `/livez`, and `/readyz`. Probe `/readyz` or `/health`. Temporal UI stays private.
 
-Outbound mail can use SES or Azure SMTP. Inbound IMAP still runs in the worker. Private VPC mailbox hosts must be listed in `NOVA_PRIVATE_HOST_ALLOWLIST`.
+Outbound mail can use SES or Azure SMTP. Inbound IMAP and Microsoft Graph still run in the worker. Private VPC mailbox hosts must be listed in `NOVA_PRIVATE_HOST_ALLOWLIST`.
 
 Worker callbacks use `NOVA_ENGINE_URL` (Compose default `http://nova-engine:4000`).
 

@@ -461,6 +461,7 @@ All endpoints are prefixed with `/api`. Full interactive documentation is availa
 - [docs/CATALOG_TASK_AUTOMATION.md](docs/CATALOG_TASK_AUTOMATION.md) — Catalog task HTTP automation (`automation_config`)
 - [docs/CATALOG_LOCALIZATION.md](docs/CATALOG_LOCALIZATION.md) — Catalog category, item, and request-form translations
 - [docs/LDAP_MFA.md](docs/LDAP_MFA.md) — LDAP / Active Directory sign-in and TOTP MFA
+- [docs/INBOUND_EMAIL.md](docs/INBOUND_EMAIL.md) — IMAP, Microsoft Graph, and request-from-email
 
 ## Development
 

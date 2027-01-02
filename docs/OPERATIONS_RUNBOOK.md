@@ -14,7 +14,7 @@ This runbook covers production backup/restore and secret rotation validation for
 `nova-migrate` is a one-shot Compose service. It connects as `POSTGRES_USER` (`nova_app`) and applies pending files from `infra/postgres/migrations/`. API and worker must not run DDL.
 
 - Engine and worker wait until this job exits 0 (`service_completed_successfully`).
-- Expected schema is `DB_SCHEMA_VERSION` (currently `v00.01.68`). `DB_MIN_SCHEMA_VERSION` (default `v00.01.53`) is the oldest schema accepted during a rolling upgrade.
+- Expected schema is `DB_SCHEMA_VERSION` (currently `v00.01.69`). `DB_MIN_SCHEMA_VERSION` (default `v00.01.53`) is the oldest schema accepted during a rolling upgrade.
 - Temporal uses `TEMPORAL_DB_USER` rather than the bootstrap superuser. The `temporal-role` service creates that role and the `temporal` / `temporal_visibility` databases before the schema job runs.
 - An existing Temporal volume must be upgraded with `./scripts/upgrade_temporal.sh` before `docker compose up`. The schema check refuses a database that is older than the pinned server. See [Temporal server upgrade](#4-temporal-server-upgrade).
 - A missing `schema_migrations` table is a hard failure, not a repair case. Managed Postgres (RDS, Azure Flexible Server) never runs `docker-entrypoint-initdb.d`; apply `scripts/bootstrap_managed_postgres.sh` once before the first migrate. Details: [CLOUD.md](./CLOUD.md).

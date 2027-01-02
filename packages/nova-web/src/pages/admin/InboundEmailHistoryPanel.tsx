@@ -79,7 +79,7 @@ export default function InboundEmailHistoryPanel({ mailboxes }: Props) {
                 <th className="text-left px-3 py-2 font-medium">{t('subject')}</th>
                 <th className="text-left px-3 py-2 font-medium">{t('status')}</th>
                 <th className="text-left px-3 py-2 font-medium">{t('matchedRule')}</th>
-                <th className="text-left px-3 py-2 font-medium">{t('incident')}</th>
+                <th className="text-left px-3 py-2 font-medium">{t('ticket')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -117,7 +117,11 @@ export default function InboundEmailHistoryPanel({ mailboxes }: Props) {
                               ? t('actionCreate')
                               : msg.matched_rule_action === 'update_incident'
                                 ? t('actionUpdate')
-                                : t('actionIgnore')}
+                                : msg.matched_rule_action === 'create_request'
+                                  ? t('actionCreateRequest')
+                                  : msg.matched_rule_action === 'update_request'
+                                    ? t('actionUpdateRequest')
+                                    : t('actionIgnore')}
                           </div>
                         )}
                       </div>
@@ -126,7 +130,14 @@ export default function InboundEmailHistoryPanel({ mailboxes }: Props) {
                     )}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">
-                    {msg.incident_id && msg.incident_number ? (
+                    {msg.request_id && msg.request_number ? (
+                      <Link
+                        to={`/requests/${msg.request_id}`}
+                        className="text-primary hover:text-primary/80 font-medium"
+                      >
+                        {msg.request_number}
+                      </Link>
+                    ) : msg.incident_id && msg.incident_number ? (
                       <Link
                         to={`/incidents/${msg.incident_id}`}
                         className="text-primary hover:text-primary/80 font-medium"

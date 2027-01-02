@@ -4,10 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'use-intl';
 import {
   admin,
+  catalog,
   inboundEmail as inboundEmailApi,
   type AssignmentGroupItem,
   type InboundEmailRule,
   type MailboxItem,
+  type ServiceItem,
 } from '@/api/client';
 import PageHeader from '@/components/PageHeader';
 import Spinner from '@/components/Spinner';
@@ -22,9 +24,10 @@ type InboundEmailData = {
   mailboxes: MailboxItem[];
   rules: InboundEmailRule[];
   groups: AssignmentGroupItem[];
+  catalogItems: ServiceItem[];
 };
 
-const EMPTY: InboundEmailData = { mailboxes: [], rules: [], groups: [] };
+const EMPTY: InboundEmailData = { mailboxes: [], rules: [], groups: [], catalogItems: [] };
 
 export default function InboundEmailPage() {
   const t = useTranslations('pages.admin.inboundEmail');
@@ -34,15 +37,17 @@ export default function InboundEmailPage() {
   const query = useQuery({
     queryKey: INBOUND_EMAIL_QUERY_KEY,
     queryFn: async (): Promise<InboundEmailData> => {
-      const [mb, rl, ag] = await Promise.all([
+      const [mb, rl, ag, items] = await Promise.all([
         inboundEmailApi.mailboxes(),
         inboundEmailApi.rules(),
         admin.assignmentGroups(),
+        catalog.items(),
       ]);
       return {
         mailboxes: mb.mailboxes,
         rules: rl.inbound_email_rules,
         groups: ag.assignment_groups,
+        catalogItems: items.items,
       };
     },
   });
@@ -85,12 +90,14 @@ export default function InboundEmailPage() {
         <InboundEmailMailboxesPanel
           mailboxes={data.mailboxes}
           groups={data.groups}
+          catalogItems={data.catalogItems}
           onError={setActionError}
         />
       ) : tab === 'rules' ? (
         <InboundEmailRulesPanel
           rules={data.rules}
           mailboxes={data.mailboxes}
+          catalogItems={data.catalogItems}
           onError={setActionError}
         />
       ) : (

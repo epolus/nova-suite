@@ -1,8 +1,14 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { ImapFlow } from 'imapflow';
-import { assertPublicHost, UnsafeHttpUrlError } from '@nova-suite/shared/node';
+import {
+  assertPublicHost,
+  fetchMailboxAccessToken,
+  looksLikeOauthMailboxSecret,
+  parseMailboxOAuthCredential,
+  UnsafeHttpUrlError,
+} from '@nova-suite/shared/node';
 
-export type ImapAuth = { user: string; pass: string };
+export type ImapAuth = { user: string; pass: string } | { user: string; accessToken: string };
 
 export type ImapLoginProbe = {
   ok: boolean;
@@ -42,6 +48,9 @@ export function parseImapAuth(secret: string, cfg: Record<string, unknown>): Ima
       if (typeof o.user === 'string' && o.user) username = o.user;
       if (typeof o.password === 'string') password = o.password;
       if (typeof o.pass === 'string' && !password) password = o.pass;
+      if (typeof o.access_token === 'string' && o.access_token && username) {
+        return { user: username, accessToken: o.access_token };
+      }
     } catch {
       throw new Error('IMAP credential secret is not valid JSON');
     }
@@ -58,6 +67,19 @@ export function parseImapAuth(secret: string, cfg: Record<string, unknown>): Ima
     throw new Error('IMAP credential requires username and password (user:pass or JSON)');
   }
   return { user: username, pass: password };
+}
+
+export async function resolveImapAuth(
+  secret: string,
+  cfg: Record<string, unknown>,
+  mailboxAddress: string,
+): Promise<ImapAuth> {
+  if (!looksLikeOauthMailboxSecret(secret, cfg)) {
+    return parseImapAuth(secret, cfg);
+  }
+  const parsed = parseMailboxOAuthCredential(secret, cfg, mailboxAddress, 'imap');
+  const token = await fetchMailboxAccessToken(parsed);
+  return { user: parsed.username, accessToken: token.accessToken };
 }
 
 /** Connect, select folder, report message count, disconnect. Does not fetch mail. */

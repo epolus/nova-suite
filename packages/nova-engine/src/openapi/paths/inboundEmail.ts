@@ -13,6 +13,8 @@ const mailboxBody = z.object({
   config: mailboxConfigSchema,
   assignment_group_id: uuidSchema.nullable().optional(),
   default_service_id: uuidSchema.nullable().optional(),
+  default_service_item_id: uuidSchema.nullable().optional(),
+  protocol: z.enum(['imap', 'graph']).optional(),
   poll_interval_seconds: z.number().int().min(30).max(86400).optional(),
   is_active: z.boolean().optional(),
 }).loose();
@@ -22,13 +24,21 @@ const mailboxCreateBody = z.object({
   address: z.string().email(),
   credential_slug: z.string().min(1),
   config: mailboxConfigSchema,
+  protocol: z.enum(['imap', 'graph']).optional(),
   assignment_group_id: uuidSchema.nullable().optional(),
   default_service_id: uuidSchema.nullable().optional(),
+  default_service_item_id: uuidSchema.nullable().optional(),
   poll_interval_seconds: z.number().int().min(30).max(86400).optional(),
   is_active: z.boolean().optional(),
 }).loose();
 
-const inboundAction = z.enum(['create_incident', 'update_incident', 'ignore']);
+const inboundAction = z.enum([
+  'create_incident',
+  'update_incident',
+  'create_request',
+  'update_request',
+  'ignore',
+]);
 
 const ruleBody = z.object({
   name: z.string().min(1).optional(),
@@ -44,6 +54,7 @@ const ruleBody = z.object({
   match_has_ticket_ref: z.boolean().optional(),
   match_in_reply_to_known: z.boolean().optional(),
   action: inboundAction.optional(),
+  service_item_id: uuidSchema.nullable().optional(),
   require_open_incident: z.boolean().optional(),
   journal_entry_type: z.enum(['comment', 'work_note']).optional(),
 }).loose();
@@ -62,6 +73,7 @@ const ruleCreateBody = z.object({
   match_has_ticket_ref: z.boolean().optional(),
   match_in_reply_to_known: z.boolean().optional(),
   action: inboundAction,
+  service_item_id: uuidSchema.nullable().optional(),
   require_open_incident: z.boolean().optional(),
   journal_entry_type: z.enum(['comment', 'work_note']).optional(),
 }).loose();
@@ -78,7 +90,9 @@ const ingestBody = z.object({
   body_html: z.string().nullable().optional(),
   message_id: z.string().nullable().optional(),
   in_reply_to: z.string().nullable().optional(),
+  references: z.union([z.string(), z.array(z.string())]).nullable().optional(),
   to_addresses: z.string().optional(),
+  headers: z.record(z.string(), z.string()).nullable().optional(),
 }).loose();
 
 const rulesQuery = z.object({
@@ -86,31 +100,31 @@ const rulesQuery = z.object({
 }).loose();
 
 export function registerInboundEmailPaths(registry: OpenAPIRegistry): void {
-  registerOp(registry, 'get', '/admin/mailboxes', 'Inbound email', 'List IMAP mailboxes', {
+  registerOp(registry, 'get', '/admin/mailboxes', 'Inbound email', 'List inbound mailboxes', {
     200: { description: 'Mailboxes' },
     403: { description: 'Admin only' },
   });
-  registerOp(registry, 'post', '/admin/mailboxes', 'Inbound email', 'Create IMAP mailbox', {
+  registerOp(registry, 'post', '/admin/mailboxes', 'Inbound email', 'Create IMAP or Graph mailbox', {
     201: { description: 'Mailbox created' },
     403: { description: 'Admin only' },
   }, jsonBody(mailboxCreateBody));
-  registerOp(registry, 'patch', '/admin/mailboxes/{id}', 'Inbound email', 'Update IMAP mailbox', {
+  registerOp(registry, 'patch', '/admin/mailboxes/{id}', 'Inbound email', 'Update IMAP or Graph mailbox', {
     200: { description: 'Updated' },
     404: { description: 'Not found' },
   }, { params: uuidParam, ...jsonBody(mailboxBody) });
-  registerOp(registry, 'delete', '/admin/mailboxes/{id}', 'Inbound email', 'Delete IMAP mailbox', {
+  registerOp(registry, 'delete', '/admin/mailboxes/{id}', 'Inbound email', 'Delete IMAP or Graph mailbox', {
     200: { description: 'Deleted' },
     404: { description: 'Not found' },
   }, { params: uuidParam });
 
   registerOp(registry, 'get', '/admin/mailboxes/messages', 'Inbound email', 'List processed inbound messages', {
-    200: { description: 'Messages with matched rule and incident' },
+    200: { description: 'Messages with matched rule, incident, or request' },
   }, { query: messagesQuery });
   registerOp(registry, 'get', '/admin/mailboxes/{id}/messages', 'Inbound email', 'List messages for one mailbox', {
     200: { description: 'Messages' },
     404: { description: 'Not found' },
   }, { params: uuidParam, query: z.object({ limit: z.coerce.number().int().optional() }).loose() });
-  registerOp(registry, 'post', '/admin/mailboxes/{id}/test-login', 'Inbound email', 'Probe IMAP login for a mailbox', {
+  registerOp(registry, 'post', '/admin/mailboxes/{id}/test-login', 'Inbound email', 'Probe mailbox login (IMAP or Microsoft Graph)', {
     200: { description: 'Login probe result' },
     404: { description: 'Not found' },
     503: { description: 'CREDENTIALS_MASTER_KEY missing' },
