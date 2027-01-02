@@ -9,6 +9,7 @@ import { useTranslations } from 'use-intl';
 import { hideDemoLoginCredentials } from '../config/env';
 import { useApiObjectUrl } from '../hooks/useApiObjectUrl';
 import { rememberReturnPath, safeReturnPath, takeRememberedReturnPath } from '../utils/returnPath';
+import MfaSetupQr from '../components/MfaSetupQr';
 
 function readSsoError(params: URLSearchParams): string {
   try {
@@ -189,10 +190,14 @@ export default function Login() {
           {!recoveryCodes && pendingMfa && (
             <form onSubmit={handleMfaSubmit} className="space-y-5">
               {pendingMfa.setup && (
-                <div className="text-sm text-gray-600 space-y-2">
+                <div className="text-sm text-gray-600 space-y-3">
                   <p>{tAuth('mfaSetupHelp')}</p>
-                  {setupSecret && <p className="font-mono break-all bg-gray-50 border rounded-lg p-2">{setupSecret}</p>}
-                  {setupUrl && <p className="text-xs break-all text-gray-500">{setupUrl}</p>}
+                  {setupUrl && <MfaSetupQr otpauthUrl={setupUrl} alt={tAuth('mfaQrAlt')} />}
+                  {setupSecret && (
+                    <p className="font-mono break-all bg-gray-50 border rounded-lg p-2" aria-label={tAuth('mfaSecretLabel')}>
+                      {setupSecret}
+                    </p>
+                  )}
                 </div>
               )}
               <div>

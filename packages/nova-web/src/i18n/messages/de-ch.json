@@ -464,9 +464,11 @@
       "mfaCode": "Authenticator- oder Wiederherstellungscode",
       "verifyMfa": "Bestätigen",
       "mfaFailed": "Ungültiger Authentifizierungscode",
-      "mfaSetupHelp": "Fügen Sie dieses Geheimnis in Ihrer Authenticator-App hinzu und geben Sie dann den 6-stelligen Code ein.",
+      "mfaSetupHelp": "Scannen Sie diesen QR-Code mit Ihrer Authenticator-App oder geben Sie das Geheimnis manuell ein und tippen Sie dann den 6-stelligen Code.",
       "recoveryCodesHelp": "Bewahren Sie diese Wiederherstellungscodes sicher auf. Jeder Code kann einmal verwendet werden.",
-      "continue": "Weiter"
+      "continue": "Weiter",
+      "mfaQrAlt": "Authenticator-QR-Code",
+      "mfaSecretLabel": "Authenticator-Geheimnis"
     },
     "errors": {
       "loginFailed": "Fehler bei der Anmeldung",
@@ -1837,7 +1839,10 @@
       "mfaDisable": "MFA deaktivieren",
       "mfaSetupFailed": "MFA-Einrichtung konnte nicht gestartet werden",
       "mfaEnableFailed": "MFA konnte nicht aktiviert werden",
-      "mfaDisableFailed": "MFA konnte nicht deaktiviert werden"
+      "mfaDisableFailed": "MFA konnte nicht deaktiviert werden",
+      "mfaSetupHelp": "Scannen Sie diesen QR-Code mit Ihrer Authenticator-App oder geben Sie das Geheimnis manuell ein und tippen Sie dann den 6-stelligen Code.",
+      "mfaQrAlt": "Authenticator-QR-Code",
+      "mfaSecretLabel": "Authenticator-Geheimnis"
     },
     "search": {
       "title": "Suchergebnisse",

@@ -464,9 +464,11 @@
       "mfaCode": "Authenticator or recovery code",
       "verifyMfa": "Verify",
       "mfaFailed": "Invalid authentication code",
-      "mfaSetupHelp": "Add this secret to your authenticator app, then enter the 6-digit code.",
+      "mfaSetupHelp": "Scan this QR code with your authenticator app, or enter the secret manually, then type the 6-digit code.",
       "recoveryCodesHelp": "Store these recovery codes somewhere safe. Each code can be used once.",
-      "continue": "Continue"
+      "continue": "Continue",
+      "mfaQrAlt": "Authenticator QR code",
+      "mfaSecretLabel": "Authenticator secret"
     },
     "errors": {
       "loginFailed": "Login failed",
@@ -1837,7 +1839,10 @@
       "mfaDisable": "Disable MFA",
       "mfaSetupFailed": "Failed to start MFA setup",
       "mfaEnableFailed": "Failed to enable MFA",
-      "mfaDisableFailed": "Failed to disable MFA"
+      "mfaDisableFailed": "Failed to disable MFA",
+      "mfaSetupHelp": "Scan this QR code with your authenticator app, or enter the secret manually, then type the 6-digit code.",
+      "mfaQrAlt": "Authenticator QR code",
+      "mfaSecretLabel": "Authenticator secret"
     },
     "search": {
       "title": "Search Results",

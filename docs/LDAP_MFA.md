@@ -27,7 +27,7 @@ The bind password is encrypted with `CREDENTIALS_MASTER_KEY`.
 
 ## Multi-factor authentication
 
-Users enroll an authenticator from **Profile → Settings**. Sign-in then asks for a 6-digit TOTP code or a one-time recovery code.
+Users enroll an authenticator from **Profile → Settings**. Setup shows a QR code for the authenticator app, plus the secret for manual entry. Sign-in then asks for a 6-digit TOTP code or a one-time recovery code.
 
 Admins can require MFA for every user in the tenant. A user who has not enrolled is forced through setup at the next sign-in. MFA applies after password, LDAP, and SSO.
 

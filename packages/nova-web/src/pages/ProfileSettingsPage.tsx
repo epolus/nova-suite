@@ -8,6 +8,7 @@ import PageHeader from '../components/PageHeader';
 import Card from '../components/Card';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { formatDateTime } from '../utils/dateTime';
+import MfaSetupQr from '../components/MfaSetupQr';
 
 export default function ProfileSettingsPage() {
   const { user, setTimeFormat, setDateFormat } = useAuth();
@@ -217,9 +218,12 @@ export default function ProfileSettingsPage() {
                   {tProfile('mfaSetup')}
                 </button>
                 {mfaSecret && (
-                  <div className="space-y-2">
-                    <p className="font-mono text-xs break-all bg-gray-50 border rounded-lg p-2">{mfaSecret}</p>
-                    <p className="text-xs break-all text-gray-500">{mfaUrl}</p>
+                  <div className="space-y-3">
+                    <p className="text-xs text-gray-500">{tProfile('mfaSetupHelp')}</p>
+                    {mfaUrl && <MfaSetupQr otpauthUrl={mfaUrl} alt={tProfile('mfaQrAlt')} />}
+                    <p className="font-mono text-xs break-all bg-gray-50 border rounded-lg p-2" aria-label={tProfile('mfaSecretLabel')}>
+                      {mfaSecret}
+                    </p>
                     <input
                       className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"
                       placeholder={tProfile('mfaCode')}

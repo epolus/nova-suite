@@ -464,9 +464,11 @@
       "mfaCode": "Code d'authentificateur ou de récupération",
       "verifyMfa": "Vérifier",
       "mfaFailed": "Code d'authentification invalide",
-      "mfaSetupHelp": "Ajoutez ce secret à votre application d'authentification, puis saisissez le code à 6 chiffres.",
+      "mfaSetupHelp": "Scannez ce code QR avec votre application d'authentification, ou saisissez le secret manuellement, puis tapez le code à 6 chiffres.",
       "recoveryCodesHelp": "Conservez ces codes de récupération en lieu sûr. Chaque code ne peut être utilisé qu'une fois.",
-      "continue": "Continuer"
+      "continue": "Continuer",
+      "mfaQrAlt": "Code QR de l'authentificateur",
+      "mfaSecretLabel": "Secret de l'authentificateur"
     },
     "errors": {
       "loginFailed": "La connexion a échoué",
@@ -1837,7 +1839,10 @@
       "mfaDisable": "Désactiver la MFA",
       "mfaSetupFailed": "Impossible de démarrer la configuration MFA",
       "mfaEnableFailed": "Impossible d'activer la MFA",
-      "mfaDisableFailed": "Impossible de désactiver la MFA"
+      "mfaDisableFailed": "Impossible de désactiver la MFA",
+      "mfaSetupHelp": "Scannez ce code QR avec votre application d'authentification, ou saisissez le secret manuellement, puis tapez le code à 6 chiffres.",
+      "mfaQrAlt": "Code QR de l'authentificateur",
+      "mfaSecretLabel": "Secret de l'authentificateur"
     },
     "search": {
       "title": "Résultats de la recherche",
