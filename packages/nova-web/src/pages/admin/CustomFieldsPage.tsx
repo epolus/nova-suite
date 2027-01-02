@@ -14,7 +14,9 @@ import {
 } from '../../components/customFieldSections';
 import MasterDataPage, { type ColumnDef, type FieldDef } from './MasterDataPage';
 
-const ENTITY_TYPES: CustomFieldEntityType[] = ['incident', 'change', 'asset'];
+const ENTITY_TYPES: CustomFieldEntityType[] = [
+  'incident', 'change', 'asset', 'problem', 'request', 'release', 'configuration_item',
+];
 
 const FIELD_TYPES: CustomFieldType[] = [
   'text', 'textarea', 'date', 'number', 'email', 'checkbox',
@@ -112,7 +114,7 @@ export default function CustomFieldsPage() {
       options: [
         { value: '', label: noneOption },
         { value: 'create', label: t('requiredCreate') },
-        ...(entityType === 'incident'
+        ...(['incident', 'problem', 'request', 'release'].includes(entityType)
           ? [{ value: 'resolve', label: t('requiredResolve') }]
           : []),
       ],

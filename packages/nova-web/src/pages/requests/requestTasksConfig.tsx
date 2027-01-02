@@ -5,6 +5,7 @@ import Badge from '../../components/Badge';
 import { type DataColumnDef } from '../../components/DataTable';
 import { formatDate, formatDateTime } from '../../utils/dateTime';
 import { useFieldLabel } from '@/i18n/hooks';
+import SlaClockBadge from '../../components/SlaClockBadge';
 
 export const STATUS_OPTIONS = ['', 'pending', 'in_progress', 'completed', 'skipped', 'cancelled', 'rejected'];
 export const TYPE_COLORS: Record<string, string> = {
@@ -14,7 +15,7 @@ export const TYPE_COLORS: Record<string, string> = {
 };
 export const DEFAULT_COLS = [
   'number', 'name', 'task_type', 'status', 'request_number',
-  'service_item_name', 'assigned_group_name', 'assigned_to_name', 'created_at',
+  'service_item_name', 'assigned_group_name', 'assigned_to_name', 'sla', 'created_at',
 ];
 export const PRESETS_KEY = 'nova_filter_presets_request_tasks';
 
@@ -125,6 +126,13 @@ export function buildRequestTaskColumns(listLabels: RequestTaskListLabels): Data
       sortable: true,
       defaultVisible: true,
       render: (t) => <span className="text-gray-500 text-sm">{t.assigned_to_name || listLabels.unassigned}</span>,
+    },
+    {
+      key: 'sla',
+      label: listLabels.field('sla'),
+      sortable: true,
+      defaultVisible: true,
+      render: (t) => <SlaClockBadge dueAt={t.sla_due_at} breached={t.sla_breached} />,
     },
     {
       key: 'created_at',

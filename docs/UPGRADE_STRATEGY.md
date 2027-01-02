@@ -9,7 +9,7 @@
 
 ## Database Migration Strategy
 
-Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.72`). Those files **do not re-run** on an existing volume.
+Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.73`). Those files **do not re-run** on an existing volume.
 
 Later schema changes for **existing** volumes are numbered SQL files under `infra/postgres/migrations/` (`vNN.NN.NN__slug.sql`). Each file is incremental DDL for databases that already have an older ledger. A wiped volume does not re-apply those files; it already matches `init.sql`.
 
@@ -466,6 +466,15 @@ Apply `infra/postgres/migrations/v00.01.72__knowledge_localization.sql` before u
 - English stays on `knowledge_categories` and `knowledge_articles`. Missing translations fall back to English.
 - Set `DB_SCHEMA_VERSION=v00.01.72`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
 - See [KNOWLEDGE_LOCALIZATION.md](./KNOWLEDGE_LOCALIZATION.md).
+
+## Request SLA clocks, releases, and custom fields (`v00.01.73`)
+
+Apply `infra/postgres/migrations/v00.01.73__request_sla_releases_custom_fields.sql` before using request SLA clocks, release environments, or custom fields on problems, requests, releases, and configuration items.
+
+- Adds SLA columns on `requests` and `request_tasks`.
+- Adds `release_changes`, `release_cis`, and `release_environments`.
+- Extends custom-field entity types to `problem`, `request`, `release`, and `configuration_item`.
+- Set `DB_SCHEMA_VERSION=v00.01.73`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
 
 ## Audit events retention (no migration)
 

@@ -5,8 +5,9 @@ import Badge from '../../components/Badge';
 import { type DataColumnDef } from '../../components/DataTable';
 import { formatDate, formatDateTime } from '../../utils/dateTime';
 import { useFieldLabel } from '@/i18n/hooks';
+import SlaClockBadge from '../../components/SlaClockBadge';
 
-export const DEFAULT_COLS = ['number', 'service_item_name', 'requester_name', 'priority', 'status', 'created_at'];
+export const DEFAULT_COLS = ['number', 'service_item_name', 'requester_name', 'priority', 'status', 'sla', 'created_at'];
 export const PRESETS_KEY = 'nova_filter_presets_requests';
 
 export type RequestListLabels = {
@@ -61,6 +62,15 @@ export function buildColumns(listParams: Record<string, string>, labels: Request
       render: (req) => <Badge value={req.status} />,
     },
     {
+      key: 'sla',
+      label: labels.field('sla'),
+      sortable: true,
+      defaultVisible: true,
+      render: (req) => (
+        <SlaClockBadge dueAt={req.sla_due_at} breached={req.sla_breached} pausedAt={req.sla_paused_at} />
+      ),
+    },
+    {
       key: 'approved_by_name',
       label: labels.field('approvedBy'),
       sortable: false,
@@ -109,5 +119,5 @@ export function buildColumns(listParams: Record<string, string>, labels: Request
 
 export const REQUEST_CSV_HEADERS: (keyof ServiceRequest & string)[] = [
   'number', 'service_item_name', 'requester_name', 'priority', 'status',
-  'approved_by_name', 'approved_at', 'created_at', 'updated_at',
+  'sla_due_at', 'approved_by_name', 'approved_at', 'created_at', 'updated_at',
 ];

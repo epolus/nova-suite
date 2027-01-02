@@ -12,6 +12,7 @@ import { useTranslations } from 'use-intl';
 import { UserRefPicker } from '../../components/UserRefPicker';
 import { CiAttributeFields } from './cmdbFormFields';
 import { useCIForm } from './useCIForm';
+import CustomFieldsSection from '../../components/CustomFieldsSection';
 
 export default function CIForm() {
   const { user } = useAuth();
@@ -60,6 +61,8 @@ export default function CIForm() {
     setIsActive,
     attributes,
     setAttributes,
+    customFields,
+    setCustomFields,
     selectedClass,
     classAttrs,
     handleClassChange,
@@ -305,6 +308,14 @@ export default function CIForm() {
                 refData={refData}
               />
             )}
+
+            <CustomFieldsSection
+              entityType="configuration_item"
+              section="general"
+              values={customFields}
+              onChange={setCustomFields}
+              mode={isEdit ? 'all' : 'create'}
+            />
 
             <Card>
               <h3 className="font-semibold text-gray-900 mb-4">{fieldLabel('notes')}</h3>

@@ -941,7 +941,9 @@
           "skip": "Salta",
           "cancel": "Annulla"
         }
-      }
+      },
+      "slaDue": "Scadenza SLA",
+      "responseDue": "Risposta prevista"
     },
     "changes": {
       "title": "Cambiamenti",
@@ -1617,7 +1619,36 @@
       "count": "{count, plural, one {# release} other {# release}}",
       "loadFailed": "Impossibile caricare le release",
       "saveFailed": "Impossibile salvare la release",
-      "titleRequired": "Il titolo è obbligatorio."
+      "titleRequired": "Il titolo è obbligatorio.",
+      "backToList": "Torna alle release",
+      "selectOwner": "Seleziona proprietario...",
+      "linkedChanges": "Change collegati",
+      "noLinkedChanges": "Nessun change collegato a questa release.",
+      "searchChanges": "Cerca change...",
+      "linkedCis": "Elementi di configurazione collegati",
+      "noLinkedCis": "Nessun elemento di configurazione collegato a questa release.",
+      "searchCis": "Cerca elementi di configurazione...",
+      "environments": "Ambienti",
+      "noEnvironments": "Nessun ambiente aggiunto.",
+      "environmentName": "Nome ambiente",
+      "addEnvironment": "Aggiungi ambiente",
+      "types": {
+        "major": "Major",
+        "minor": "Minor",
+        "emergency": "Emergenza"
+      },
+      "risks": {
+        "low": "Basso",
+        "medium": "Medio",
+        "high": "Alto"
+      },
+      "envStatus": {
+        "planned": "Pianificato",
+        "in_progress": "In corso",
+        "deployed": "Distribuito",
+        "failed": "Non riuscito",
+        "rolled_back": "Ripristinato"
+      }
     },
     "cmdb": {
       "title": "CMDB",
@@ -1815,7 +1846,8 @@
       "requestNumbers": "Numeri richiesta",
       "viewMyRequests": "Visualizza le mie richieste",
       "submitOrder": "Invia ordine",
-      "submitOrderFailed": "Impossibile inviare l'ordine"
+      "submitOrderFailed": "Impossibile inviare l'ordine",
+      "requestCustomFields": "Campi aggiuntivi della richiesta"
     },
     "profile": {
       "title": "Impostazioni del profilo",
@@ -2081,7 +2113,7 @@
       },
       "customFields": {
         "title": "Campi personalizzati",
-        "description": "Definisci campi tipizzati aggiuntivi per incidenti, change e asset. Scegli una sezione del modulo in cui collocare ciascun campo.",
+        "description": "Definisci campi tipizzati aggiuntivi per incidenti, change, asset, problemi, richieste, release ed elementi di configurazione. Scegli una sezione del modulo in cui collocare ciascun campo.",
         "entityLabel": "campo personalizzato",
         "fieldKey": "Chiave campo",
         "fieldType": "Tipo",
@@ -2096,7 +2128,11 @@
         "entity": {
           "incident": "Incidenti",
           "change": "Change",
-          "asset": "Asset"
+          "asset": "Asset",
+          "problem": "Problemi",
+          "request": "Richieste",
+          "release": "Release",
+          "configuration_item": "Elementi di configurazione"
         },
         "sections": {
           "incident": {
@@ -2117,6 +2153,19 @@
             "general": "Generale",
             "purchase": "Acquisto e garanzia",
             "notes": "Note"
+          },
+          "problem": {
+            "summary": "Riepilogo",
+            "details": "Dettagli problema"
+          },
+          "request": {
+            "details": "Dettagli richiesta"
+          },
+          "release": {
+            "details": "Dettagli release"
+          },
+          "configuration_item": {
+            "general": "Generale"
           }
         }
       },
@@ -4867,7 +4916,9 @@
     "customFields": {
       "title": "Campi personalizzati",
       "yes": "Sì",
-      "no": "No"
+      "no": "No",
+      "loadFailed": "Impossibile caricare i campi personalizzati",
+      "saveFailed": "Impossibile salvare i campi personalizzati"
     },
     "workLogs": {
       "title": "Registri di lavoro",

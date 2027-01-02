@@ -21,6 +21,7 @@ import type { ProblemFormState } from './useProblemDetail';
 import { ImprovementSourceLink } from '../../components/ImprovementSourceLink';
 import { ProblemActionsCard } from './ProblemActionsCard';
 import { ProblemJournalCard } from './ProblemJournalCard';
+import CustomFieldsSection from '../../components/CustomFieldsSection';
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -228,6 +229,13 @@ export function ProblemDetailBody({
                 <textarea rows={3} value={form.resolution_notes} onChange={(e) => setForm((p) => ({ ...p, resolution_notes: e.target.value }))} className={textareaCls} placeholder={tProblems('howProblemResolved')} />
               </div>
             )}
+            <CustomFieldsSection
+              entityType="problem"
+              section="details"
+              values={form.custom_fields}
+              onChange={(custom_fields) => setForm((p) => ({ ...p, custom_fields }))}
+              mode={isNew ? 'create' : 'all'}
+            />
           </div>
         </Card>
 

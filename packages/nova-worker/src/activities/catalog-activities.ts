@@ -4,6 +4,11 @@ import {
   compileFulfillmentModelTasks,
   isFulfillmentModelAutomation,
   parseFulfillmentModelConfig,
+  applyRequestSlaClock,
+  completeRequestTaskSlaClock,
+  copyRequestTaskSlaHours,
+  startRequestTaskSlaClock,
+  syncRequestSlaForStatus,
 } from '@nova-suite/shared';
 import { withTenantContext } from '../db';
 import { dispatchConfiguredNotifications } from './notification-activities';
@@ -232,8 +237,8 @@ export async function createRequestTasks(
         : null;
       const result = await client.query(
         `INSERT INTO request_tasks (
-          tenant_id, number, request_id, catalog_task_id, task_order, name, description, instructions, task_type, assigned_to, assigned_group_id, status, completed_at, notes
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+          tenant_id, number, request_id, catalog_task_id, task_order, name, description, instructions, task_type, assigned_to, assigned_group_id, status, completed_at, notes, sla_hours
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
         [
           tenantId,
           number,
@@ -249,11 +254,14 @@ export async function createRequestTasks(
           status,
           completedAt,
           notes,
+          task.slaHours,
         ],
       );
+      const taskId = result.rows[0].id as string;
+      await copyRequestTaskSlaHours(client, taskId, task.slaHours);
       const runsAuto = status === 'pending' && automatedRunsWithoutUserSignal(task);
       created.push({
-        id: result.rows[0].id as string,
+        id: taskId,
         taskOrder: task.taskOrder,
         taskType: task.taskType,
         requiresUserCompletion: status === 'pending' && !runsAuto,
@@ -284,6 +292,7 @@ export async function activateTaskGroup(
     );
 
     for (const row of result.rows as Array<Record<string, unknown>>) {
+      await startRequestTaskSlaClock(client, String(row.id));
       const assignedTo = row.assigned_to as string | null;
       const taskType = row.task_type as string | null;
       if (!assignedTo || taskType !== 'approval') continue;
@@ -321,6 +330,7 @@ export async function completeRequestTask(
        WHERE id = $5`,
       [status, outcome, completedBy, notes, taskId],
     );
+    await completeRequestTaskSlaClock(client, taskId);
   });
 }
 
@@ -364,6 +374,10 @@ export async function updateRequestStatus(
        JOIN updated ON true`,
       [status, requestId],
     );
+    if (result.rows[0]?.current_status) {
+      await syncRequestSlaForStatus(client, requestId, String(result.rows[0].current_status));
+      await applyRequestSlaClock(client, requestId);
+    }
     return result.rows[0] || null;
   });
 

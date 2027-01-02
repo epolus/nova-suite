@@ -12,6 +12,7 @@ import Spinner from '../../components/Spinner';
 import { formatDateTime } from '../../utils/dateTime';
 import RequestTaskCancelDialog from '../../components/RequestTaskCancelDialog';
 import WorkLogsCard from '../../components/WorkLogsCard';
+import SlaClockBadge from '../../components/SlaClockBadge';
 
 const TYPE_BADGE: Record<string, string> = {
   approval: 'bg-amber-100 text-amber-700 border border-amber-200',
@@ -197,6 +198,14 @@ export default function RequestTaskDetailPage() {
             <div><span className="text-gray-500">{tRequests('assignedGroup')}</span><div className="font-medium">{task.assigned_group_name || tTable('emDash')}</div></div>
             <div><span className="text-gray-500">{tFields('assignedTo')}</span><div className="font-medium">{task.assigned_to_name || tRequests('unassigned')}</div></div>
             <div><span className="text-gray-500">{tFields('created')}</span><div className="font-medium">{formatDateTime(task.created_at)}</div></div>
+            {task.sla_due_at && (
+              <div>
+                <span className="text-gray-500">{tRequests('slaDue')}</span>
+                <div className="font-medium mt-0.5">
+                  <SlaClockBadge dueAt={task.sla_due_at} breached={task.sla_breached} />
+                </div>
+              </div>
+            )}
             <div><span className="text-gray-500">{tRequests('complete')}</span><div className="font-medium">{formatDateTime(task.completed_at)}</div></div>
           </div>
 

@@ -18,6 +18,7 @@ export const createRequestSchema = z.object({
   requested_for: uuidSchema.optional(),
   delivery_info: deliveryInfoSchema,
   batch_id: uuidSchema.optional(),
+  custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const batchRequestSchema = z.object({
@@ -26,6 +27,7 @@ export const batchRequestSchema = z.object({
     form_data: z.record(z.string(), z.unknown()).default({}),
     priority: requestPrioritySchema.default('medium'),
     notes: z.string().max(5000).optional(),
+    custom_fields: z.record(z.string(), z.unknown()).optional(),
   })).min(1).max(50),
   requested_for: uuidSchema.optional(),
   delivery_info: deliveryInfoSchema,

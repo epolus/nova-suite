@@ -57,4 +57,31 @@ export interface Release {
   owner_name?: string;
   change_number?: string;
   change_title?: string;
+  custom_fields?: Record<string, unknown>;
+  changes?: ReleaseChangeLink[];
+  cis?: ReleaseCiLink[];
+  environments?: ReleaseEnvironment[];
+}
+
+export interface ReleaseChangeLink {
+  change_id: string;
+  number: string;
+  title: string;
+  status: string;
+}
+
+export interface ReleaseCiLink {
+  ci_id: string;
+  name: string;
+  display_name: string | null;
+  status: string;
+}
+
+export interface ReleaseEnvironment {
+  id: string;
+  name: string;
+  status: string;
+  deployed_at: string | null;
+  notes: string | null;
+  sort_order: number;
 }

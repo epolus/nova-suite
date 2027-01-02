@@ -21,6 +21,7 @@ import { TaskCard } from './RequestTaskCard';
 import { FormFieldValue } from './ResolvedRefs';
 import { RequestDetailSidebar } from './RequestDetailSidebar';
 import { RequestDetailsCard } from './RequestDetailsCard';
+import EntityCustomFieldsCard from '../../components/EntityCustomFieldsCard';
 
 export default function RequestDetail() {
   const { id } = useParams<{ id: string }>();
@@ -237,6 +238,15 @@ export default function RequestDetail() {
         {/* Main details */}
         <div className="lg:col-span-2 space-y-6">
           <RequestDetailsCard req={req} />
+
+          {id && (
+            <EntityCustomFieldsCard
+              entityType="request"
+              entityId={id}
+              section="details"
+              canEdit={Boolean(user && (isFulfillerRole(user.roles) || user.id === req.requester_id || user.id === req.requested_for))}
+            />
+          )}
 
           {id && <RelatedRecordsCard entityType="request" entityId={id} />}
 

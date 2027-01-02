@@ -39,6 +39,7 @@ import {
   listProblemAssignmentGroups,
 } from './permissions';
 import { listProblemTaskQueue } from './task-queue';
+import { loadCustomFieldsMap, upsertCustomFields } from '../../domain/custom-fields';
 import {
   DEFAULT_RECURRENCE_THRESHOLD,
   DEFAULT_TITLE_SIMILARITY,
@@ -598,6 +599,7 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
     if (!hasElevatedProblemRole(req) && problem.reported_by !== req.user!.id && problem.assigned_to !== req.user!.id) {
       throw new AppError(403, 'Insufficient permissions');
     }
+    problem.custom_fields = await loadCustomFieldsMap(client, 'problem', String(problem.id));
     res.json(problem);
   } catch (err) {
     next(err);
@@ -660,6 +662,8 @@ router.post('/', validateBody(createProblemSchema), async (req: Request, res: Re
       ],
     );
     const createdProblem = created.rows[0];
+    await upsertCustomFields(client, 'problem', String(createdProblem.id), b.custom_fields ?? {}, 'create');
+    createdProblem.custom_fields = await loadCustomFieldsMap(client, 'problem', String(createdProblem.id));
     enqueueNotificationDispatchStartJob({
       tenantId: req.user!.tenant_id,
       entityType: 'problem',
@@ -759,7 +763,13 @@ router.patch('/:id', validateBody(updateProblemSchema), async (req: Request, res
         sets.push('sla_breached = false');
       }
     }
-    if (sets.length === 0) return void res.json(current);
+    if (updates.custom_fields !== undefined) {
+      await upsertCustomFields(client, 'problem', String(req.params.id), updates.custom_fields, 'update');
+    }
+    if (sets.length === 0) {
+      current.custom_fields = await loadCustomFieldsMap(client, 'problem', String(req.params.id));
+      return void res.json(current);
+    }
     vals.push(req.params.id);
     const updated = await client.query(
       `UPDATE problems
@@ -769,6 +779,7 @@ router.patch('/:id', validateBody(updateProblemSchema), async (req: Request, res
       vals,
     );
     const updatedProblem = updated.rows[0];
+    updatedProblem.custom_fields = await loadCustomFieldsMap(client, 'problem', String(req.params.id));
     if (updates.assigned_to !== undefined && String(updates.assigned_to || '') !== String(current.assigned_to || '')) {
       await writeProblemJournal(
         client,

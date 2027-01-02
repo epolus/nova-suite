@@ -238,7 +238,7 @@ router.get('/field-definitions', async (req: Request, res: Response, next: NextF
     const client = getRequestClient(req);
     const entityType = String((req.query as Record<string, unknown>).entity_type ?? '');
     if (!isCustomFieldEntityType(entityType)) {
-      throw new AppError(400, 'entity_type query param is required (incident|change|asset)');
+      throw new AppError(400, 'entity_type query param is required (incident|change|asset|problem|request|release|configuration_item)');
     }
     const definitions = await listFieldDefinitions(client, entityType, { activeOnly: false });
     const options = await listFieldOptions(client, definitions.map((d) => d.id), { activeOnly: false });
@@ -264,7 +264,7 @@ router.post('/field-definitions', async (req: Request, res: Response, next: Next
       entity_type, field_key, label, field_type, config, required_on, sort_order, is_active, options,
     } = req.body || {};
     if (!isCustomFieldEntityType(entity_type)) {
-      throw new AppError(400, 'entity_type must be incident, change, or asset');
+      throw new AppError(400, 'entity_type must be incident, change, asset, problem, request, release, or configuration_item');
     }
     if (!field_key || typeof field_key !== 'string' || !/^[a-z][a-z0-9_]*$/.test(field_key) || field_key.length > 64) {
       throw new AppError(400, 'field_key must be snake_case starting with a letter');
@@ -279,8 +279,8 @@ router.post('/field-definitions', async (req: Request, res: Response, next: Next
     if (!(CUSTOM_FIELD_REQUIRED_ON as readonly string[]).includes(requiredOn)) {
       throw new AppError(400, 'required_on must be empty, create, or resolve');
     }
-    if (requiredOn === 'resolve' && entity_type !== 'incident') {
-      throw new AppError(400, 'required_on=resolve is only valid for incidents');
+    if (requiredOn === 'resolve' && !['incident', 'problem', 'request', 'release'].includes(String(entity_type))) {
+      throw new AppError(400, 'required_on=resolve is only valid for incidents, problems, requests, and releases');
     }
     const row = await client.query(
       `INSERT INTO field_definitions (

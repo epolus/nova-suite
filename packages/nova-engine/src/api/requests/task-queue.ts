@@ -14,6 +14,8 @@ const TASK_SORT_COLUMNS: Record<string, string> = {
   assigned_to_name: 'u.display_name',
   created_at: 'rt.created_at',
   completed_at: 'rt.completed_at',
+  sla: 'rt.sla_due_at',
+  sla_due_at: 'rt.sla_due_at',
 };
 
 export interface RequestTaskQueueFilters {

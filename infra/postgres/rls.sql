@@ -96,6 +96,9 @@ ALTER TABLE software_products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE software_entitlements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE software_entitlement_assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE releases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE release_changes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE release_cis ENABLE ROW LEVEL SECURITY;
+ALTER TABLE release_environments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE improvements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE improvement_journal ENABLE ROW LEVEL SECURITY;
 ALTER TABLE report_exports ENABLE ROW LEVEL SECURITY;
@@ -659,6 +662,18 @@ CREATE POLICY tenant_isolation_software_entitlement_assignments ON software_enti
 CREATE POLICY tenant_isolation_releases ON releases
   FOR ALL USING (tenant_id = current_tenant_id());
 
+CREATE POLICY tenant_isolation_release_changes ON release_changes
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+
+CREATE POLICY tenant_isolation_release_cis ON release_cis
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+
+CREATE POLICY tenant_isolation_release_environments ON release_environments
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+
 -- ─── Continual improvement ───
 CREATE POLICY tenant_isolation_improvements ON improvements
   FOR ALL USING (tenant_id = current_tenant_id());
@@ -1073,6 +1088,9 @@ ALTER TABLE software_products FORCE ROW LEVEL SECURITY;
 ALTER TABLE software_entitlements FORCE ROW LEVEL SECURITY;
 ALTER TABLE software_entitlement_assignments FORCE ROW LEVEL SECURITY;
 ALTER TABLE releases FORCE ROW LEVEL SECURITY;
+ALTER TABLE release_changes FORCE ROW LEVEL SECURITY;
+ALTER TABLE release_cis FORCE ROW LEVEL SECURITY;
+ALTER TABLE release_environments FORCE ROW LEVEL SECURITY;
 ALTER TABLE improvements FORCE ROW LEVEL SECURITY;
 ALTER TABLE improvement_journal FORCE ROW LEVEL SECURITY;
 ALTER TABLE report_exports FORCE ROW LEVEL SECURITY;

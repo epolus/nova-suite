@@ -613,6 +613,16 @@ export async function startDbSizeSnapshotSchedule(cronSchedule = '0 2 * * *'): P
   });
 }
 
+/** Every 15 minutes: request and request-task SLA warning/breach scan. */
+export async function startRequestSlaScanSchedule(cronSchedule = '*/15 * * * *'): Promise<string> {
+  return upsertSystemSchedule({
+    scheduleId: 'request-sla-scan-schedule',
+    workflowType: 'requestSlaScan',
+    cronSchedule,
+    label: 'request SLA scan schedule',
+  });
+}
+
 /** Hourly inactivity, caller-strike, and OLA breach scan. */
 export async function startIncidentOpsScanSchedule(cronSchedule = '0 * * * *'): Promise<string> {
   return upsertSystemSchedule({

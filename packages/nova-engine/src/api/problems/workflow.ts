@@ -13,6 +13,7 @@ import {
 import { clearPendingAndResumeSla } from '../incidents/sla-helpers';
 import { isChangeEnabledGroup } from '../changes/permissions';
 import { resolveSlaDueAt } from '../../domain/sla';
+import { upsertCustomFields } from '../../domain/custom-fields';
 
 type Queryable = PoolClient;
 
@@ -298,6 +299,7 @@ export async function applyProblemLifecycle(
     if (!String(problem.permanent_fix || '').trim() && changes === 0) {
       throw new AppError(400, 'A permanent fix or a linked change is required before resolving');
     }
+    await upsertCustomFields(client, 'problem', problemId, undefined, 'resolve');
   }
   if (action === 'complete') {
     const active = await client.query(

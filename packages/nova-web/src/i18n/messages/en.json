@@ -941,7 +941,9 @@
           "skip": "Skip",
           "cancel": "Cancel"
         }
-      }
+      },
+      "slaDue": "SLA due",
+      "responseDue": "Response due"
     },
     "changes": {
       "title": "Changes",
@@ -1617,7 +1619,36 @@
       "count": "{count, plural, one {# release} other {# releases}}",
       "loadFailed": "Failed to load releases",
       "saveFailed": "Failed to save release",
-      "titleRequired": "Title is required."
+      "titleRequired": "Title is required.",
+      "backToList": "Back to releases",
+      "selectOwner": "Select owner...",
+      "linkedChanges": "Linked changes",
+      "noLinkedChanges": "No changes linked to this release.",
+      "searchChanges": "Search changes...",
+      "linkedCis": "Linked configuration items",
+      "noLinkedCis": "No configuration items linked to this release.",
+      "searchCis": "Search configuration items...",
+      "environments": "Environments",
+      "noEnvironments": "No environments added yet.",
+      "environmentName": "Environment name",
+      "addEnvironment": "Add environment",
+      "types": {
+        "major": "Major",
+        "minor": "Minor",
+        "emergency": "Emergency"
+      },
+      "risks": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "envStatus": {
+        "planned": "Planned",
+        "in_progress": "In progress",
+        "deployed": "Deployed",
+        "failed": "Failed",
+        "rolled_back": "Rolled back"
+      }
     },
     "cmdb": {
       "title": "Configuration Management Database",
@@ -1815,7 +1846,8 @@
       "requestNumbers": "Request Numbers",
       "viewMyRequests": "View My Requests",
       "submitOrder": "Submit Order",
-      "submitOrderFailed": "Failed to submit order"
+      "submitOrderFailed": "Failed to submit order",
+      "requestCustomFields": "Additional request fields"
     },
     "profile": {
       "title": "Profile Settings",
@@ -2081,7 +2113,7 @@
       },
       "customFields": {
         "title": "Custom Fields",
-        "description": "Define extra typed fields for incidents, changes, and assets. Choose a form section to place each field.",
+        "description": "Define extra typed fields for incidents, changes, assets, problems, requests, releases, and configuration items. Choose a form section to place each field.",
         "entityLabel": "custom field",
         "fieldKey": "Field key",
         "fieldType": "Type",
@@ -2096,7 +2128,11 @@
         "entity": {
           "incident": "Incidents",
           "change": "Changes",
-          "asset": "Assets"
+          "asset": "Assets",
+          "problem": "Problems",
+          "request": "Requests",
+          "release": "Releases",
+          "configuration_item": "Configuration items"
         },
         "sections": {
           "incident": {
@@ -2117,6 +2153,19 @@
             "general": "General",
             "purchase": "Purchase & warranty",
             "notes": "Notes"
+          },
+          "problem": {
+            "summary": "Summary",
+            "details": "Problem details"
+          },
+          "request": {
+            "details": "Request details"
+          },
+          "release": {
+            "details": "Release details"
+          },
+          "configuration_item": {
+            "general": "General"
           }
         }
       },
@@ -4867,7 +4916,9 @@
     "customFields": {
       "title": "Custom fields",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "loadFailed": "Failed to load custom fields",
+      "saveFailed": "Failed to save custom fields"
     },
     "workLogs": {
       "title": "Work logs",

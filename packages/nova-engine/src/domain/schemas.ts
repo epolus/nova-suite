@@ -163,7 +163,9 @@ import {
 export const ASSET_UPDATE_COLUMNS = Object.keys(updateAssetSchema.shape).filter(
   (key) => key !== 'custom_fields' && key !== 'owner_user_id',
 );
-export const RELEASE_UPDATE_COLUMNS = Object.keys(updateReleaseSchema.shape);
+export const RELEASE_UPDATE_COLUMNS = Object.keys(updateReleaseSchema.shape).filter(
+  (key) => key !== 'custom_fields',
+);
 export const IMPROVEMENT_UPDATE_COLUMNS = Object.keys(updateImprovementSchema.shape);
 
 // ─── Configuration Packages ───

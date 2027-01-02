@@ -2,14 +2,14 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { uuidSchema } from '../../domain/schemas';
-import { registerOp } from '../helpers';
+import { jsonBody, registerOp } from '../helpers';
 
 const entityTypeParam = z.object({
-  entityType: z.enum(['incident', 'change', 'asset']),
+  entityType: z.enum(['incident', 'change', 'asset', 'problem', 'request', 'release', 'configuration_item']),
 });
 
 const valuesParams = z.object({
-  entityType: z.enum(['incident', 'change', 'asset']),
+  entityType: z.enum(['incident', 'change', 'asset', 'problem', 'request', 'release', 'configuration_item']),
   entityId: uuidSchema,
 });
 
@@ -29,5 +29,18 @@ export function registerCustomFieldPaths(registry: OpenAPIRegistry): void {
     'Get custom field values for a record',
     { 200: { description: 'Values' } },
     { params: valuesParams },
+  );
+
+  registerOp(
+    registry,
+    'put',
+    '/custom-fields/{entityType}/{entityId}/values',
+    'Custom fields',
+    'Save custom field values for a record',
+    { 200: { description: 'Values saved' } },
+    {
+      params: valuesParams,
+      ...jsonBody(z.object({ custom_fields: z.record(z.string(), z.unknown()) })),
+    },
   );
 }

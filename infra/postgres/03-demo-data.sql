@@ -156,6 +156,7 @@ BEGIN
 
   INSERT INTO sla_definitions (tenant_id, name, description, process_type, resolution_hours, response_hours, sort_order) VALUES
     (tenant, 'Standard request', 'Default catalog request SLA', 'request', 72, 8, 60),
+    (tenant, 'Standard request task', 'Default fulfillment task SLA', 'task', 24, 4, 65),
     (tenant, 'Problem investigation', 'Default problem SLA', 'problem', 120, 24, 70),
     (tenant, 'Normal change', 'Default change SLA', 'change', 168, 24, 80);
 

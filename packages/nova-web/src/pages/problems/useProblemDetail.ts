@@ -22,6 +22,7 @@ export const EMPTY_PROBLEM_FORM = {
   workaround: '',
   permanent_fix: '',
   resolution_notes: '',
+  custom_fields: {} as Record<string, unknown>,
 };
 
 export type ProblemFormState = typeof EMPTY_PROBLEM_FORM;
@@ -42,6 +43,7 @@ export function formFromDetail(problem: Problem): ProblemFormState {
     workaround: problem.workaround || '',
     permanent_fix: problem.permanent_fix || '',
     resolution_notes: problem.resolution_notes || '',
+    custom_fields: problem.custom_fields || {},
   };
 }
 
@@ -210,6 +212,7 @@ export function useProblemDetail() {
         workaround: form.workaround,
         permanent_fix: form.permanent_fix,
         resolution_notes: form.resolution_notes,
+        custom_fields: form.custom_fields,
       };
 
       if (isNew || !id) {

@@ -27,6 +27,7 @@ export { systemMetricsDbSizeSnapshot } from './system-metrics-db-size-snapshot';
 export { metricSnapshotsDaily } from './metric-snapshots-daily';
 export { problemRecurrenceScan } from './problem-recurrence-scan';
 export { incidentOpsScan } from './incident-ops-scan';
+export { requestSlaScan } from './request-sla-scan';
 export { inboundEmailPoll } from './inbound-email-poll';
 export { auditEventsRetention } from './audit-events-retention';
 export {

@@ -33,6 +33,7 @@ export const createCISchema = z.object({
   external_id_1: z.string().max(255).optional().nullable(),
   external_id_2: z.string().max(255).optional().nullable(),
   is_active: z.boolean().optional().default(true),
+  custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const updateCISchema = createCISchema.partial();

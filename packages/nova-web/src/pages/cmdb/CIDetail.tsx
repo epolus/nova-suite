@@ -13,6 +13,7 @@ import CiRelatedWorkTab from './CiRelatedWorkTab';
 import CiRelationshipsTab from './CiRelationshipsTab';
 import CiHistoryTab from './CiHistoryTab';
 import CiImpactTab from './CiImpactTab';
+import EntityCustomFieldsCard from '../../components/EntityCustomFieldsCard';
 
 export default function CIDetail() {
   const {
@@ -139,11 +140,23 @@ export default function CIDetail() {
       </div>
 
       {activeTab === 'details' && (
-        <CiDetailsTab
-          ci={ci}
-          refNames={refNames}
-          linkedAssets={linkedAssets}
-        />
+        <>
+          <CiDetailsTab
+            ci={ci}
+            refNames={refNames}
+            linkedAssets={linkedAssets}
+          />
+          {id && (
+            <div className="mt-6">
+              <EntityCustomFieldsCard
+                entityType="configuration_item"
+                entityId={id}
+                section="general"
+                canEdit={canEdit}
+              />
+            </div>
+          )}
+        </>
       )}
 
       {activeTab === 'related' && id && (

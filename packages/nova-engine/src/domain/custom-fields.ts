@@ -2,7 +2,9 @@
 import type { PoolClient } from 'pg';
 import { AppError } from '../middleware/errorHandler';
 
-export const CUSTOM_FIELD_ENTITY_TYPES = ['incident', 'change', 'asset'] as const;
+export const CUSTOM_FIELD_ENTITY_TYPES = [
+  'incident', 'change', 'asset', 'problem', 'request', 'release', 'configuration_item',
+] as const;
 export type CustomFieldEntityType = (typeof CUSTOM_FIELD_ENTITY_TYPES)[number];
 
 export const CUSTOM_FIELD_TYPES = [

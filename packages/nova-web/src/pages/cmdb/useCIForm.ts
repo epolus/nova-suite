@@ -44,6 +44,7 @@ export function useCIForm(tCmdb: (key: string) => string) {
   const [externalId2, setExternalId2] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [attributes, setAttributes] = useState<Record<string, string>>({});
+  const [customFields, setCustomFields] = useState<Record<string, unknown>>({});
   const [baseline, setBaseline] = useState<CIFormSnapshot | null>(null);
 
   const selectedClass = classes.find((c) => c.id === classId);
@@ -64,6 +65,7 @@ export function useCIForm(tCmdb: (key: string) => string) {
     externalId2,
     isActive,
     attributes,
+    customFields,
   }), [
     assignedTo,
     attributes,
@@ -79,6 +81,7 @@ export function useCIForm(tCmdb: (key: string) => string) {
     notes,
     status,
     supportedBy,
+    customFields,
   ]);
 
   const isFormDirty = useMemo(() => {
@@ -183,6 +186,7 @@ export function useCIForm(tCmdb: (key: string) => string) {
         setExternalId2(snapshot.externalId2);
         setIsActive(snapshot.isActive);
         setAttributes(snapshot.attributes);
+        setCustomFields(snapshot.customFields);
         setBaseline(snapshot);
       }
       setLoading(false);
@@ -232,6 +236,7 @@ export function useCIForm(tCmdb: (key: string) => string) {
       external_id_1: externalId1.trim() || null,
       external_id_2: externalId2.trim() || null,
       is_active: isActive,
+      custom_fields: customFields,
     };
 
     try {
@@ -271,6 +276,7 @@ export function useCIForm(tCmdb: (key: string) => string) {
     notes,
     status,
     supportedBy,
+    customFields,
     tCmdb,
   ]);
 
@@ -316,6 +322,8 @@ export function useCIForm(tCmdb: (key: string) => string) {
     setIsActive,
     attributes,
     setAttributes,
+    customFields,
+    setCustomFields,
     selectedClass,
     classAttrs,
     handleClassChange,

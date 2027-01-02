@@ -15,13 +15,7 @@ import { formatDateTime } from '@/utils/dateTime';
 
 const DEFAULT_COLS = ['number', 'title', 'status', 'release_type', 'owner_name', 'planned_start'];
 const STATUS_FILTERS = ['all', 'planned', 'in_progress', 'deployed', 'cancelled'] as const;
-
-function columnText(release: Release, key: string): string {
-  if (key === 'owner_name') return release.owner_name || '';
-  if (key === 'planned_start') return release.planned_start ? formatDateTime(release.planned_start) : '';
-  const raw = (release as unknown as Record<string, unknown>)[key];
-  return raw == null ? '' : String(raw);
-}
+const PAGE_SIZE = 20;
 
 export default function ReleasesPage() {
   const t = useTranslations('pages.releases');
@@ -30,56 +24,57 @@ export default function ReleasesPage() {
   const tTable = useTranslations('common.table');
   const statusLabel = useStatusLabel();
   const navigate = useNavigate();
-  const { params, setSearch, setSort, setCols, setFilter, setColumnFilter } = useListParams({
+  const { params, setSearch, setSort, setCols, setFilter, setColumnFilter, setPage } = useListParams({
     defaultCols: DEFAULT_COLS,
     filterKeys: ['status'],
     storageKey: 'releases',
   });
   const [items, setItems] = useState<Release[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [total, setTotal] = useState(0);
+  const [pages, setPages] = useState(1);
   const [error, setError] = useState('');
   const statusFilter = params.filters.status || 'all';
 
-  useEffect(() => {
-    let cancelled = false;
-    releases.list()
-      .then((res) => { if (!cancelled) setItems(res.releases); })
-      .catch((err: unknown) => { if (!cancelled) setError(err instanceof Error ? err.message : t('loadFailed')); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [t]);
-
-  const filtered = useMemo(() => {
-    let list = items;
-    if (statusFilter !== 'all') list = list.filter((release) => release.status === statusFilter);
-    if (params.search) {
-      const q = params.search.toLowerCase();
-      list = list.filter((release) => (
-        release.number.toLowerCase().includes(q)
-        || release.title.toLowerCase().includes(q)
-        || release.status.toLowerCase().includes(q)
-        || statusLabel(release.status).toLowerCase().includes(q)
-        || release.release_type.toLowerCase().includes(q)
-        || (release.owner_name || '').toLowerCase().includes(q)
-      ));
+  const listQuery = useMemo(() => {
+    const query: Record<string, string> = {};
+    if (params.search) query.search = params.search;
+    if (statusFilter !== 'all') query.status = statusFilter;
+    if (params.sort) {
+      query.sort_by = params.sort;
+      query.sort_dir = params.dir;
     }
     for (const [col, val] of Object.entries(params.columnFilters)) {
-      if (!val) continue;
-      const lower = val.toLowerCase();
-      list = list.filter((release) => columnText(release, col).toLowerCase().startsWith(lower));
+      if (val) query[`cf.${col}`] = val;
     }
-    return list;
-  }, [items, statusFilter, params.search, params.columnFilters, statusLabel]);
+    return query;
+  }, [params.search, params.sort, params.dir, params.columnFilters, statusFilter]);
 
-  const sorted = useMemo(() => {
-    if (!params.sort) return filtered;
-    return [...filtered].sort((a, b) => {
-      const left = params.sort === 'planned_start' ? (a.planned_start || '') : columnText(a, params.sort);
-      const right = params.sort === 'planned_start' ? (b.planned_start || '') : columnText(b, params.sort);
-      const cmp = left.localeCompare(right, undefined, { sensitivity: 'base', numeric: true });
-      return params.dir === 'desc' ? -cmp : cmp;
-    });
-  }, [filtered, params.sort, params.dir]);
+  const queryKey = `${params.page}|${JSON.stringify(listQuery)}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loading = loadedKey !== queryKey;
+
+  useEffect(() => {
+    let cancelled = false;
+    releases.list(listQuery, params.page, PAGE_SIZE)
+      .then((res) => {
+        if (cancelled) return;
+        setItems(res.releases);
+        setTotal(res.pagination?.total ?? res.releases.length);
+        setPages(res.pagination?.pages ?? 1);
+        setError('');
+        setLoadedKey(queryKey);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : t('loadFailed'));
+        setLoadedKey(queryKey);
+      });
+    return () => { cancelled = true; };
+  }, [listQuery, params.page, queryKey, t]);
+
+  useEffect(() => {
+    if (pages > 0 && params.page > pages) setPage(pages);
+  }, [pages, params.page, setPage]);
 
   const columns = useMemo((): DataColumnDef<Release>[] => [
     {
@@ -94,7 +89,7 @@ export default function ReleasesPage() {
     },
     { key: 'title', label: tFields('title'), sortable: true, render: (release) => <span className="text-gray-900">{release.title}</span> },
     { key: 'status', label: t('status'), sortable: true, render: (release) => <Badge value={release.status} /> },
-    { key: 'release_type', label: t('type'), sortable: true, render: (release) => <span className="capitalize text-gray-600">{release.release_type}</span> },
+    { key: 'release_type', label: t('type'), sortable: true, render: (release) => <span className="capitalize text-gray-600">{t(`types.${release.release_type}` as 'types.minor')}</span> },
     { key: 'owner_name', label: t('owner'), sortable: true, render: (release) => <span className="text-gray-600">{release.owner_name || tTable('emDash')}</span> },
     {
       key: 'planned_start',
@@ -104,7 +99,7 @@ export default function ReleasesPage() {
     },
   ], [t, tFields, tTable]);
 
-  if (loading) return <Spinner />;
+  if (loading && items.length === 0 && !error) return <Spinner />;
 
   return (
     <>
@@ -141,12 +136,12 @@ export default function ReleasesPage() {
           ))}
         </div>
         <div className="ml-auto text-sm text-gray-500 self-center">
-          {t('count', { count: sorted.length })}
+          {t('count', { count: total })}
         </div>
       </div>
       <DataTable
         columns={columns}
-        data={sorted}
+        data={items}
         visibleColumns={params.cols}
         onColumnsChange={setCols}
         sortKey={params.sort}
@@ -156,6 +151,7 @@ export default function ReleasesPage() {
         onColumnFilter={setColumnFilter}
         emptyMessage={params.search ? t('emptySearch', { query: params.search }) : t('empty')}
         onRowClick={(release) => navigate(`/releases/${release.id}`)}
+        pagination={pages > 1 ? { page: params.page, pages, total, onPageChange: setPage } : undefined}
       />
     </>
   );
