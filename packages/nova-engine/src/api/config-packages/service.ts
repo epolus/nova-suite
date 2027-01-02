@@ -81,6 +81,8 @@ export const DATA_SOURCE_SECRET_KEYS = [
   'oauth2_client_secret',
   'sftp_password',
   'sftp_private_key',
+  'client_secret',
+  'password',
 ] as const;
 
 let schemaReady: Promise<void> | null = null;
@@ -747,8 +749,8 @@ export async function validateBundle(
         message: `Unknown entity type "${source.entity_type}" on target`,
       });
     }
-    const intuneConnector = source.source_type === 'intune';
-    if (!intuneConnector && (source.import_mode === 'upsert' || source.import_mode === 'full_sync') && !source.upsert_key) {
+    const discoveryConnector = source.source_type === 'intune' || source.source_type === 'jamf';
+    if (!discoveryConnector && (source.import_mode === 'upsert' || source.import_mode === 'full_sync') && !source.upsert_key) {
       issues.push({
         severity: 'warning',
         path: `contents.data_sources.sources.${sourceIndex}.upsert_key`,
@@ -1236,7 +1238,7 @@ async function upsertDataSource(
     }
   }
 
-  const scheduleEnabled = source.source_type === 'intune' ? false : source.schedule_enabled;
+  const scheduleEnabled = source.schedule_enabled;
 
   const row = await client.query<{ id: string }>(
     `INSERT INTO data_sources (
@@ -1366,7 +1368,7 @@ export async function applyBundle(
       const upserted = await upsertDataSource(client, tenantId, userId, source);
       applied.data_sources += 1;
       try {
-        if (source.schedule_enabled && source.source_type !== 'intune') {
+        if (source.schedule_enabled) {
           await enqueueDataSourceScheduleStartJob({
             dataSourceId: upserted.id,
             tenantId,

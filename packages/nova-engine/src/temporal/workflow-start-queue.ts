@@ -184,13 +184,13 @@ function isDataSourceSchedulePayload(value: unknown): value is DataSourceSchedul
 async function isDataSourceScheduleEnabled(tenantId: string, dataSourceId: string): Promise<boolean> {
   return withTenantSystemClient(tenantId, async (queryable) => {
     const result = await queryable.query(
-      `SELECT schedule_enabled, source_type
+      `SELECT schedule_enabled
        FROM data_sources
        WHERE id = $1`,
       [dataSourceId],
-    ) as { rows: { schedule_enabled: boolean; source_type: string }[] };
+    ) as { rows: { schedule_enabled: boolean }[] };
     const row = result.rows[0];
-    return !!row && row.schedule_enabled === true && row.source_type !== 'intune';
+    return !!row && row.schedule_enabled === true;
   });
 }
 
@@ -627,8 +627,7 @@ export async function reconcileDataSourceSchedules(): Promise<number> {
       const result = await queryable.query(
         `SELECT id, schedule_cron
          FROM data_sources
-         WHERE schedule_enabled = true
-           AND source_type <> 'intune'`,
+         WHERE schedule_enabled = true`,
       ) as { rows: { id: string; schedule_cron: string }[] };
       for (const source of result.rows) {
         await enqueueDataSourceScheduleStartJob({

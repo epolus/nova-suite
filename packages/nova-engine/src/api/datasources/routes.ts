@@ -778,9 +778,8 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
       res.status(400).json({ error: 'name and entity_type are required' }); return;
     }
 
-    // Discovery connectors run engine-side; Temporal schedule is unsupported.
     const resolvedType = source_type || 'csv_url';
-    const resolvedSchedule = isDiscoverySource(resolvedType) ? false : !!schedule_enabled;
+    const resolvedSchedule = !!schedule_enabled;
 
     const result = await db.getOne<{ id: string }>(
       `INSERT INTO data_sources (
@@ -825,18 +824,12 @@ router.patch('/:id', async (req: Request, res: Response, next: NextFunction): Pr
       id: string;
       schedule_enabled: boolean;
       schedule_cron: string;
-      source_type: string;
     }>(
-      `SELECT id, schedule_enabled, schedule_cron, source_type
+      `SELECT id, schedule_enabled, schedule_cron
        FROM data_sources WHERE id = $1 AND tenant_id = $2`,
       [dsId, tenantId],
     );
     if (!existing) { res.status(404).json({ error: 'Data source not found' }); return; }
-
-    const nextSourceType = String(req.body.source_type ?? existing.source_type);
-    if (isDiscoverySource(nextSourceType)) {
-      req.body.schedule_enabled = false;
-    }
 
     const allowed = [
       'name', 'description', 'entity_type', 'source_type', 'source_config',
@@ -868,9 +861,7 @@ router.patch('/:id', async (req: Request, res: Response, next: NextFunction): Pr
       params,
     );
 
-    const newEnabled = isDiscoverySource(nextSourceType)
-      ? false
-      : Boolean(req.body.schedule_enabled ?? existing.schedule_enabled);
+    const newEnabled = Boolean(req.body.schedule_enabled ?? existing.schedule_enabled);
     const newCron = String(req.body.schedule_cron ?? existing.schedule_cron);
 
     try {
@@ -979,7 +970,7 @@ router.post('/:id/run', async (req: Request, res: Response, next: NextFunction):
     );
     if (!ds) { res.status(404).json({ error: 'Data source not found' }); return; }
 
-    // Discovery connectors run engine-side, not Temporal fetch.
+    // Manual discovery runs stay engine-side so the admin gets the sync result immediately.
     if (isDiscoverySource(ds.source_type)) {
       let cfg = (ds.source_config || {}) as SourceConfig;
       cfg = await resolveCredentialForDataSourcePreview(cfg, tenantId, req.user!.id);

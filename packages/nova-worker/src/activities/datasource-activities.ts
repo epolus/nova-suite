@@ -16,6 +16,9 @@ import {
   fetchPublicHttp,
   fetchValidatedPublicHttp,
   loadCredentialSecretsBySlugs,
+  discoveryConnectorFromConfig,
+  isDiscoverySourceType,
+  persistDiscoveredDevices,
 } from '@nova-suite/shared/node';
 import { writeKnowledgeArticle, writeLocation } from '@nova-suite/shared';
 
@@ -60,6 +63,15 @@ interface SourceConfig {
   // CSV options
   csv_delimiter?: string;
   csv_has_headers?: boolean;
+  tenant_id?: string;
+  azure_tenant_id?: string;
+  client_id?: string;
+  client_secret?: string;
+  class_name?: string;
+  create_assets?: boolean;
+  jamf_url?: string;
+  username?: string;
+  password?: string;
 }
 
 interface DataSourceRow {
@@ -96,6 +108,9 @@ async function resolveSourceConfigSecrets(
   if (next.sftp_host && !next.sftp_private_key) {
     next.sftp_password = secret;
   }
+  // Intune / Jamf store the app secret under credential_slug.
+  if (!next.client_secret) next.client_secret = secret;
+  if (!next.password) next.password = secret;
   return next;
 }
 
@@ -204,6 +219,11 @@ export async function runDataSourceImport(
     const runId = run.id;
 
     try {
+      if (isDiscoverySourceType(ds.source_type)) {
+        notice = await runDiscoveryDataSource(ds, tenantId, triggerType, sourceName, run);
+        return;
+      }
+
       // Phase 2: external HTTP / SFTP I/O runs WITHOUT holding a PostgreSQL connection.
       const rawData = await withActivityHeartbeat(() => fetchData(ds));
       if (rawData.length > MAX_SOURCE_ROWS) {
@@ -371,6 +391,70 @@ export async function runDataSourceImport(
       }
     }
   }
+}
+
+async function runDiscoveryDataSource(
+  ds: DataSourceRow,
+  tenantId: string,
+  triggerType: 'manual' | 'scheduled',
+  sourceName: string,
+  run: ClaimedRun,
+): Promise<DataSourceSyncNotice | null> {
+  const connector = discoveryConnectorFromConfig(ds.source_type, ds.source_config);
+  const devices = await withActivityHeartbeat(() => connector.fetchDevices());
+  if (devices.length > MAX_SOURCE_ROWS) {
+    throw new Error(`Data source returned ${devices.length} devices, exceeding maximum limit of ${MAX_SOURCE_ROWS}`);
+  }
+  log.info('Fetched discovery devices', { devices: devices.length, dataSourceId: ds.id, connector: connector.name });
+
+  return withTenantContext(tenantId, async (client) => {
+    let result: Awaited<ReturnType<typeof persistDiscoveredDevices>> | undefined;
+    await inFencedTransaction(client, run, async () => {
+      result = await persistDiscoveredDevices(client, connector.name, devices, {
+        createAssets: ds.source_config.create_assets !== false,
+        className: ds.source_config.class_name || 'laptop',
+        fullSync: ds.import_mode === 'full_sync',
+      });
+    });
+    if (!result) {
+      throw new Error('Discovery sync did not persist devices');
+    }
+    if (result.errors.length > 0) {
+      throw new Error(result.errors[0]);
+    }
+    const persisted = result;
+
+    const committed = persisted.cisUpserted + persisted.assetsUpserted;
+    const runMeta = {
+      connector: persisted.connector,
+      cisUpserted: persisted.cisUpserted,
+      assetsUpserted: persisted.assetsUpserted,
+      cisRetired: persisted.cisRetired,
+      assetsRetired: persisted.assetsRetired,
+    };
+    await inFencedTransaction(client, run, () =>
+      completeRun(client, run.id, 'completed', persisted.fetched, committed, 0, 0, [], runMeta));
+    await client.query(
+      `UPDATE data_sources SET last_run_at = now(), last_run_status = 'completed' WHERE id = $1`,
+      [ds.id],
+    );
+    log.info('Discovery sync completed', {
+      dataSourceId: ds.id,
+      fetched: persisted.fetched,
+      cisUpserted: persisted.cisUpserted,
+      assetsUpserted: persisted.assetsUpserted,
+    });
+    if (triggerType === 'scheduled' && await hasOpenDataSourceAlert(client, ds.id)) {
+      return {
+        dataSourceId: ds.id,
+        runId: run.id,
+        name: sourceName,
+        entityType: ds.entity_type,
+        status: 'resolved',
+      };
+    }
+    return null;
+  });
 }
 
 async function fetchData(ds: DataSourceRow): Promise<Record<string, string>[]> {

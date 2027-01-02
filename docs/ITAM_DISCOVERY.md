@@ -1,7 +1,8 @@
 # ITAM discovery (Intune and Jamf)
 
 Nova includes first-party discovery connectors under
-`packages/nova-engine/src/discovery/`.
+`packages/nova-shared/src/node/discovery/`. Manual runs execute in the API
+engine. Scheduled runs execute on the Temporal worker.
 
 ## Intune
 
@@ -11,8 +12,10 @@ Nova includes first-party discovery connectors under
     `full_sync`, `dry_run`
   - Env fallbacks: `INTUNE_TENANT_ID`, `INTUNE_CLIENT_ID`, `INTUNE_CLIENT_SECRET`
 - **Data source:** create a source with `source_type: intune`, then
-  `POST /api/datasources/:id/run` (engine-side connector; not Temporal fetch).
+  `POST /api/datasources/:id/run` for a manual sync.
+  Enable a cron schedule to run the same connector on the worker.
   Set `import_mode` to `full_sync` when missing devices should be retired.
+  Store the app secret in `credential_slug` so scheduled runs can decrypt it.
 
 Missing credentials (or `dry_run: true`) returns mock devices without calling Graph.
 
@@ -25,11 +28,15 @@ Missing credentials (or `dry_run: true`) returns mock devices without calling Gr
   - Env fallbacks: `JAMF_URL`, `JAMF_USERNAME`, `JAMF_PASSWORD`,
     `JAMF_CLIENT_ID`, `JAMF_CLIENT_SECRET`
 - **Data source:** create a source with `source_type: jamf`. Jamf hosts
-  must be reachable from the engine; internal hosts belong on
-  `NOVA_PRIVATE_HOST_ALLOWLIST`.
+  must be reachable from the engine for manual runs and from the worker
+  for scheduled runs. Internal hosts belong on
+  `NOVA_PRIVATE_HOST_ALLOWLIST` for both processes.
 - Auth: username/password (`POST /api/v1/auth/token`) or API client
   credentials (`POST /api/oauth/token`). Inventory uses
   `GET /api/v1/computers-inventory`.
+- Enable a cron schedule to run the connector on the worker.
+  Store the password or client secret in `credential_slug` so scheduled
+  runs can decrypt it.
 
 Missing URL/credentials (or `dry_run: true`) returns mock devices.
 

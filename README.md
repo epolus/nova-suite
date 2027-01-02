@@ -83,7 +83,7 @@ Nova Suite provides a complete service management solution — service catalog, 
 - Class-specific attributes (string, integer, number, boolean)
 - Relationship management (depends_on, used_by, runs_on, connected_to, part_of, manages)
 - Recursive impact analysis (blast radius) and CI history
-- Microsoft Intune and Jamf discovery with optional full-sync retire-missing
+- Microsoft Intune and Jamf discovery with optional full-sync retire-missing and cron schedules
 - Supplier contracts, software entitlements, and asset spreadsheet import
 - IT assets linked to CIs, including purchase, warranty, contract reference, and assign/return history
 
