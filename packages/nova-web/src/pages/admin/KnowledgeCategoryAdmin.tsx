@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { useTranslations } from 'use-intl';
-import type { KnowledgeBase, KnowledgeCategory } from '../../api/client';
+import type { KnowledgeBase, KnowledgeCategory, KnowledgeCategoryTranslation } from '../../api/client';
 import Card from '../../components/Card';
+import CatalogLocaleTabs from './CatalogLocaleTabs';
+import type { CatalogEditorLocale } from './catalogEditorLocale';
 
 export type KnowledgeCategoryForm = {
   name: string;
@@ -9,6 +11,7 @@ export type KnowledgeCategoryForm = {
   parent_id: string;
   knowledge_base_id: string;
   is_active: boolean;
+  translations: KnowledgeCategoryTranslation[];
 };
 
 export function KnowledgeCategoryAdmin({
@@ -24,6 +27,8 @@ export function KnowledgeCategoryAdmin({
   saveCategory,
   deleteCategory,
   cancelCategory,
+  activeLocale,
+  setActiveLocale,
 }: {
   categories: KnowledgeCategory[];
   bases: KnowledgeBase[];
@@ -37,6 +42,8 @@ export function KnowledgeCategoryAdmin({
   saveCategory: () => void;
   deleteCategory: (id: string) => void;
   cancelCategory: () => void;
+  activeLocale: CatalogEditorLocale;
+  setActiveLocale: (locale: CatalogEditorLocale) => void;
 }) {
   const t = useTranslations('pages.admin.knowledgeWorkflows');
   const tActions = useTranslations('common.actions');
@@ -72,6 +79,21 @@ export function KnowledgeCategoryAdmin({
       <Card className="lg:col-span-2">
         {editingCategoryId ? (
           <div className="space-y-4">
+            <CatalogLocaleTabs
+              activeLocale={activeLocale}
+              filledLocales={categoryForm.translations.map((row) => row.locale)}
+              onSelect={setActiveLocale}
+            />
+            {activeLocale !== 'en' ? (
+              <KnowledgeCategoryTranslationFields
+                locale={activeLocale}
+                translations={categoryForm.translations}
+                englishName={categoryForm.name}
+                englishDescription={categoryForm.description}
+                setCategoryForm={setCategoryForm}
+                setActiveLocale={setActiveLocale}
+              />
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">{tFields('name')}</label>
@@ -127,6 +149,7 @@ export function KnowledgeCategoryAdmin({
                 </label>
               </div>
             </div>
+            )}
             <div className="flex items-center gap-3">
               <button
                 onClick={saveCategory}
@@ -147,6 +170,90 @@ export function KnowledgeCategoryAdmin({
           <div className="text-sm text-gray-400 py-16 text-center">{t('selectCategoryHint')}</div>
         )}
       </Card>
+    </div>
+  );
+}
+
+function KnowledgeCategoryTranslationFields({
+  locale,
+  translations,
+  englishName,
+  englishDescription,
+  setCategoryForm,
+  setActiveLocale,
+}: {
+  locale: Exclude<CatalogEditorLocale, 'en'>;
+  translations: KnowledgeCategoryTranslation[];
+  englishName: string;
+  englishDescription: string;
+  setCategoryForm: (updater: (prev: KnowledgeCategoryForm) => KnowledgeCategoryForm) => void;
+  setActiveLocale: (locale: CatalogEditorLocale) => void;
+}) {
+  const t = useTranslations('pages.admin.catalogLocalization');
+  const tFields = useTranslations('common.fields');
+  const draft = translations.find((row) => row.locale === locale);
+  if (!draft) {
+    return (
+      <button
+        type="button"
+        onClick={() => setCategoryForm((prev) => ({
+          ...prev,
+          translations: [...prev.translations, { locale, name: '', description: '' }],
+        }))}
+        className="px-3 py-1.5 text-sm text-primary border border-primary/30 rounded-lg"
+      >
+        {t('addTranslation')}
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-3">
+        <button
+          type="button"
+          className="text-xs text-primary hover:underline"
+          onClick={() => setCategoryForm((prev) => ({
+            ...prev,
+            translations: prev.translations.map((row) => (
+              row.locale === locale ? { ...row, name: englishName, description: englishDescription } : row
+            )),
+          }))}
+        >
+          {t('copyEnglish')}
+        </button>
+        <button
+          type="button"
+          className="text-xs text-red-600 hover:underline"
+          onClick={() => {
+            setCategoryForm((prev) => ({
+              ...prev,
+              translations: prev.translations.filter((row) => row.locale !== locale),
+            }));
+            setActiveLocale('en');
+          }}
+        >
+          {t('removeLocale')}
+        </button>
+      </div>
+      <label className="block text-xs font-medium text-gray-500">{tFields('name')}</label>
+      <input
+        value={draft.name || ''}
+        onChange={(e) => setCategoryForm((prev) => ({
+          ...prev,
+          translations: prev.translations.map((row) => row.locale === locale ? { ...row, name: e.target.value } : row),
+        }))}
+        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+      />
+      <label className="block text-xs font-medium text-gray-500">{tFields('description')}</label>
+      <textarea
+        value={draft.description || ''}
+        onChange={(e) => setCategoryForm((prev) => ({
+          ...prev,
+          translations: prev.translations.map((row) => row.locale === locale ? { ...row, description: e.target.value } : row),
+        }))}
+        rows={3}
+        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+      />
     </div>
   );
 }

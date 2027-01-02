@@ -1412,7 +1412,9 @@
       "sortViews": "Most viewed",
       "sortRelevance": "Relevance",
       "previousPage": "Previous",
-      "nextPage": "Next"
+      "nextPage": "Next",
+      "englishSource": "English source",
+      "translatedContent": "Translated content"
     },
     "assets": {
       "title": "Assets",

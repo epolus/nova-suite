@@ -1361,7 +1361,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.68', 'ldap_mfa'),
   ('v00.01.69', 'email_channel'),
   ('v00.01.70', 'itam_contracts_entitlements_jamf'),
-  ('v00.01.71', 'reporting_exports_and_schedules');
+  ('v00.01.71', 'reporting_exports_and_schedules'),
+  ('v00.01.72', 'knowledge_localization');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -3725,6 +3726,47 @@ CREATE UNIQUE INDEX uq_knowledge_categories_base_root_name
 CREATE INDEX idx_kb_articles_base ON knowledge_articles(tenant_id, knowledge_base_id, status);
 CREATE INDEX idx_kb_articles_valid_to ON knowledge_articles(tenant_id, valid_to) WHERE valid_to IS NOT NULL;
 
+CREATE TABLE knowledge_category_translations (
+  id          uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  category_id uuid NOT NULL REFERENCES knowledge_categories(id) ON DELETE CASCADE,
+  locale      text NOT NULL,
+  name        text,
+  description text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT knowledge_category_translations_locale_check
+    CHECK (locale IN ('de', 'de-ch', 'fr', 'it')),
+  UNIQUE (tenant_id, category_id, locale)
+);
+CREATE INDEX idx_knowledge_category_translations_lookup
+  ON knowledge_category_translations(tenant_id, category_id, locale);
+CREATE INDEX idx_knowledge_category_translations_name_trgm
+  ON knowledge_category_translations USING gin (name gin_trgm_ops);
+
+CREATE TABLE knowledge_article_translations (
+  id          uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  article_id  uuid NOT NULL REFERENCES knowledge_articles(id) ON DELETE CASCADE,
+  locale      text NOT NULL,
+  title       text,
+  content     text,
+  search_vector tsvector GENERATED ALWAYS AS (
+    to_tsvector('simple', COALESCE(title, '') || ' ' || COALESCE(content, ''))
+  ) STORED,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT knowledge_article_translations_locale_check
+    CHECK (locale IN ('de', 'de-ch', 'fr', 'it')),
+  UNIQUE (tenant_id, article_id, locale)
+);
+CREATE INDEX idx_knowledge_article_translations_lookup
+  ON knowledge_article_translations(tenant_id, article_id, locale);
+CREATE INDEX idx_knowledge_article_translations_title_trgm
+  ON knowledge_article_translations USING gin (title gin_trgm_ops);
+CREATE INDEX idx_knowledge_article_translations_search_vector
+  ON knowledge_article_translations USING gin (search_vector);
+
 CREATE TABLE incident_kb_resolutions (
   incident_id   uuid REFERENCES incidents(id) ON DELETE CASCADE,
   kb_id         uuid REFERENCES knowledge_articles(id) ON DELETE CASCADE,
@@ -3974,6 +4016,14 @@ CREATE TRIGGER trg_knowledge_categories_updated_at
 
 CREATE TRIGGER trg_knowledge_articles_updated_at
   BEFORE UPDATE ON knowledge_articles
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TRIGGER trg_knowledge_category_translations_updated_at
+  BEFORE UPDATE ON knowledge_category_translations
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TRIGGER trg_knowledge_article_translations_updated_at
+  BEFORE UPDATE ON knowledge_article_translations
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 CREATE TRIGGER trg_kb_approval_workflows_updated_at

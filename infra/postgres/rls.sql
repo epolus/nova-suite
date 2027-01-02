@@ -128,7 +128,9 @@ ALTER TABLE change_journal ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_audit ENABLE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_bases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_category_translations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_articles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_article_translations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE kb_article_feedback ENABLE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_search_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_gaps ENABLE ROW LEVEL SECURITY;
@@ -794,9 +796,17 @@ CREATE POLICY tenant_isolation_knowledge_bases ON knowledge_bases
 CREATE POLICY tenant_isolation_knowledge_categories ON knowledge_categories
   FOR ALL USING (tenant_id = current_tenant_id());
 
+CREATE POLICY tenant_isolation_knowledge_category_translations ON knowledge_category_translations
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
+
 -- ─── Knowledge Articles ───
 CREATE POLICY tenant_isolation_knowledge_articles ON knowledge_articles
   FOR ALL USING (tenant_id = current_tenant_id());
+
+CREATE POLICY tenant_isolation_knowledge_article_translations ON knowledge_article_translations
+  FOR ALL USING (tenant_id = current_tenant_id())
+  WITH CHECK (tenant_id = current_tenant_id());
 
 -- ─── Incident KB Resolutions ───
 -- Table has no tenant_id, so derive tenant visibility through linked incident/article.
@@ -1095,7 +1105,9 @@ ALTER TABLE change_journal FORCE ROW LEVEL SECURITY;
 ALTER TABLE change_audit FORCE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_bases FORCE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_categories FORCE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_category_translations FORCE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_articles FORCE ROW LEVEL SECURITY;
+ALTER TABLE knowledge_article_translations FORCE ROW LEVEL SECURITY;
 ALTER TABLE kb_article_feedback FORCE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_search_events FORCE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_gaps FORCE ROW LEVEL SECURITY;

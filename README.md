@@ -377,6 +377,7 @@ nova-suite/
 │   ├── ARCHITECTURE.md
 │   ├── AI_ASSISTANT.md
 │   ├── CATALOG_LOCALIZATION.md
+│   ├── KNOWLEDGE_LOCALIZATION.md
 │   ├── CATALOG_TASK_AUTOMATION.md
 │   ├── ENVIRONMENT.md
 │   ├── EVENT_MANAGEMENT.md
@@ -461,6 +462,7 @@ All endpoints are prefixed with `/api`. Full interactive documentation is availa
 - [docs/UPGRADE_STRATEGY.md](docs/UPGRADE_STRATEGY.md) — Zero-downtime upgrades
 - [docs/CATALOG_TASK_AUTOMATION.md](docs/CATALOG_TASK_AUTOMATION.md) — Catalog task HTTP automation (`automation_config`)
 - [docs/CATALOG_LOCALIZATION.md](docs/CATALOG_LOCALIZATION.md) — Catalog category, item, and request-form translations
+- [docs/KNOWLEDGE_LOCALIZATION.md](docs/KNOWLEDGE_LOCALIZATION.md) — Knowledge category and article translations
 - [docs/LDAP_MFA.md](docs/LDAP_MFA.md) — LDAP / Active Directory sign-in and TOTP MFA
 - [docs/INBOUND_EMAIL.md](docs/INBOUND_EMAIL.md) — IMAP, Microsoft Graph, and request-from-email
 

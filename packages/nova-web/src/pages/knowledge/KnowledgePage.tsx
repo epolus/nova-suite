@@ -128,6 +128,10 @@ export default function KnowledgePage() {
           onClearSelection={page.clearSelectedArticle}
           form={page.form}
           setForm={page.setForm}
+          translations={page.translations}
+          setTranslations={page.setTranslations}
+          activeLocale={page.activeLocale}
+          setActiveLocale={page.setActiveLocale}
           isReadOnlyView={page.isReadOnlyView && !page.canEditSelected}
           isPublished={page.isPublished}
           canEditSelected={page.canEditSelected}

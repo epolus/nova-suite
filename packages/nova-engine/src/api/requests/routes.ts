@@ -646,7 +646,14 @@ router.get(
         page,
         limit,
       );
-      res.json(result);
+      res.json({
+        ...result,
+        tasks: await localizeRequestNames(
+          req,
+          client,
+          result.tasks as Array<{ service_item_id?: string; service_item_name?: string | null }>,
+        ),
+      });
     } catch (err) {
       next(err);
     }
@@ -666,6 +673,7 @@ router.get('/tasks/:taskId', async (req: Request, res: Response, next: NextFunct
               r.status AS request_status,
               r.requester_id AS requester_id,
               r.requested_for AS requested_for,
+              r.service_item_id AS service_item_id,
               si.name AS service_item_name,
               req_user.display_name AS requester_name,
               u.display_name AS assigned_to_name,
@@ -715,7 +723,8 @@ router.get('/tasks/:taskId', async (req: Request, res: Response, next: NextFunct
       throw NotFound('Task not found');
     }
 
-    res.json(task);
+    const [localized] = await localizeRequestNames(req, client, [task]);
+    res.json(localized);
   } catch (err) {
     next(err);
   }

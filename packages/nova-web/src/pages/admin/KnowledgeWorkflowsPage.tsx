@@ -8,6 +8,7 @@ import { KnowledgeBasesAdmin, KnowledgeRunbooksAdmin } from './KnowledgeAdminExt
 import { KnowledgeCategoryAdmin, type KnowledgeCategoryForm } from './KnowledgeCategoryAdmin';
 import { KnowledgeWorkflowAdmin, type KnowledgeWorkflowForm } from './KnowledgeWorkflowAdmin';
 import { knowledgeCategoryLabels } from '../knowledge/knowledgeCategoryTree';
+import type { CatalogEditorLocale } from './catalogEditorLocale';
 
 export default function KnowledgeWorkflowsPage() {
   const t = useTranslations('pages.admin.knowledgeWorkflows');
@@ -44,7 +45,9 @@ export default function KnowledgeWorkflowsPage() {
     parent_id: '',
     knowledge_base_id: '',
     is_active: true,
+    translations: [],
   });
+  const [categoryLocale, setCategoryLocale] = useState<CatalogEditorLocale>('en');
 
   const [baseForm, setBaseForm] = useState({
     name: '',
@@ -58,7 +61,7 @@ export default function KnowledgeWorkflowsPage() {
   const fetchAll = () => {
     Promise.all([
       knowledge.workflows(),
-      knowledge.categories(),
+      knowledge.categories({ include_translations: 'true' }),
       knowledge.bases(),
       knowledge.articles({ status: 'published', limit: '100' }),
       knowledge.runbooks(),
@@ -142,7 +145,8 @@ export default function KnowledgeWorkflowsPage() {
 
   const startNewCategory = () => {
     setEditingCategoryId('new');
-    setCategoryForm({ name: '', description: '', parent_id: '', knowledge_base_id: bases[0]?.id || '', is_active: true });
+    setCategoryForm({ name: '', description: '', parent_id: '', knowledge_base_id: bases[0]?.id || '', is_active: true, translations: [] });
+    setCategoryLocale('en');
   };
 
   const startEditCategory = (id: string) => {
@@ -155,7 +159,9 @@ export default function KnowledgeWorkflowsPage() {
       parent_id: c.parent_id || '',
       knowledge_base_id: c.knowledge_base_id || '',
       is_active: c.is_active,
+      translations: c.translations || [],
     });
+    setCategoryLocale('en');
   };
 
   const saveCategory = async () => {
@@ -168,6 +174,7 @@ export default function KnowledgeWorkflowsPage() {
         parent_id: categoryForm.parent_id || null,
         knowledge_base_id: categoryForm.knowledge_base_id || null,
         is_active: categoryForm.is_active,
+        translations: categoryForm.translations.filter((row) => (row.name || '').trim() || (row.description || '').trim()),
       };
       if (editingCategoryId === 'new') await knowledge.createCategory(payload);
       else if (editingCategoryId) await knowledge.updateCategory(editingCategoryId, payload);
@@ -276,6 +283,8 @@ export default function KnowledgeWorkflowsPage() {
         saveCategory={saveCategory}
         deleteCategory={deleteCategory}
         cancelCategory={() => setEditingCategoryId(null)}
+        activeLocale={categoryLocale}
+        setActiveLocale={setCategoryLocale}
       />
 
       <KnowledgeWorkflowAdmin

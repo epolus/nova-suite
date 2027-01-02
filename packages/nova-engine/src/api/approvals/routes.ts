@@ -7,6 +7,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { authenticate, setTenantRLS, releaseTenantClient, getRequestClient } from '../../middleware/auth';
 import { countPendingApprovals } from './pending';
 import { loadItemTranslations, resolveCatalogRequestLocale } from '../catalog/localization';
+import { loadKnowledgeArticleTranslations, resolveKnowledgeText } from '../knowledge/localization';
 import { resolveCatalogText } from '@nova-suite/shared';
 
 const router = Router();
@@ -179,7 +180,24 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
         .filter((id: string | null | undefined): id is string => Boolean(id)),
     )];
     const translations = await loadItemTranslations(client, itemIds);
-    const approvals = result.rows.map((row: { entity_type?: string; entity_title: string; service_item_id?: string | null }) => {
+    const knowledgeIds = [...new Set(
+      result.rows
+        .filter((row: { type?: string; entity_id?: string }) => row.type === 'knowledge' && row.entity_id)
+        .map((row: { entity_id: string }) => row.entity_id),
+    )];
+    const knowledgeTranslations = await loadKnowledgeArticleTranslations(client, knowledgeIds);
+    const approvals = result.rows.map((row: { type?: string; entity_id?: string; entity_title: string; service_item_id?: string | null }) => {
+      if (row.type === 'knowledge' && row.entity_id) {
+        return {
+          ...row,
+          entity_title: resolveKnowledgeText(
+            row.entity_title,
+            knowledgeTranslations.get(row.entity_id) || [],
+            locale,
+            'title',
+          ) || row.entity_title,
+        };
+      }
       if (!row.service_item_id) return row;
       return {
         ...row,

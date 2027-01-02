@@ -30,6 +30,7 @@ import {
   loadItemTranslations,
   localizeCatalogCategories,
   localizeCatalogItems,
+  localizeCatalogTaskLabels,
   normalizeCategoryTranslations,
   normalizeItemTranslations,
   replaceCategoryTranslations,
@@ -875,7 +876,8 @@ router.get('/tasks', requireRole('admin', 'catalog_designer', 'fulfiller'), asyn
   try {
     const client = getRequestClient(req);
     const result = await client.query(
-      `SELECT ct.*, si.name AS service_item_name, sc.name AS category_name,
+      `SELECT ct.*, si.id AS service_item_id, si.name AS service_item_name,
+              sc.id AS category_id, sc.name AS category_name,
               ag.name AS assigned_group_name,
               si.is_active AS service_item_is_active
        FROM catalog_tasks ct
@@ -885,9 +887,10 @@ router.get('/tasks', requireRole('admin', 'catalog_designer', 'fulfiller'), asyn
        ORDER BY ag.name NULLS LAST, si.name, ct.task_order, ct.created_at`,
     );
     const canSeeAutomationConfig = canManageCatalog(req);
-    const tasks = canSeeAutomationConfig
+    const visible = canSeeAutomationConfig
       ? result.rows
       : result.rows.map(({ automation_config: _hidden, ...rest }) => rest);
+    const tasks = await localizeCatalogTaskLabels(req, client, visible);
     res.json({ tasks });
   } catch (err) {
     next(err);
