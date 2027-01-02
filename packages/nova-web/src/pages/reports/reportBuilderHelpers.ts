@@ -7,6 +7,10 @@ export type BuilderState = {
   is_shared: boolean;
   allowed_roles: string;
   components: ReportComponentConfig[];
+  schedule_enabled: boolean;
+  schedule_cron: string;
+  schedule_format: 'csv' | 'pdf';
+  schedule_email: string;
 };
 
 export function createTableComponent(): ReportComponentConfig {
@@ -66,6 +70,10 @@ export function emptyState(): BuilderState {
     is_shared: false,
     allowed_roles: '',
     components: [],
+    schedule_enabled: false,
+    schedule_cron: '0 6 * * *',
+    schedule_format: 'csv',
+    schedule_email: '',
   };
 }
 

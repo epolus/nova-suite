@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { request } from '../http';
-import type { ReportActivityEvent, ReportComponentConfig, ReportComponentResult, ReportDefinitionDetail, ReportDefinitionSummary, ReportDefinitionUpsertPayload, ReportExport } from '../types';
+import { request, requestBlob } from '../http';
+import { downloadBlob } from '../../utils/download';
+import type { ReportActivityEvent, ReportComponentConfig, ReportComponentResult, ReportDefinitionDetail, ReportDefinitionSummary, ReportDefinitionUpsertPayload, ReportExport, ReportExportFormat } from '../types';
 
 export const reports = {
   kpis: () => request<{
@@ -56,15 +57,18 @@ export const reports = {
     if (params.limit !== undefined) qs.set('limit', String(params.limit));
     return request<{ events: ReportActivityEvent[] }>(`/reports/activity${qs.size ? `?${qs}` : ''}`);
   },
-  createExport: (report_key: 'incidents.sla' | 'changes.success') =>
+  createExport: (report_key: 'incidents.sla' | 'changes.success', format: ReportExportFormat = 'csv') =>
     request<{ export: ReportExport }>('/reports/exports', {
       method: 'POST',
-      body: JSON.stringify({ report_key }),
+      body: JSON.stringify({ report_key, format }),
     }),
-  createDefinitionExport: (report_definition_id: string) =>
+  createDefinitionExport: (report_definition_id: string, format: ReportExportFormat = 'csv') =>
     request<{ export: ReportExport }>('/reports/exports', {
       method: 'POST',
-      body: JSON.stringify({ report_definition_id }),
+      body: JSON.stringify({ report_definition_id, format }),
     }),
   listExports: () => request<{ exports: ReportExport[] }>('/reports/exports'),
+  downloadExport: async (id: string, format: ReportExportFormat, fileName: string) => {
+    downloadBlob(await requestBlob(`/reports/exports/${id}/download?format=${format}`), fileName);
+  },
 };

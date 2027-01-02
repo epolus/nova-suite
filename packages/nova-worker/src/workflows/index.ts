@@ -10,6 +10,9 @@ export type { FulfillmentInput, TaskCompletionSignal } from './catalog-fulfillme
 export { dataSourceSync } from './datasource-sync';
 export type { DataSourceSyncInput } from './datasource-sync';
 
+export { reportSchedule } from './report-schedule';
+export type { ReportScheduleInput } from './report-schedule';
+
 export { dataManagementJob } from './data-management';
 export type { DataManagementJobInput } from './data-management';
 

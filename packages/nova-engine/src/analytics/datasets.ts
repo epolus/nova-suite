@@ -2,7 +2,7 @@
 
 import { AppError } from '../middleware/errorHandler';
 
-export type ReportDatasetKey = 'incidents' | 'changes' | 'requests' | 'problems';
+export type ReportDatasetKey = 'incidents' | 'changes' | 'requests' | 'problems' | 'cmdb' | 'assets';
 
 type FieldType = 'text' | 'number' | 'boolean' | 'timestamp';
 
@@ -84,6 +84,50 @@ export const ANALYTICS_DATASETS: Record<ReportDatasetKey, DatasetSpec> = {
       created_at: { sql: 't.created_at', type: 'timestamp', sortable: true },
       updated_at: { sql: 't.updated_at', type: 'timestamp', sortable: true },
       resolved_at: { sql: 't.resolved_at', type: 'timestamp', sortable: true },
+      category: { sql: 't.category', type: 'text', sortable: true, groupable: true },
+      sla_breached: { sql: 't.sla_breached', type: 'boolean', sortable: true, groupable: true },
+      assigned_to: { sql: 't.assigned_to', type: 'text', groupable: true },
+      assignment_group_id: { sql: 't.assignment_group_id', type: 'text', groupable: true },
+      affected_ci: { sql: 't.affected_ci', type: 'text', groupable: true },
+    },
+  },
+  cmdb: {
+    table: 'configuration_items',
+    fields: {
+      id: { sql: 't.id', type: 'text' },
+      name: { sql: 't.name', type: 'text', sortable: true, groupable: true },
+      display_name: { sql: 't.display_name', type: 'text', sortable: true },
+      status: { sql: 't.status', type: 'text', sortable: true, groupable: true },
+      environment: { sql: 't.environment', type: 'text', sortable: true, groupable: true },
+      is_active: { sql: 't.is_active', type: 'boolean', sortable: true, groupable: true },
+      class_id: { sql: 't.class_id', type: 'text', groupable: true },
+      managed_by: { sql: 't.managed_by', type: 'text', groupable: true },
+      assigned_to: { sql: 't.assigned_to', type: 'text', groupable: true },
+      supported_by: { sql: 't.supported_by', type: 'text', groupable: true },
+      location_id: { sql: 't.location_id', type: 'text', groupable: true },
+      external_id_1: { sql: 't.external_id_1', type: 'text', sortable: true },
+      created_at: { sql: 't.created_at', type: 'timestamp', sortable: true },
+      updated_at: { sql: 't.updated_at', type: 'timestamp', sortable: true },
+    },
+  },
+  assets: {
+    table: 'assets',
+    fields: {
+      id: { sql: 't.id', type: 'text' },
+      asset_tag: { sql: 't.asset_tag', type: 'text', sortable: true },
+      name: { sql: 't.name', type: 'text', sortable: true, groupable: true },
+      category: { sql: 't.category', type: 'text', sortable: true, groupable: true },
+      status: { sql: 't.status', type: 'text', sortable: true, groupable: true },
+      owner_user_id: { sql: 't.owner_user_id', type: 'text', groupable: true },
+      linked_ci_id: { sql: 't.linked_ci_id', type: 'text', groupable: true },
+      vendor_name: { sql: 't.vendor_name', type: 'text', sortable: true, groupable: true },
+      purchase_cost: { sql: 't.purchase_cost', type: 'number', sortable: true },
+      purchase_currency: { sql: 't.purchase_currency', type: 'text', groupable: true },
+      purchase_date: { sql: 't.purchase_date', type: 'timestamp', sortable: true },
+      warranty_expires_at: { sql: 't.warranty_expires_at', type: 'timestamp', sortable: true },
+      contract_ref: { sql: 't.contract_ref', type: 'text', sortable: true },
+      created_at: { sql: 't.created_at', type: 'timestamp', sortable: true },
+      updated_at: { sql: 't.updated_at', type: 'timestamp', sortable: true },
     },
   },
 };

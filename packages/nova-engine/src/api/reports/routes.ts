@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { Router, Request, Response, NextFunction } from 'express';
 import type { PoolClient } from 'pg';
-import { db } from '../../data/db';
 import { authenticate, getRequestClient, releaseTenantClient, setTenantRLS } from '../../middleware/auth';
 import { AppError } from '../../middleware/errorHandler';
 import {
@@ -10,18 +9,27 @@ import {
   hasReportingViewRole,
 } from '../roles';
 import {
-  compileChartQuery,
-  compileKpiQuery,
-  compileTableQuery,
   normalizeComponentConfig,
   type ReportComponentConfig,
 } from './queryCompiler';
 import { recordAuditEvent } from '../../audit/events';
 import { attainmentRate, SLA_ATTAINMENT_COLUMNS } from '../../domain/sla-attainment';
 import { getClientIp } from '../../middleware/client-ip';
+import { runComponentOnClient } from './run';
+import {
+  contentTypeForFormat,
+  exportFilename,
+  renderExportBody,
+  type ReportExportFormat,
+} from './export-render';
+import { cancelReportSchedule } from '../../temporal/workflows';
+import { enqueueReportScheduleStartJob } from '../../temporal/workflow-start-queue';
+import { logger } from '../../logger';
 
 const router = Router();
 router.use(authenticate, setTenantRLS, releaseTenantClient);
+
+type ReportScheduleFormat = 'csv' | 'pdf';
 
 type ReportDefinitionRow = {
   id: string;
@@ -39,10 +47,19 @@ type ReportDefinitionRow = {
   updated_at: string;
   last_run_at: string | null;
   version: number;
+  schedule_enabled: boolean;
+  schedule_cron: string;
+  schedule_format: ReportScheduleFormat;
+  schedule_email: string | null;
 };
 
 const MAX_COMPONENTS_PER_REPORT = 24;
-const QUERY_STATEMENT_TIMEOUT_MS = 4000;
+const DEFINITION_COLUMNS = `
+  id, tenant_id, name, description, is_shared, allowed_roles,
+  layout, components, default_filters, created_by, updated_by,
+  created_at, updated_at, last_run_at, version,
+  schedule_enabled, schedule_cron, schedule_format, schedule_email
+`;
 
 function requestClient(req: Request): PoolClient {
   return getRequestClient(req) as PoolClient;
@@ -85,6 +102,52 @@ function canManageReport(definition: ReportDefinitionRow, req: Request): boolean
   return !!definition.created_by && definition.created_by === req.user?.id;
 }
 
+function normalizeCron(value: unknown): string {
+  const cron = String(value || '').trim() || '0 6 * * *';
+  if (cron.length > 64 || !/^[A-Za-z0-9*,\-/#]+(?: [A-Za-z0-9*,\-/#]+){4}$/.test(cron)) {
+    throw new AppError(400, 'schedule_cron must be a 5-field cron expression');
+  }
+  return cron;
+}
+
+function normalizeScheduleFormat(value: unknown): ReportScheduleFormat {
+  const format = String(value || 'csv').trim().toLowerCase();
+  if (format !== 'csv' && format !== 'pdf') throw new AppError(400, 'schedule_format must be csv or pdf');
+  return format;
+}
+
+function normalizeScheduleEmail(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  const email = String(value).trim();
+  if (!email) return null;
+  if (email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new AppError(400, 'schedule_email must be a valid email address');
+  }
+  return email;
+}
+
+function parseExportFormat(value: unknown, fallback: ReportExportFormat = 'json'): ReportExportFormat {
+  const format = String(value || fallback).trim().toLowerCase();
+  if (format === 'json' || format === 'csv' || format === 'pdf') return format;
+  throw new AppError(400, 'format must be json, csv, or pdf');
+}
+
+async function syncReportSchedule(tenantId: string, report: ReportDefinitionRow): Promise<void> {
+  try {
+    if (report.schedule_enabled) {
+      await enqueueReportScheduleStartJob({
+        tenantId,
+        reportDefinitionId: report.id,
+        cronSchedule: report.schedule_cron,
+      });
+      return;
+    }
+    await cancelReportSchedule(report.id);
+  } catch (err) {
+    logger.warn({ err, reportId: report.id }, 'Could not sync report schedule');
+  }
+}
+
 async function appendReportActivity(
   req: Request,
   action: string,
@@ -113,60 +176,17 @@ async function runComponentPreview(
   req: Request,
   component: ReportComponentConfig,
 ): Promise<Record<string, unknown>> {
-  const client = requestClient(req);
-  return db.withTransaction(client, async (tx) => {
-    await tx.query(`SET LOCAL statement_timeout = '${QUERY_STATEMENT_TIMEOUT_MS}ms'`);
+  return runComponentOnClient(requestClient(req), component);
+}
 
-    if (component.type === 'table') {
-      const compiled = compileTableQuery(component, 500);
-      const rows = await tx.query(compiled.text, compiled.values);
-      return {
-        type: 'table',
-        dataset: component.dataset,
-        row_count: rows.rows.length,
-        rows: (rows.rows as Record<string, unknown>[]).map((row) => {
-          const projected: Record<string, unknown> = { _row_id: row._row_id };
-          compiled.columns.forEach((name, index) => {
-            projected[name] = row[`c${index}`];
-          });
-          return projected;
-        }),
-      };
-    }
-
-    if (component.type === 'bar_chart' || component.type === 'pie_chart') {
-      const compiled = compileChartQuery(component, 24);
-      const rows = await tx.query<{ raw_label: string | number | boolean | null; label: string; value: string | null }>(
-        compiled.text,
-        compiled.values,
-      );
-      return {
-        type: component.type,
-        dataset: component.dataset,
-        group_by: component.group_by,
-        metric: component.metric,
-        points: rows.rows.map((row) => ({
-          raw_label: row.raw_label,
-          label: row.label,
-          value: row.value === null ? 0 : Number(row.value),
-        })),
-      };
-    }
-
-    if (component.type !== 'kpi') {
-      throw new AppError(400, `Unsupported component type "${String((component as { type?: unknown }).type || '')}"`);
-    }
-    const compiled = compileKpiQuery(component);
-    const valueResult = await tx.query<{ value: string | null }>(compiled.text, compiled.values);
-    return {
-      type: 'kpi',
-      dataset: component.dataset,
-      metric: component.metric,
-      value: valueResult.rows[0]?.value === null || valueResult.rows[0]?.value === undefined
-        ? null
-        : Number(valueResult.rows[0].value),
-    };
-  }, { readOnly: true });
+async function loadDefinition(client: PoolClient, reportId: string): Promise<ReportDefinitionRow | undefined> {
+  const row = await client.query<ReportDefinitionRow>(
+    `SELECT ${DEFINITION_COLUMNS}
+     FROM report_definitions
+     WHERE tenant_id = current_tenant_id() AND id = $1`,
+    [reportId],
+  );
+  return row.rows[0];
 }
 
 router.get('/kpis', async (req: Request, res: Response, next: NextFunction) => {
@@ -259,7 +279,8 @@ router.get('/definitions', async (req: Request, res: Response, next: NextFunctio
       `SELECT
          rd.id, rd.tenant_id, rd.name, rd.description, rd.is_shared,
          rd.allowed_roles, rd.layout, rd.components, rd.default_filters,
-         rd.created_by, rd.updated_by, rd.created_at, rd.updated_at, rd.last_run_at, rd.version
+         rd.created_by, rd.updated_by, rd.created_at, rd.updated_at, rd.last_run_at, rd.version,
+         rd.schedule_enabled, rd.schedule_cron, rd.schedule_format, rd.schedule_email
        FROM report_definitions rd
        WHERE rd.tenant_id = current_tenant_id()
          AND (
@@ -306,20 +327,23 @@ router.post('/definitions', async (req: Request, res: Response, next: NextFuncti
       throw new AppError(400, `A report can have at most ${MAX_COMPONENTS_PER_REPORT} components`);
     }
     const components = rawComponents.map((component: unknown) => normalizeComponentConfig(component));
+    const scheduleEnabled = Boolean(req.body?.schedule_enabled);
+    const scheduleCron = normalizeCron(req.body?.schedule_cron);
+    const scheduleFormat = normalizeScheduleFormat(req.body?.schedule_format);
+    const scheduleEmail = normalizeScheduleEmail(req.body?.schedule_email);
 
     const inserted = await client.query<ReportDefinitionRow>(
       `INSERT INTO report_definitions (
          tenant_id, name, description, is_shared, allowed_roles, layout,
-         components, default_filters, created_by, updated_by
+         components, default_filters, created_by, updated_by,
+         schedule_enabled, schedule_cron, schedule_format, schedule_email
        )
        VALUES (
          current_tenant_id(), $1, $2, $3, $4::text[], $5::jsonb,
-         $6::jsonb, $7::jsonb, $8, $8
+         $6::jsonb, $7::jsonb, $8, $8,
+         $9, $10, $11, $12
        )
-       RETURNING
-         id, tenant_id, name, description, is_shared, allowed_roles,
-         layout, components, default_filters, created_by, updated_by,
-         created_at, updated_at, last_run_at, version`,
+       RETURNING ${DEFINITION_COLUMNS}`,
       [
         name,
         description,
@@ -329,6 +353,10 @@ router.post('/definitions', async (req: Request, res: Response, next: NextFuncti
         JSON.stringify(components),
         JSON.stringify(defaultFilters),
         req.user!.id,
+        scheduleEnabled,
+        scheduleCron,
+        scheduleFormat,
+        scheduleEmail,
       ],
     );
 
@@ -338,6 +366,7 @@ router.post('/definitions', async (req: Request, res: Response, next: NextFuncti
       component_count: components.length,
     }, inserted.rows[0]!.id);
 
+    await syncReportSchedule(req.user!.tenant_id, inserted.rows[0]!);
     res.status(201).json({ report: inserted.rows[0] });
   } catch (err) {
     next(err);
@@ -348,16 +377,7 @@ router.get('/definitions/:id', async (req: Request, res: Response, next: NextFun
   try {
     ensureReportingView(req);
     const client = requestClient(req);
-    const row = await client.query<ReportDefinitionRow>(
-      `SELECT
-         id, tenant_id, name, description, is_shared, allowed_roles,
-         layout, components, default_filters, created_by, updated_by,
-         created_at, updated_at, last_run_at, version
-       FROM report_definitions
-       WHERE tenant_id = current_tenant_id() AND id = $1`,
-      [req.params.id],
-    );
-    const report = row.rows[0];
+    const report = await loadDefinition(client, String(req.params.id));
     if (!report) throw new AppError(404, 'Report definition not found');
     if (!canViewReport(report, req)) throw new AppError(403, 'You cannot access this report');
     res.json({ report, can_edit: canManageReport(report, req) });
@@ -371,16 +391,7 @@ router.patch('/definitions/:id', async (req: Request, res: Response, next: NextF
     ensureReportingCreate(req);
     const reportId = String(req.params.id);
     const client = requestClient(req);
-    const currentRes = await client.query<ReportDefinitionRow>(
-      `SELECT
-         id, tenant_id, name, description, is_shared, allowed_roles,
-         layout, components, default_filters, created_by, updated_by,
-         created_at, updated_at, last_run_at, version
-       FROM report_definitions
-       WHERE tenant_id = current_tenant_id() AND id = $1`,
-      [reportId],
-    );
-    const current = currentRes.rows[0];
+    const current = await loadDefinition(client, reportId);
     if (!current) throw new AppError(404, 'Report definition not found');
     if (!canManageReport(current, req)) throw new AppError(403, 'You cannot modify this report');
 
@@ -431,6 +442,22 @@ router.patch('/definitions/:id', async (req: Request, res: Response, next: NextF
       sets.push(`components = $${idx++}::jsonb`);
       values.push(JSON.stringify(components));
     }
+    if (req.body?.schedule_enabled !== undefined) {
+      sets.push(`schedule_enabled = $${idx++}`);
+      values.push(Boolean(req.body.schedule_enabled));
+    }
+    if (req.body?.schedule_cron !== undefined) {
+      sets.push(`schedule_cron = $${idx++}`);
+      values.push(normalizeCron(req.body.schedule_cron));
+    }
+    if (req.body?.schedule_format !== undefined) {
+      sets.push(`schedule_format = $${idx++}`);
+      values.push(normalizeScheduleFormat(req.body.schedule_format));
+    }
+    if (req.body?.schedule_email !== undefined) {
+      sets.push(`schedule_email = $${idx++}`);
+      values.push(normalizeScheduleEmail(req.body.schedule_email));
+    }
 
     if (sets.length === 0) {
       res.json({ report: current });
@@ -445,10 +472,7 @@ router.patch('/definitions/:id', async (req: Request, res: Response, next: NextF
       `UPDATE report_definitions
        SET ${sets.join(', ')}
        WHERE tenant_id = current_tenant_id() AND id = $${idx}
-       RETURNING
-         id, tenant_id, name, description, is_shared, allowed_roles,
-         layout, components, default_filters, created_by, updated_by,
-         created_at, updated_at, last_run_at, version`,
+       RETURNING ${DEFINITION_COLUMNS}`,
       values,
     );
 
@@ -457,6 +481,7 @@ router.patch('/definitions/:id', async (req: Request, res: Response, next: NextF
       updated_fields: Object.keys(req.body || {}),
     }, reportId);
 
+    await syncReportSchedule(req.user!.tenant_id, updateRes.rows[0]!);
     res.json({ report: updateRes.rows[0] });
   } catch (err) {
     next(err);
@@ -467,28 +492,25 @@ router.delete('/definitions/:id', async (req: Request, res: Response, next: Next
   try {
     ensureReportingCreate(req);
     const client = requestClient(req);
-    const currentRes = await client.query<ReportDefinitionRow>(
-      `SELECT
-         id, tenant_id, name, description, is_shared, allowed_roles,
-         layout, components, default_filters, created_by, updated_by,
-         created_at, updated_at, last_run_at, version
-       FROM report_definitions
-       WHERE tenant_id = current_tenant_id() AND id = $1`,
-      [req.params.id],
-    );
-    const current = currentRes.rows[0];
+    const current = await loadDefinition(client, String(req.params.id));
     if (!current) throw new AppError(404, 'Report definition not found');
     if (!canManageReport(current, req)) throw new AppError(403, 'You cannot delete this report');
+
+    await appendReportActivity(req, 'report.definition.delete', {
+      report_id: current.id,
+      report_name: current.name,
+    }, current.id);
 
     await client.query(
       'DELETE FROM report_definitions WHERE tenant_id = current_tenant_id() AND id = $1',
       [req.params.id],
     );
 
-    await appendReportActivity(req, 'report.definition.delete', {
-      report_id: current.id,
-      report_name: current.name,
-    }, current.id);
+    try {
+      await cancelReportSchedule(current.id);
+    } catch (err) {
+      logger.warn({ err, reportId: current.id }, 'Could not cancel report schedule');
+    }
 
     res.status(204).send();
   } catch (err) {
@@ -516,16 +538,7 @@ router.post('/definitions/:id/run', async (req: Request, res: Response, next: Ne
     ensureReportingView(req);
     const reportId = String(req.params.id);
     const client = requestClient(req);
-    const row = await client.query<ReportDefinitionRow>(
-      `SELECT
-         id, tenant_id, name, description, is_shared, allowed_roles,
-         layout, components, default_filters, created_by, updated_by,
-         created_at, updated_at, last_run_at, version
-       FROM report_definitions
-       WHERE tenant_id = current_tenant_id() AND id = $1`,
-      [reportId],
-    );
-    const report = row.rows[0];
+    const report = await loadDefinition(client, reportId);
     if (!report) throw new AppError(404, 'Report definition not found');
     if (!canViewReport(report, req)) throw new AppError(403, 'You cannot access this report');
     if (!Array.isArray(report.components)) {
@@ -568,90 +581,96 @@ router.post('/definitions/:id/run', async (req: Request, res: Response, next: Ne
   }
 });
 
+async function buildExportPayload(
+  req: Request,
+  reportDefinitionId: string,
+  reportKey: string,
+): Promise<{ exportKey: string; rows: unknown[]; payload: Record<string, unknown>; reportName: string }> {
+  const client = requestClient(req);
+  if (reportDefinitionId) {
+    const report = await loadDefinition(client, reportDefinitionId);
+    if (!report) throw new AppError(404, 'Report definition not found');
+    if (!canViewReport(report, req)) throw new AppError(403, 'You cannot export this report');
+    if (!Array.isArray(report.components) || report.components.length === 0) {
+      throw new AppError(400, 'Report has no components to export');
+    }
+    const results: Array<Record<string, unknown>> = [];
+    for (const rawComponent of report.components) {
+      const component = normalizeComponentConfig(rawComponent);
+      const result = await runComponentPreview(req, component);
+      results.push({ component, result });
+    }
+    return {
+      exportKey: `definition:${report.id}`,
+      rows: results,
+      payload: { report_id: report.id, report_name: report.name, results },
+      reportName: report.name,
+    };
+  }
+  if (reportKey === 'incidents.sla') {
+    const r = await client.query(
+      `SELECT number, title, status, priority, sla_due_at, sla_breached, created_at
+       FROM incidents
+       WHERE tenant_id = current_tenant_id()
+       ORDER BY created_at DESC
+       LIMIT 1000`,
+    );
+    return { exportKey: reportKey, rows: r.rows, payload: { rows: r.rows }, reportName: 'incidents-sla' };
+  }
+  if (reportKey === 'changes.success') {
+    const r = await client.query(
+      `SELECT number, title, status, success, failure_category,
+              planned_downtime_minutes, actual_downtime_minutes,
+              risk_level, scheduled_start, scheduled_end, created_at
+       FROM changes
+       WHERE tenant_id = current_tenant_id()
+       ORDER BY created_at DESC
+       LIMIT 1000`,
+    );
+    return { exportKey: reportKey, rows: r.rows, payload: { rows: r.rows }, reportName: 'changes-success' };
+  }
+  throw new AppError(400, 'Unsupported report_key');
+}
+
 router.post('/exports', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    ensureReportingCreate(req);
+    ensureReportingView(req);
     const client = requestClient(req);
     const reportDefinitionId = String(req.body?.report_definition_id || '').trim();
     const reportKey = String(req.body?.report_key || '').trim();
     if (!reportDefinitionId && !reportKey) {
       throw new AppError(400, 'Either report_definition_id or report_key is required');
     }
-
-    let rows: unknown[] = [];
-    let exportKey = reportKey;
-    let payload: Record<string, unknown> = {};
-
-    if (reportDefinitionId) {
-      const reportRes = await client.query<ReportDefinitionRow>(
-        `SELECT
-           id, tenant_id, name, description, is_shared, allowed_roles,
-           layout, components, default_filters, created_by, updated_by,
-           created_at, updated_at, last_run_at, version
-         FROM report_definitions
-         WHERE tenant_id = current_tenant_id() AND id = $1`,
-        [reportDefinitionId],
-      );
-      const report = reportRes.rows[0];
-      if (!report) throw new AppError(404, 'Report definition not found');
-      if (!canViewReport(report, req)) throw new AppError(403, 'You cannot export this report');
-      if (!Array.isArray(report.components) || report.components.length === 0) {
-        throw new AppError(400, 'Report has no components to export');
-      }
-      const results: Array<Record<string, unknown>> = [];
-      for (const rawComponent of report.components) {
-        const component = normalizeComponentConfig(rawComponent);
-        const result = await runComponentPreview(req, component);
-        results.push({ component, result });
-      }
-      payload = { report_id: report.id, report_name: report.name, results };
-      exportKey = `definition:${report.id}`;
-      rows = results;
-    } else if (reportKey === 'incidents.sla') {
-      const r = await client.query(
-        `SELECT number, title, status, priority, sla_due_at, sla_breached, created_at
-         FROM incidents
-         WHERE tenant_id = current_tenant_id()
-         ORDER BY created_at DESC
-         LIMIT 1000`,
-      );
-      rows = r.rows;
-      payload = { rows };
-    } else if (reportKey === 'changes.success') {
-      const r = await client.query(
-        `SELECT number, title, status, success, failure_category,
-                planned_downtime_minutes, actual_downtime_minutes,
-                risk_level, scheduled_start, scheduled_end, created_at
-         FROM changes
-         WHERE tenant_id = current_tenant_id()
-         ORDER BY created_at DESC
-         LIMIT 1000`,
-      );
-      rows = r.rows;
-      payload = { rows };
-    } else {
-      throw new AppError(400, 'Unsupported report_key');
+    if (reportKey && !hasReportingCreateRole(req)) {
+      throw new AppError(403, 'Insufficient permissions to create reports');
     }
 
+    const format = parseExportFormat(req.body?.format, 'csv');
+    const built = await buildExportPayload(req, reportDefinitionId, reportKey);
+    const filename = exportFilename(built.reportName, format);
+
     const inserted = await client.query(
-      `INSERT INTO report_exports (tenant_id, created_by, report_key, status, row_count, payload)
-       VALUES (current_tenant_id(), $1, $2, 'completed', $3, $4::jsonb)
+      `INSERT INTO report_exports (tenant_id, created_by, report_key, status, row_count, payload, format, filename)
+       VALUES (current_tenant_id(), $1, $2, 'completed', $3, $4::jsonb, $5, $6)
        RETURNING id, generated_at`,
-      [req.user!.id, exportKey, rows.length, JSON.stringify(payload)],
+      [req.user!.id, built.exportKey, built.rows.length, JSON.stringify(built.payload), format, filename],
     );
 
     await appendReportActivity(req, 'report.export.create', {
-      report_key: exportKey,
-      row_count: rows.length,
+      report_key: built.exportKey,
+      row_count: built.rows.length,
+      format,
       source_definition_id: reportDefinitionId || null,
     }, reportDefinitionId || null);
 
     res.status(201).json({
       export: {
         id: inserted.rows[0].id,
-        report_key: exportKey,
-        row_count: rows.length,
+        report_key: built.exportKey,
+        row_count: built.rows.length,
         generated_at: inserted.rows[0].generated_at,
+        format,
+        filename,
       },
     });
   } catch (err) {
@@ -664,13 +683,50 @@ router.get('/exports', async (req: Request, res: Response, next: NextFunction) =
     ensureReportingView(req);
     const client = requestClient(req);
     const rows = await client.query(
-      `SELECT id, report_key, status, row_count, generated_at, created_by
+      `SELECT id, report_key, status, row_count, generated_at, created_by, format, filename
        FROM report_exports
        WHERE tenant_id = current_tenant_id()
        ORDER BY generated_at DESC
        LIMIT 100`,
     );
     res.json({ exports: rows.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/exports/:id/download', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    ensureReportingView(req);
+    const client = requestClient(req);
+    const exportId = String(req.params.id);
+    const row = await client.query<{
+      id: string;
+      report_key: string;
+      payload: unknown;
+      format: string | null;
+      filename: string | null;
+    }>(
+      `SELECT id, report_key, payload, format, filename
+       FROM report_exports
+       WHERE tenant_id = current_tenant_id() AND id = $1`,
+      [exportId],
+    );
+    const exportRow = row.rows[0];
+    if (!exportRow) throw new AppError(404, 'Report export not found');
+
+    const format = parseExportFormat(req.query.format || exportRow.format || 'csv', 'csv');
+    const payload = exportRow.payload;
+    const payloadRecord = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
+    const reportName = typeof payloadRecord.report_name === 'string' ? payloadRecord.report_name : exportRow.report_key;
+    const filename = exportRow.filename && format === (exportRow.format || format)
+      ? exportRow.filename
+      : exportFilename(reportName, format);
+    const body = renderExportBody(payload, format);
+
+    res.setHeader('Content-Type', contentTypeForFormat(format));
+    res.setHeader('Content-Disposition', `attachment; filename="${filename.replace(/"/g, '')}"`);
+    res.send(body);
   } catch (err) {
     next(err);
   }

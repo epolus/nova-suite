@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+export type ReportExportFormat = 'json' | 'csv' | 'pdf';
+
 export interface ReportExport {
   id: string;
   report_key: string;
@@ -6,9 +8,11 @@ export interface ReportExport {
   row_count: number;
   generated_at: string;
   created_by: string | null;
+  format?: ReportExportFormat;
+  filename?: string | null;
 }
 
-export type ReportDatasetKey = 'incidents' | 'changes' | 'requests';
+export type ReportDatasetKey = 'incidents' | 'changes' | 'requests' | 'problems' | 'cmdb' | 'assets';
 export type ReportComponentType = 'table' | 'kpi' | 'bar_chart' | 'pie_chart';
 export type ReportFilterOperator = 'eq' | 'neq' | 'contains' | 'in' | 'gte' | 'lte';
 export type ReportSortDirection = 'asc' | 'desc';
@@ -72,6 +76,10 @@ export interface ReportDefinitionSummary {
   last_run_at: string | null;
   version: number;
   can_edit: boolean;
+  schedule_enabled?: boolean;
+  schedule_cron?: string;
+  schedule_format?: 'csv' | 'pdf';
+  schedule_email?: string | null;
 }
 
 export interface ReportDefinitionDetail extends ReportDefinitionSummary {
@@ -90,6 +98,10 @@ export interface ReportDefinitionUpsertPayload {
   layout?: Record<string, unknown>;
   components?: ReportComponentConfig[];
   default_filters?: Record<string, unknown>;
+  schedule_enabled?: boolean;
+  schedule_cron?: string;
+  schedule_format?: 'csv' | 'pdf';
+  schedule_email?: string | null;
 }
 
 export type ReportComponentResult = {

@@ -1167,7 +1167,8 @@ CREATE TABLE workflow_start_jobs (
                     'incident_autoclose_start',
                     'datasource_schedule_start',
                     'knowledge_approval_start',
-                    'major_incident_workflow_start'
+                    'major_incident_workflow_start',
+                    'report_schedule_start'
                   )),
   workflow_id     text NOT NULL,
   payload         jsonb NOT NULL,
@@ -1359,7 +1360,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.67', 'managed_cloud_definer'),
   ('v00.01.68', 'ldap_mfa'),
   ('v00.01.69', 'email_channel'),
-  ('v00.01.70', 'itam_contracts_entitlements_jamf');
+  ('v00.01.70', 'itam_contracts_entitlements_jamf'),
+  ('v00.01.71', 'reporting_exports_and_schedules');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -3539,7 +3541,10 @@ CREATE TABLE report_exports (
   status        text NOT NULL DEFAULT 'completed',
   row_count     integer NOT NULL DEFAULT 0,
   generated_at  timestamptz NOT NULL DEFAULT now(),
-  payload       jsonb NOT NULL DEFAULT '{}'::jsonb
+  payload       jsonb NOT NULL DEFAULT '{}'::jsonb,
+  format        text NOT NULL DEFAULT 'json'
+                CHECK (format IN ('json', 'csv', 'pdf')),
+  filename      text
 );
 CREATE INDEX idx_report_exports_tenant ON report_exports(tenant_id, generated_at DESC);
 
@@ -3559,6 +3564,11 @@ CREATE TABLE report_definitions (
   updated_at       timestamptz NOT NULL DEFAULT now(),
   last_run_at      timestamptz,
   version          integer NOT NULL DEFAULT 1,
+  schedule_enabled boolean NOT NULL DEFAULT false,
+  schedule_cron    text NOT NULL DEFAULT '0 6 * * *',
+  schedule_format  text NOT NULL DEFAULT 'csv'
+                   CHECK (schedule_format IN ('csv', 'pdf')),
+  schedule_email   text,
   CONSTRAINT report_definitions_name_len CHECK (length(trim(name)) > 0)
 );
 CREATE INDEX idx_report_definitions_tenant ON report_definitions(tenant_id, updated_at DESC);

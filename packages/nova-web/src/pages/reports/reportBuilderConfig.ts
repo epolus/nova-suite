@@ -5,6 +5,9 @@ export const DATASET_LABELS: Record<ReportDatasetKey, string> = {
   incidents: 'Incidents',
   changes: 'Changes',
   requests: 'Requests',
+  problems: 'Problems',
+  cmdb: 'CMDB',
+  assets: 'Assets',
 };
 
 type DatasetFieldConfig = {
@@ -57,6 +60,54 @@ export const DATASET_FIELDS: Record<ReportDatasetKey, DatasetFieldConfig[]> = {
     { key: 'created_at', label: 'Created at', type: 'timestamp', sortable: true },
     { key: 'updated_at', label: 'Updated at', type: 'timestamp', sortable: true },
   ],
+  problems: [
+    { key: 'id', label: 'ID', type: 'text' },
+    { key: 'number', label: 'Number', type: 'text', sortable: true },
+    { key: 'title', label: 'Title', type: 'text', groupable: true },
+    { key: 'status', label: 'Status', type: 'text', sortable: true, groupable: true },
+    { key: 'priority', label: 'Priority', type: 'text', sortable: true, groupable: true },
+    { key: 'category', label: 'Category', type: 'text', sortable: true, groupable: true },
+    { key: 'sla_breached', label: 'SLA breached', type: 'boolean', sortable: true, groupable: true },
+    { key: 'assigned_to', label: 'Assigned to', type: 'text', groupable: true },
+    { key: 'assignment_group_id', label: 'Assignment group', type: 'text', groupable: true },
+    { key: 'affected_ci', label: 'Affected CI', type: 'text', groupable: true },
+    { key: 'created_at', label: 'Created at', type: 'timestamp', sortable: true },
+    { key: 'updated_at', label: 'Updated at', type: 'timestamp', sortable: true },
+    { key: 'resolved_at', label: 'Resolved at', type: 'timestamp', sortable: true },
+  ],
+  cmdb: [
+    { key: 'id', label: 'ID', type: 'text' },
+    { key: 'name', label: 'Name', type: 'text', sortable: true, groupable: true },
+    { key: 'display_name', label: 'Display name', type: 'text', sortable: true },
+    { key: 'status', label: 'Status', type: 'text', sortable: true, groupable: true },
+    { key: 'environment', label: 'Environment', type: 'text', sortable: true, groupable: true },
+    { key: 'is_active', label: 'Active', type: 'boolean', sortable: true, groupable: true },
+    { key: 'class_id', label: 'Class', type: 'text', groupable: true },
+    { key: 'managed_by', label: 'Managed by', type: 'text', groupable: true },
+    { key: 'assigned_to', label: 'Assigned to', type: 'text', groupable: true },
+    { key: 'supported_by', label: 'Supported by', type: 'text', groupable: true },
+    { key: 'location_id', label: 'Location', type: 'text', groupable: true },
+    { key: 'external_id_1', label: 'External ID', type: 'text', sortable: true },
+    { key: 'created_at', label: 'Created at', type: 'timestamp', sortable: true },
+    { key: 'updated_at', label: 'Updated at', type: 'timestamp', sortable: true },
+  ],
+  assets: [
+    { key: 'id', label: 'ID', type: 'text' },
+    { key: 'asset_tag', label: 'Asset tag', type: 'text', sortable: true },
+    { key: 'name', label: 'Name', type: 'text', sortable: true, groupable: true },
+    { key: 'category', label: 'Category', type: 'text', sortable: true, groupable: true },
+    { key: 'status', label: 'Status', type: 'text', sortable: true, groupable: true },
+    { key: 'owner_user_id', label: 'Owner', type: 'text', groupable: true },
+    { key: 'linked_ci_id', label: 'Linked CI', type: 'text', groupable: true },
+    { key: 'vendor_name', label: 'Vendor', type: 'text', sortable: true, groupable: true },
+    { key: 'purchase_cost', label: 'Purchase cost', type: 'number', sortable: true },
+    { key: 'purchase_currency', label: 'Currency', type: 'text', groupable: true },
+    { key: 'purchase_date', label: 'Purchase date', type: 'timestamp', sortable: true },
+    { key: 'warranty_expires_at', label: 'Warranty expires', type: 'timestamp', sortable: true },
+    { key: 'contract_ref', label: 'Contract', type: 'text', sortable: true },
+    { key: 'created_at', label: 'Created at', type: 'timestamp', sortable: true },
+    { key: 'updated_at', label: 'Updated at', type: 'timestamp', sortable: true },
+  ],
 };
 
 export const KPI_METRICS: Array<{ value: ReportKpiMetric; label: string }> = [
@@ -64,4 +115,3 @@ export const KPI_METRICS: Array<{ value: ReportKpiMetric; label: string }> = [
   { value: 'avg', label: 'Average' },
   { value: 'sum', label: 'Sum' },
 ];
-

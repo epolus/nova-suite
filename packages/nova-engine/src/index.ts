@@ -19,6 +19,7 @@ import { cacheMetrics, cacheShutdown } from './cache/redis';
 import {
   getWorkflowStartQueueStats,
   reconcileDataSourceSchedules,
+  reconcileReportSchedules,
   reconcileInboundEmailPollSchedule,
   startWorkflowStartQueueDispatcher,
   stopWorkflowStartQueueDispatcher,
@@ -357,6 +358,9 @@ async function bootstrap(): Promise<void> {
     workflowDispatcherStarted = true;
     void reconcileDataSourceSchedules().catch((err) => {
       logger.warn({ err }, 'Data source schedule reconcile failed; enabled schedules will retry on the next engine start');
+    });
+    void reconcileReportSchedules().catch((err) => {
+      logger.warn({ err }, 'Report schedule reconcile failed; enabled schedules will retry on the next engine start');
     });
     await ensureSnapshotSchedulesStarted();
     if (

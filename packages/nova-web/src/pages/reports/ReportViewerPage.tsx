@@ -29,6 +29,7 @@ export default function ReportViewerPage() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState<string | null>(null);
@@ -92,6 +93,20 @@ export default function ReportViewerPage() {
       setAutoRefreshSeconds(0);
     }
   }, [autoRefreshSeconds, setAutoRefreshSeconds]);
+
+  const exportReport = async (format: 'csv' | 'pdf') => {
+    setExporting(true);
+    setError(null);
+    try {
+      const created = await reports.createDefinitionExport(reportId, format);
+      const fileName = created.export.filename || `${title || 'report'}.${format}`;
+      await reports.downloadExport(created.export.id, format, fileName);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('exportFailed'));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const runNow = async () => {
     setRunning(true);
@@ -197,6 +212,12 @@ export default function ReportViewerPage() {
             </Button>
             <Button type="button" variant="outline" onClick={() => void runNow()} disabled={running || loading}>
               {running ? t('running') : t('runNow')}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void exportReport('csv')} disabled={exporting || loading}>
+              {exporting ? t('exporting') : t('exportCsv')}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void exportReport('pdf')} disabled={exporting || loading}>
+              {exporting ? t('exporting') : t('exportPdf')}
             </Button>
             <div className="flex items-center gap-2">
               <label className="text-xs text-gray-500">{t('autoUpdate')}</label>
