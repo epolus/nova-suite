@@ -12,7 +12,7 @@ Nova Suite is a production-ready, open-source ITSM Suite for internal IT, manage
 - **Change Enablement**: Standard, normal, and emergency changes, risk questionnaire, CAB, schedule and dependency conflict checks with an emergency override, blackout windows, and a structured post-implementation review. Closing a standard change updates that template’s success rate from closed outcomes.
 - **Problem Management**: Problem records, linked incidents, a daily recurrence scan, known-error control (symptoms and workaround to enter, permanent fix or a linked change to close), and task tracking.
 - **Knowledge Management**: Article authoring, versioning, review, and publishing, approval workflows, ratings, suggestions, and markdown with attachments.
-- **CMDB**: CI classes, relationship mapping, impact traversal, relationship graph, audit history, and Microsoft Intune and Jamf discovery. A full sync retires connector devices missing from a non-empty feed.
+- **CMDB**: CI classes, relationship mapping, impact traversal, relationship graph, audit history, and Microsoft Intune and Jamf discovery. A full sync retires connector devices missing from a non-empty feed. Discovery data sources can run on a cron schedule.
 - **ITAM**: Asset register and assignments, supplier contracts, software entitlements and seats, and spreadsheet/data-source asset import.
 - **IT Asset Management**: Asset records linked to configuration items, lifecycle through received, in stock, in use, maintenance, retired, and disposed, plus purchase cost, warranty, contract reference, depreciation, and assign/return history.
 - **On-call rota**: Assignment-group shift calendar (`rota_shifts`); alert-created incidents assign to the user covering `now()` when a shift exists. Roles: `on_call_admin` (manage), `on_call` (view / be scheduled).
@@ -49,7 +49,7 @@ Nova Suite is a production-ready, open-source ITSM Suite for internal IT, manage
 - Recursive impact analysis for the blast radius of a change
 - Audit trail for compliance and change tracking
 - Custom attributes via JSON
-- Intune and Jamf discovery into configuration items and assets, with retire-missing on full sync
+- Intune and Jamf discovery into configuration items and assets, with retire-missing on full sync and scheduled worker runs
 - Supplier contracts and software entitlements with seat assignment
 
 ### 4. IT Asset Management

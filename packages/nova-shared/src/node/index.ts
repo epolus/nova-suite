@@ -10,3 +10,4 @@ export * from './temporal-connect';
 export * from './postgres-ssl';
 export * from './object-store';
 export * from '../migrators/servicenow/node';
+export * from './discovery';

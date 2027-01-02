@@ -317,7 +317,7 @@ export const configPackageDataSourceSchema = z.object({
   name: z.string().min(1).max(255),
   description: nullableStringSchema,
   entity_type: z.string().min(1).max(100),
-  source_type: z.enum(['csv_url', 'json_url', 'rest_api', 'sftp', 'intune']).default('csv_url'),
+  source_type: z.enum(['csv_url', 'json_url', 'rest_api', 'sftp', 'intune', 'jamf']).default('csv_url'),
   /** Connection config without inline secrets (credential_slug is preferred). */
   source_config: z.record(z.string(), z.unknown()).default({}),
   column_mapping: z.record(z.string(), z.unknown()).default({}),
