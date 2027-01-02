@@ -1,7 +1,14 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
-import { assertPublicHost, loadCredentialSecretsBySlugs } from '@nova-suite/shared/node';
+import {
+  assertPublicHost,
+  fetchMailboxAccessToken,
+  listGraphMessagesSince,
+  loadCredentialSecretsBySlugs,
+  looksLikeOauthMailboxSecret,
+  parseMailboxOAuthCredential,
+} from '@nova-suite/shared/node';
 import { config } from '../config';
 import { listTenants, withTenantContext } from '../db';
 import { throwIfActivityCancelled, withActivityHeartbeat } from './activity-context';
@@ -15,9 +22,22 @@ type MailboxPollRow = {
   poll_interval_seconds: number;
   last_polled_at: string | null;
   last_uid: string | number | null;
+  poll_cursor: string | null;
 };
 
-type ImapAuth = { user: string; pass: string };
+type ImapAuth = { user: string; pass: string } | { user: string; accessToken: string };
+
+type InboundPayload = {
+  message_id: string | null;
+  in_reply_to: string | null;
+  references?: string[] | null;
+  from_address: string;
+  to_addresses: string;
+  subject: string;
+  body_text: string | null;
+  body_html: string | null;
+  headers?: Record<string, string> | null;
+};
 
 function parseMailboxConfig(raw: MailboxPollRow['config']): Record<string, unknown> {
   if (!raw) return {};
@@ -34,7 +54,7 @@ function parseMailboxConfig(raw: MailboxPollRow['config']): Record<string, unkno
   return raw;
 }
 
-function parseImapAuth(secret: string, cfg: Record<string, unknown>): ImapAuth {
+function parseImapPasswordAuth(secret: string, cfg: Record<string, unknown>): ImapAuth {
   const raw = secret.trim();
   let username = typeof cfg.user === 'string' ? cfg.user : typeof cfg.username === 'string' ? cfg.username : '';
   let password = '';
@@ -63,6 +83,28 @@ function parseImapAuth(secret: string, cfg: Record<string, unknown>): ImapAuth {
   return { user: username, pass: password };
 }
 
+async function resolveMailboxSecret(tenantId: string, slug: string): Promise<string> {
+  const secrets = await withTenantContext(tenantId, async (client) =>
+    loadCredentialSecretsBySlugs(client, config.credentials.masterKey, tenantId, [slug]),
+  );
+  const secret = secrets[slug];
+  if (!secret) throw new Error(`Credential slug "${slug}" not found`);
+  return secret;
+}
+
+async function resolveImapAuth(
+  secret: string,
+  cfg: Record<string, unknown>,
+  mailboxAddress: string,
+): Promise<ImapAuth> {
+  if (!looksLikeOauthMailboxSecret(secret, cfg)) {
+    return parseImapPasswordAuth(secret, cfg);
+  }
+  const parsed = parseMailboxOAuthCredential(secret, cfg, mailboxAddress, 'imap');
+  const token = await fetchMailboxAccessToken(parsed);
+  return { user: parsed.username, accessToken: token.accessToken };
+}
+
 function addressesToString(value: unknown): string {
   if (!value) return '';
   if (typeof value === 'string') return value;
@@ -86,18 +128,23 @@ function addressesToString(value: unknown): string {
   return String(value);
 }
 
+function headerValue(headers: { get?: (name: string) => unknown } | undefined, name: string): string {
+  if (!headers || typeof headers.get !== 'function') return '';
+  const value = headers.get(name);
+  if (Array.isArray(value)) return String(value[0] || '');
+  return value == null ? '' : String(value);
+}
+
+function referencesFromParsed(parsed: { references?: string | string[] | null }): string[] {
+  if (!parsed.references) return [];
+  if (Array.isArray(parsed.references)) return parsed.references.map(String);
+  return String(parsed.references).split(/\s+/).filter(Boolean);
+}
+
 async function postInboundMessage(
   tenantId: string,
   mailboxId: string,
-  message: {
-    message_id: string | null;
-    in_reply_to: string | null;
-    from_address: string;
-    to_addresses: string;
-    subject: string;
-    body_text: string | null;
-    body_html: string | null;
-  },
+  message: InboundPayload,
 ): Promise<void> {
   const key = config.engine.automationKey;
   if (!key) throw new Error('CATALOG_AUTOMATION_SHARED_KEY is not configured');
@@ -115,7 +162,27 @@ async function postInboundMessage(
   }
 }
 
-async function pollOneMailbox(tenantId: string, mailbox: MailboxPollRow): Promise<{ fetched: number; errors: number }> {
+async function markPolled(tenantId: string, mailboxId: string, patch?: { lastUid?: number | null; pollCursor?: string | null }): Promise<void> {
+  await withTenantContext(tenantId, async (dbClient) => {
+    if (patch?.lastUid !== undefined || patch?.pollCursor !== undefined) {
+      await dbClient.query(
+        `UPDATE mailboxes
+            SET last_polled_at = now(),
+                last_uid = COALESCE($2, last_uid),
+                poll_cursor = COALESCE($3, poll_cursor)
+          WHERE id = $1`,
+        [mailboxId, patch.lastUid ?? null, patch.pollCursor ?? null],
+      );
+      return;
+    }
+    await dbClient.query(
+      `UPDATE mailboxes SET last_polled_at = now() WHERE id = $1`,
+      [mailboxId],
+    );
+  });
+}
+
+async function pollImapMailbox(tenantId: string, mailbox: MailboxPollRow): Promise<{ fetched: number; errors: number }> {
   const cfg = parseMailboxConfig(mailbox.config);
   const host = String(cfg.host || cfg.imap_host || '').trim();
   if (!host) throw new Error(`Mailbox ${mailbox.address} config.host is required`);
@@ -123,13 +190,8 @@ async function pollOneMailbox(tenantId: string, mailbox: MailboxPollRow): Promis
   const port = Number(cfg.port || cfg.imap_port || 993);
   const secure = cfg.secure !== false && cfg.tls !== false;
   const folder = String(cfg.mailbox || cfg.folder || 'INBOX');
-
-  const secrets = await withTenantContext(tenantId, async (client) =>
-    loadCredentialSecretsBySlugs(client, config.credentials.masterKey, tenantId, [mailbox.credential_slug]),
-  );
-  const secret = secrets[mailbox.credential_slug];
-  if (!secret) throw new Error(`Credential slug "${mailbox.credential_slug}" not found`);
-  const auth = parseImapAuth(secret, cfg);
+  const secret = await resolveMailboxSecret(tenantId, mailbox.credential_slug);
+  const auth = await resolveImapAuth(secret, cfg, mailbox.address);
 
   const client = new ImapFlow({
     host,
@@ -150,12 +212,7 @@ async function pollOneMailbox(tenantId: string, mailbox: MailboxPollRow): Promis
     try {
       const exists = typeof client.mailbox === 'object' && client.mailbox ? client.mailbox.exists : 0;
       if (!exists) {
-        await withTenantContext(tenantId, async (dbClient) => {
-          await dbClient.query(
-            `UPDATE mailboxes SET last_polled_at = now() WHERE id = $1`,
-            [mailbox.id],
-          );
-        });
+        await markPolled(tenantId, mailbox.id);
         return { fetched: 0, errors: 0 };
       }
 
@@ -164,36 +221,18 @@ async function pollOneMailbox(tenantId: string, mailbox: MailboxPollRow): Promis
         : 1;
       const safeUidNext = Number.isFinite(uidNext) && uidNext > 0 ? uidNext : 1;
 
-      // First poll: baseline at uidNext-1 so we do not ingest historical mail.
       if (maxUid <= 0) {
         const baseline = safeUidNext > 1 ? safeUidNext - 1 : 0;
-        await withTenantContext(tenantId, async (dbClient) => {
-          await dbClient.query(
-            `UPDATE mailboxes SET last_polled_at = now(), last_uid = $2 WHERE id = $1`,
-            [mailbox.id, baseline > 0 ? baseline : null],
-          );
-        });
+        await markPolled(tenantId, mailbox.id, { lastUid: baseline > 0 ? baseline : null });
         return { fetched: 0, errors: 0 };
       }
 
       const sinceUid = maxUid + 1;
-      // Nothing new yet — avoid FETCH N:* which some servers reject as an invalid set.
       if (sinceUid >= safeUidNext) {
-        await withTenantContext(tenantId, async (dbClient) => {
-          await dbClient.query(
-            `UPDATE mailboxes SET last_polled_at = now() WHERE id = $1`,
-            [mailbox.id],
-          );
-        });
+        await markPolled(tenantId, mailbox.id);
         return { fetched: 0, errors: 0 };
       }
 
-      // Third arg { uid: true } makes the range a UID set. Putting uid in the query
-      // only requests the UID field and still FETCHes by sequence number — which
-      // fails with "Invalid messageset" when N exceeds the message count.
-      // Track whether any earlier UID failed in this poll cycle. We only advance
-      // the persisted high-water mark (`maxUid`) through a contiguous prefix of
-      // successfully ingested UIDs so a transient failure is retried rather than lost.
       let encounteredError = false;
       for await (const msg of client.fetch(`${sinceUid}:*`, {
         source: true,
@@ -218,11 +257,17 @@ async function pollOneMailbox(tenantId: string, mailbox: MailboxPollRow): Promis
             in_reply_to: parsed.inReplyTo
               ? (Array.isArray(parsed.inReplyTo) ? parsed.inReplyTo[0] : parsed.inReplyTo)
               : null,
+            references: referencesFromParsed(parsed),
             from_address: fromAddress,
             to_addresses: toAddresses,
             subject: parsed.subject || msg.envelope?.subject || '(no subject)',
             body_text: typeof parsed.text === 'string' ? parsed.text : null,
             body_html: typeof parsed.html === 'string' ? parsed.html : null,
+            headers: {
+              auto_submitted: headerValue(parsed.headers, 'auto-submitted'),
+              precedence: headerValue(parsed.headers, 'precedence'),
+              x_autoreply: headerValue(parsed.headers, 'x-autoreply') || headerValue(parsed.headers, 'x-auto-reply'),
+            },
           });
           fetched += 1;
           if (!encounteredError && uid > maxUid) maxUid = uid;
@@ -243,16 +288,68 @@ async function pollOneMailbox(tenantId: string, mailbox: MailboxPollRow): Promis
     }
   }
 
-  await withTenantContext(tenantId, async (dbClient) => {
-    await dbClient.query(
-      `UPDATE mailboxes
-       SET last_polled_at = now(), last_uid = $2
-       WHERE id = $1`,
-      [mailbox.id, maxUid > 0 ? maxUid : mailbox.last_uid],
-    );
+  await markPolled(tenantId, mailbox.id, { lastUid: maxUid > 0 ? maxUid : mailbox.last_uid as number | null });
+  return { fetched, errors };
+}
+
+async function pollGraphMailbox(tenantId: string, mailbox: MailboxPollRow): Promise<{ fetched: number; errors: number }> {
+  const cfg = parseMailboxConfig(mailbox.config);
+  const folder = String(cfg.mailbox || cfg.folder || 'INBOX');
+  const secret = await resolveMailboxSecret(tenantId, mailbox.credential_slug);
+  const parsed = parseMailboxOAuthCredential(secret, cfg, mailbox.address, 'graph');
+  const token = await fetchMailboxAccessToken(parsed);
+
+  if (!mailbox.poll_cursor) {
+    await markPolled(tenantId, mailbox.id, { pollCursor: new Date().toISOString() });
+    return { fetched: 0, errors: 0 };
+  }
+
+  const messages = await listGraphMessagesSince({
+    accessToken: token.accessToken,
+    address: mailbox.address,
+    folder,
+    sinceIso: mailbox.poll_cursor,
   });
 
+  let fetched = 0;
+  let errors = 0;
+  let cursor = mailbox.poll_cursor;
+  for (const msg of messages) {
+    throwIfActivityCancelled();
+    try {
+      await postInboundMessage(tenantId, mailbox.id, {
+        message_id: msg.message_id || msg.id,
+        in_reply_to: msg.in_reply_to,
+        references: msg.references,
+        from_address: msg.from_address,
+        to_addresses: msg.to_addresses,
+        subject: msg.subject,
+        body_text: msg.body_text,
+        body_html: msg.body_html,
+        headers: msg.headers,
+      });
+      fetched += 1;
+      const next = new Date(msg.receivedDateTime);
+      if (!Number.isNaN(next.getTime())) {
+        cursor = new Date(next.getTime() + 1).toISOString();
+      }
+    } catch (err) {
+      errors += 1;
+      console.warn(`[inbound-email] failed Graph message mailbox=${mailbox.id} (will retry on next poll):`, err);
+      break;
+    }
+  }
+
+  await markPolled(tenantId, mailbox.id, { pollCursor: cursor });
   return { fetched, errors };
+}
+
+async function pollOneMailbox(tenantId: string, mailbox: MailboxPollRow): Promise<{ fetched: number; errors: number }> {
+  if (mailbox.protocol === 'graph') return pollGraphMailbox(tenantId, mailbox);
+  if (mailbox.protocol && mailbox.protocol !== 'imap') {
+    throw new Error(`Unsupported mailbox protocol "${mailbox.protocol}"`);
+  }
+  return pollImapMailbox(tenantId, mailbox);
 }
 
 export async function pollInboundEmailMailboxes(): Promise<{
@@ -275,7 +372,7 @@ export async function pollInboundEmailMailboxes(): Promise<{
     const due = await withTenantContext(tenant.id, async (client) => {
       const r = await client.query<MailboxPollRow>(
         `SELECT id, address, credential_slug, protocol, config,
-                poll_interval_seconds, last_polled_at, last_uid
+                poll_interval_seconds, last_polled_at, last_uid, poll_cursor
          FROM mailboxes
          WHERE is_active = true
            AND (

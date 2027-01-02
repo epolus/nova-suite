@@ -2,9 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractIncidentNumber,
+  extractRequestNumber,
+  isAutomatedInboundMail,
   isIncidentOpen,
+  isRequestOpen,
   isSafeRegexPattern,
+  parseReferenceIds,
   ruleMatches,
+  stripQuotedReply,
   type InboundEmailRuleMatchInput,
   type InboundMessageMatchInput,
 } from './inbound-email-match';
@@ -33,6 +38,26 @@ describe('inbound email helpers', () => {
   it('extracts incident numbers case-insensitively', () => {
     expect(extractIncidentNumber('Please update inc0000123')).toBe('INC0000123');
     expect(extractIncidentNumber('no ticket here')).toBeNull();
+  });
+
+  it('extracts request numbers and strips quoted replies', () => {
+    expect(extractRequestNumber('Re: REQ0001014 laptop')).toBe('REQ0001014');
+    expect(stripQuotedReply('Thanks\n\nOn Monday Alice wrote:\n> old text')).toBe('Thanks');
+    expect(parseReferenceIds('<a@x>', '<b@x> <a@x>')).toEqual(['<a@x>', '<b@x>']);
+  });
+
+  it('treats open requests as updatable and ignores automated mail', () => {
+    expect(isRequestOpen('in_progress')).toBe(true);
+    expect(isRequestOpen('fulfilled')).toBe(false);
+    expect(isAutomatedInboundMail({
+      from_address: 'mailer-daemon@example.com',
+      subject: 'Undeliverable',
+    })).toBe(true);
+    expect(isAutomatedInboundMail({
+      from_address: 'alice@example.com',
+      subject: 'Hello',
+      headers: { auto_submitted: 'auto-replied' },
+    })).toBe(true);
   });
 
   it('treats only open statuses as updatable', () => {

@@ -10,10 +10,15 @@ import {
   ingestAndProcessInboundEmail,
 } from '../../domain/inbound-email';
 import {
-  parseImapAuth,
   parseMailboxConfig,
   probeImapLogin,
+  resolveImapAuth,
 } from '../../domain/inbound-email-imap';
+import {
+  fetchMailboxAccessToken,
+  parseMailboxOAuthCredential,
+  probeGraphMailbox,
+} from '@nova-suite/shared/node';
 import { db } from '../../data/db';
 import { config } from '../../config';
 import { requireAutomationSharedKey } from '../../middleware/automation-key';
@@ -28,25 +33,26 @@ function scheduleInboundEmailPollReconcile(): void {
 
 const EMAIL_MESSAGE_COLUMNS = `
   em.id, em.mailbox_id, em.message_id, em.from_address, em.to_addresses, em.subject,
-  em.processing_status, em.processing_notes, em.incident_id, em.matched_rule_id,
+  em.processing_status, em.processing_notes, em.incident_id, em.request_id, em.matched_rule_id,
   em.processed_at, em.created_at,
   mb.name AS mailbox_name,
   r.name AS matched_rule_name,
   r.action AS matched_rule_action,
-  i.number AS incident_number
+  i.number AS incident_number,
+  req.number AS request_number
 `;
 
 const MAILBOX_COLUMNS = `
   id, name, address, credential_slug, protocol, config,
-  assignment_group_id, default_service_id, poll_interval_seconds,
-  last_polled_at, last_uid, is_active, created_at, updated_at
+  assignment_group_id, default_service_id, default_service_item_id, poll_interval_seconds,
+  last_polled_at, last_uid, poll_cursor, is_active, created_at, updated_at
 `;
 
 const RULE_COLUMNS = `
   id, mailbox_id, name, sort_order, is_active, stop_on_match,
   match_from_contains, match_from_regex, match_subject_contains, match_subject_regex,
   match_body_contains, match_has_ticket_ref, match_in_reply_to_known,
-  action, require_open_incident, journal_entry_type, created_at, updated_at
+  action, service_item_id, require_open_incident, journal_entry_type, created_at, updated_at
 `;
 
 function blankToNull(v: unknown): string | null {
@@ -81,6 +87,12 @@ function parseJournalEntryType(raw: unknown): 'comment' | 'work_note' {
     throw new AppError(400, 'journal_entry_type must be comment or work_note');
   }
   return v;
+}
+
+function parseProtocol(raw: unknown, fallback: 'imap' | 'graph' = 'imap'): 'imap' | 'graph' {
+  const protocol = String(raw || fallback).trim().toLowerCase();
+  if (protocol === 'imap' || protocol === 'graph') return protocol;
+  throw new AppError(400, 'protocol must be imap or graph');
 }
 
 function parseConfig(raw: unknown): Record<string, unknown> {
@@ -129,21 +141,29 @@ mailboxesRouter.post('/', async (req: Request, res: Response, next: NextFunction
     if (!address || !address.includes('@')) throw new AppError(400, 'address must be a valid email');
     if (!credentialSlug) throw new AppError(400, 'credential_slug is required');
     const configJson = parseConfig(req.body?.config);
+    const protocol = parseProtocol(req.body?.protocol);
+    if (protocol === 'imap') {
+      const host = String(configJson.host || configJson.imap_host || '').trim();
+      if (!host) throw new AppError(400, 'IMAP mailbox config.host is required');
+    }
     const row = await client.query(
       `INSERT INTO mailboxes (
          tenant_id, name, address, credential_slug, protocol, config,
-         assignment_group_id, default_service_id, poll_interval_seconds, is_active
+         assignment_group_id, default_service_id, default_service_item_id,
+         poll_interval_seconds, is_active
        ) VALUES (
-         current_tenant_id(), $1, $2, $3, 'imap', $4::jsonb,
-         $5, $6, $7, $8
+         current_tenant_id(), $1, $2, $3, $4, $5::jsonb,
+         $6, $7, $8, $9, $10
        ) RETURNING ${MAILBOX_COLUMNS}`,
       [
         name,
         address,
         credentialSlug,
+        protocol,
         JSON.stringify(configJson),
         blankToNull(req.body?.assignment_group_id),
         blankToNull(req.body?.default_service_id),
+        blankToNull(req.body?.default_service_item_id),
         parsePollInterval(req.body?.poll_interval_seconds),
         req.body?.is_active !== false,
       ],
@@ -159,6 +179,8 @@ mailboxesRouter.patch('/:id', async (req: Request, res: Response, next: NextFunc
   try {
     const client = getRequestClient(req);
     const id = String(req.params.id);
+    const existing = await getMailbox(client, id);
+    if (!existing) throw new AppError(404, 'Mailbox not found');
     const sets: string[] = [];
     const vals: unknown[] = [];
     let i = 1;
@@ -181,6 +203,15 @@ mailboxesRouter.patch('/:id', async (req: Request, res: Response, next: NextFunc
       sets.push(`credential_slug = $${i++}`);
       vals.push(slug);
     }
+    if (req.body?.protocol !== undefined) {
+      const protocol = parseProtocol(req.body.protocol);
+      sets.push(`protocol = $${i++}`);
+      vals.push(protocol);
+      if (protocol !== existing.protocol) {
+        sets.push('last_uid = NULL');
+        sets.push('poll_cursor = NULL');
+      }
+    }
     if (req.body?.config !== undefined) {
       sets.push(`config = $${i++}::jsonb`);
       vals.push(JSON.stringify(parseConfig(req.body.config)));
@@ -192,6 +223,10 @@ mailboxesRouter.patch('/:id', async (req: Request, res: Response, next: NextFunc
     if (req.body?.default_service_id !== undefined) {
       sets.push(`default_service_id = $${i++}`);
       vals.push(blankToNull(req.body.default_service_id));
+    }
+    if (req.body?.default_service_item_id !== undefined) {
+      sets.push(`default_service_item_id = $${i++}`);
+      vals.push(blankToNull(req.body.default_service_item_id));
     }
     if (req.body?.poll_interval_seconds !== undefined) {
       sets.push(`poll_interval_seconds = $${i++}`);
@@ -251,6 +286,7 @@ mailboxesRouter.get('/messages', async (req: Request, res: Response, next: NextF
        JOIN mailboxes mb ON mb.id = em.mailbox_id
        LEFT JOIN inbound_email_rules r ON r.id = em.matched_rule_id
        LEFT JOIN incidents i ON i.id = em.incident_id
+       LEFT JOIN requests req ON req.id = em.request_id
        WHERE ($1::uuid IS NULL OR em.mailbox_id = $1)
        ORDER BY em.created_at DESC
        LIMIT $2`,
@@ -275,6 +311,7 @@ mailboxesRouter.get('/:id/messages', async (req: Request, res: Response, next: N
        JOIN mailboxes mb ON mb.id = em.mailbox_id
        LEFT JOIN inbound_email_rules r ON r.id = em.matched_rule_id
        LEFT JOIN incidents i ON i.id = em.incident_id
+       LEFT JOIN requests req ON req.id = em.request_id
        WHERE em.mailbox_id = $1
        ORDER BY em.created_at DESC
        LIMIT $2`,
@@ -296,10 +333,6 @@ mailboxesRouter.post('/:id/test-login', async (req: Request, res: Response, next
       throw new AppError(503, 'CREDENTIALS_MASTER_KEY is not set or too short on the API server');
     }
     const cfg = parseMailboxConfig(mailbox.config);
-    const host = String(cfg.host || cfg.imap_host || '').trim();
-    if (!host) throw new AppError(400, 'Mailbox config.host is required');
-    const port = Number(cfg.port || cfg.imap_port || 993);
-    const secure = cfg.secure !== false && cfg.tls !== false;
     const folder = String(cfg.mailbox || cfg.folder || 'INBOX');
     const secrets = await loadCredentialSecretsBySlugs(
       client,
@@ -309,7 +342,22 @@ mailboxesRouter.post('/:id/test-login', async (req: Request, res: Response, next
     );
     const secret = secrets[mailbox.credential_slug];
     if (!secret) throw new AppError(400, `Credential slug "${mailbox.credential_slug}" not found`);
-    const auth = parseImapAuth(secret, cfg);
+    if (mailbox.protocol === 'graph') {
+      const parsed = parseMailboxOAuthCredential(secret, cfg, mailbox.address, 'graph');
+      const token = await fetchMailboxAccessToken(parsed);
+      const probe = await probeGraphMailbox({
+        accessToken: token.accessToken,
+        address: mailbox.address,
+        folder,
+      });
+      res.json(probe);
+      return;
+    }
+    const host = String(cfg.host || cfg.imap_host || '').trim();
+    if (!host) throw new AppError(400, 'Mailbox config.host is required');
+    const port = Number(cfg.port || cfg.imap_port || 993);
+    const secure = cfg.secure !== false && cfg.tls !== false;
+    const auth = await resolveImapAuth(secret, cfg, mailbox.address);
     const probe = await probeImapLogin({
       host,
       port: Number.isFinite(port) ? port : 993,
@@ -336,11 +384,13 @@ mailboxesRouter.post('/:id/ingest', async (req: Request, res: Response, next: Ne
       mailbox_id: mailbox.id,
       message_id: blankToNull(req.body?.message_id),
       in_reply_to: blankToNull(req.body?.in_reply_to),
+      references: Array.isArray(req.body?.references) ? req.body.references : blankToNull(req.body?.references),
       from_address: fromAddress,
       to_addresses: String(req.body?.to_addresses || mailbox.address),
       subject: subject || '(no subject)',
       body_text: blankToNull(req.body?.body_text),
       body_html: blankToNull(req.body?.body_html),
+      headers: req.body?.headers && typeof req.body.headers === 'object' ? req.body.headers : null,
     });
     res.status(202).json(result);
   } catch (err) {
@@ -390,12 +440,12 @@ rulesRouter.post('/', async (req: Request, res: Response, next: NextFunction) =>
          tenant_id, mailbox_id, name, sort_order, is_active, stop_on_match,
          match_from_contains, match_from_regex, match_subject_contains, match_subject_regex,
          match_body_contains, match_has_ticket_ref, match_in_reply_to_known,
-         action, require_open_incident, journal_entry_type
+         action, service_item_id, require_open_incident, journal_entry_type
        ) VALUES (
          current_tenant_id(), $1, $2, $3, $4, $5,
          $6, $7, $8, $9,
          $10, $11, $12,
-         $13, $14, $15
+         $13, $14, $15, $16
        ) RETURNING ${RULE_COLUMNS}`,
       [
         mailboxId,
@@ -411,6 +461,7 @@ rulesRouter.post('/', async (req: Request, res: Response, next: NextFunction) =>
         Boolean(req.body?.match_has_ticket_ref),
         Boolean(req.body?.match_in_reply_to_known),
         action,
+        blankToNull(req.body?.service_item_id),
         req.body?.require_open_incident !== false,
         parseJournalEntryType(req.body?.journal_entry_type),
       ],
@@ -480,6 +531,10 @@ rulesRouter.patch('/:id', async (req: Request, res: Response, next: NextFunction
       sets.push(`action = $${i++}`);
       vals.push(parseAction(req.body.action));
     }
+    if (req.body?.service_item_id !== undefined) {
+      sets.push(`service_item_id = $${i++}`);
+      vals.push(blankToNull(req.body.service_item_id));
+    }
     if (req.body?.require_open_incident !== undefined) {
       sets.push(`require_open_incident = $${i++}`);
       vals.push(Boolean(req.body.require_open_incident));
@@ -547,11 +602,13 @@ internalRouter.post('/inbound-email', requireAutomationSharedKey, async (req: Re
           mailbox_id: mailbox.id,
           message_id: blankToNull(msg.message_id),
           in_reply_to: blankToNull(msg.in_reply_to),
+          references: Array.isArray(msg.references) ? msg.references : blankToNull(msg.references),
           from_address: fromAddress,
           to_addresses: String(msg.to_addresses || mailbox.address),
           subject: String(msg.subject || '(no subject)'),
           body_text: blankToNull(msg.body_text),
           body_html: blankToNull(msg.body_html),
+          headers: msg.headers && typeof msg.headers === 'object' ? msg.headers : null,
         });
       },
     );

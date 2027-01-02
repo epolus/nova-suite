@@ -1357,7 +1357,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.65', 'query_performance'),
   ('v00.01.66', 'cmdb_service_mapping'),
   ('v00.01.67', 'managed_cloud_definer'),
-  ('v00.01.68', 'ldap_mfa');
+  ('v00.01.68', 'ldap_mfa'),
+  ('v00.01.69', 'email_channel');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -1648,14 +1649,16 @@ CREATE TABLE mailboxes (
   address                 text NOT NULL,
   credential_slug         text NOT NULL,
   protocol                text NOT NULL DEFAULT 'imap'
-                          CHECK (protocol IN ('imap')),
+                          CHECK (protocol IN ('imap', 'graph')),
   config                  jsonb NOT NULL DEFAULT '{}'::jsonb,
   assignment_group_id     uuid REFERENCES assignment_groups(id) ON DELETE SET NULL,
   default_service_id      uuid REFERENCES services(id) ON DELETE SET NULL,
+  default_service_item_id uuid REFERENCES service_items(id) ON DELETE SET NULL,
   poll_interval_seconds   integer NOT NULL DEFAULT 60
                           CHECK (poll_interval_seconds BETWEEN 30 AND 86400),
   last_polled_at          timestamptz,
   last_uid                bigint,
+  poll_cursor             text,
   is_active               boolean NOT NULL DEFAULT true,
   created_at              timestamptz NOT NULL DEFAULT now(),
   updated_at              timestamptz NOT NULL DEFAULT now(),
@@ -1682,7 +1685,12 @@ CREATE TABLE inbound_email_rules (
   match_has_ticket_ref      boolean NOT NULL DEFAULT false,
   match_in_reply_to_known   boolean NOT NULL DEFAULT false,
   action                    text NOT NULL
-                            CHECK (action IN ('create_incident', 'update_incident', 'ignore')),
+                            CHECK (action IN (
+                              'create_incident', 'update_incident',
+                              'create_request', 'update_request',
+                              'ignore'
+                            )),
+  service_item_id           uuid REFERENCES service_items(id) ON DELETE SET NULL,
   require_open_incident     boolean NOT NULL DEFAULT true,
   journal_entry_type        text NOT NULL DEFAULT 'comment'
                             CHECK (journal_entry_type IN ('comment', 'work_note')),
@@ -1709,6 +1717,8 @@ CREATE TABLE email_messages (
   body_text           text,
   body_html           text,
   incident_id         uuid REFERENCES incidents(id) ON DELETE SET NULL,
+  request_id          uuid REFERENCES requests(id) ON DELETE SET NULL,
+  references_header   text,
   processing_status   text NOT NULL DEFAULT 'received'
                       CHECK (processing_status IN (
                         'received', 'matched', 'created', 'updated',
@@ -1727,6 +1737,9 @@ CREATE INDEX idx_email_messages_mailbox
 CREATE INDEX idx_email_messages_incident
   ON email_messages(tenant_id, incident_id)
   WHERE incident_id IS NOT NULL;
+CREATE INDEX idx_email_messages_request
+  ON email_messages(tenant_id, request_id)
+  WHERE request_id IS NOT NULL;
 CREATE INDEX idx_email_messages_in_reply_to
   ON email_messages(tenant_id, in_reply_to)
   WHERE in_reply_to IS NOT NULL;

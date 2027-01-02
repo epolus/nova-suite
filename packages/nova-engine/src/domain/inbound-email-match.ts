@@ -1,7 +1,13 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 export const INCIDENT_NUMBER_RE = /\bINC\d{7}\b/i;
+export const REQUEST_NUMBER_RE = /\bREQ\d{7}\b/i;
 
-export type InboundEmailAction = 'create_incident' | 'update_incident' | 'ignore';
+export type InboundEmailAction =
+  | 'create_incident'
+  | 'update_incident'
+  | 'create_request'
+  | 'update_request'
+  | 'ignore';
 
 export type InboundEmailRuleMatchInput = {
   match_from_contains: string | null;
@@ -20,7 +26,9 @@ export type InboundMessageMatchInput = {
   body_html: string | null;
 };
 
-const OPEN_STATUSES = new Set(['new', 'assigned', 'in_progress', 'pending']);
+const OPEN_INCIDENT_STATUSES = new Set(['new', 'assigned', 'in_progress', 'pending']);
+const OPEN_REQUEST_STATUSES = new Set(['submitted', 'pending_approval', 'approved', 'in_progress']);
+const CLOSED_REQUEST_STATUSES = new Set(['fulfilled', 'cancelled', 'rejected']);
 
 const MAX_REGEX_PATTERN_LENGTH = 256;
 const MAX_REGEX_INPUT_LENGTH = 4096;
@@ -56,8 +64,70 @@ export function extractIncidentNumber(text: string): string | null {
   return m ? m[0].toUpperCase() : null;
 }
 
+export function extractRequestNumber(text: string): string | null {
+  const m = text.match(REQUEST_NUMBER_RE);
+  return m ? m[0].toUpperCase() : null;
+}
+
 export function isIncidentOpen(status: string): boolean {
-  return OPEN_STATUSES.has(status);
+  return OPEN_INCIDENT_STATUSES.has(status);
+}
+
+export function isRequestOpen(status: string): boolean {
+  return OPEN_REQUEST_STATUSES.has(status);
+}
+
+export function isRequestClosed(status: string): boolean {
+  return CLOSED_REQUEST_STATUSES.has(status);
+}
+
+export function parseReferenceIds(...parts: Array<string | string[] | null | undefined>): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const part of parts) {
+    const values = Array.isArray(part) ? part : part ? [part] : [];
+    for (const value of values) {
+      for (const token of String(value).split(/\s+/)) {
+        const id = token.trim();
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        out.push(id);
+      }
+    }
+  }
+  return out;
+}
+
+const QUOTE_BREAK_RE = /^(On .+ wrote:|-----Original Message-----|_{5,}|From:\s.+|Gesendet:|Von:\s.+|De\s*:\s.+|Da:\s.+)$/i;
+
+export function stripQuotedReply(text: string | null | undefined): string {
+  if (!text) return '';
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const kept: string[] = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('>')) continue;
+    if (QUOTE_BREAK_RE.test(trimmed) && kept.some((item) => item.trim())) break;
+    kept.push(line);
+  }
+  return kept.join('\n').trim();
+}
+
+export function isAutomatedInboundMail(input: {
+  from_address: string;
+  subject: string;
+  headers?: Record<string, string> | null;
+}): boolean {
+  const from = input.from_address.toLowerCase();
+  if (/\b(mailer-daemon|postmaster)@/.test(from) || from.includes('mailer-daemon')) return true;
+  const headers = input.headers || {};
+  const autoSubmitted = String(headers.auto_submitted || headers['auto-submitted'] || '').trim().toLowerCase();
+  if (autoSubmitted && autoSubmitted !== 'no') return true;
+  const precedence = String(headers.precedence || '').trim().toLowerCase();
+  if (precedence === 'bulk' || precedence === 'junk' || precedence === 'list') return true;
+  const autoReply = String(headers.x_autoreply || headers['x-autoreply'] || headers['x-auto-reply'] || '').trim().toLowerCase();
+  if (autoReply && autoReply !== 'no' && autoReply !== 'false') return true;
+  return false;
 }
 
 export function ruleMatches(

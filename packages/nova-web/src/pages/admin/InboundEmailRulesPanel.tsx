@@ -8,6 +8,7 @@ import {
   type InboundEmailRule,
   type InboundJournalEntryType,
   type MailboxItem,
+  type ServiceItem,
 } from '@/api/client';
 import Card from '@/components/Card';
 import Badge from '@/components/Badge';
@@ -22,10 +23,11 @@ import {
 type Props = {
   rules: InboundEmailRule[];
   mailboxes: MailboxItem[];
+  catalogItems: ServiceItem[];
   onError: (message: string) => void;
 };
 
-export default function InboundEmailRulesPanel({ rules, mailboxes, onError }: Props) {
+export default function InboundEmailRulesPanel({ rules, mailboxes, catalogItems, onError }: Props) {
   const t = useTranslations('pages.admin.inboundEmail');
   const tActions = useTranslations('common.actions');
   const queryClient = useQueryClient();
@@ -64,6 +66,7 @@ export default function InboundEmailRulesPanel({ rules, mailboxes, onError }: Pr
       match_has_ticket_ref: form.match_has_ticket_ref,
       match_in_reply_to_known: form.match_in_reply_to_known,
       action: form.action,
+      service_item_id: form.action === 'create_request' ? (form.service_item_id || null) : null,
       require_open_incident: form.require_open_incident,
       journal_entry_type: form.journal_entry_type,
     };
@@ -149,9 +152,26 @@ export default function InboundEmailRulesPanel({ rules, mailboxes, onError }: Pr
               >
                 <option value="update_incident">{t('actionUpdate')}</option>
                 <option value="create_incident">{t('actionCreate')}</option>
+                <option value="update_request">{t('actionUpdateRequest')}</option>
+                <option value="create_request">{t('actionCreateRequest')}</option>
                 <option value="ignore">{t('actionIgnore')}</option>
               </select>
             </label>
+            {form.action === 'create_request' && (
+              <label className="block text-sm">
+                <span className="font-medium text-gray-700">{t('catalogItem')}</span>
+                <select
+                  value={form.service_item_id}
+                  onChange={(e) => setForm({ ...form, service_item_id: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                >
+                  <option value="">{t('useMailboxCatalogItem')}</option>
+                  {catalogItems.map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="block text-sm">
               <span className="font-medium text-gray-700">{t('matchFrom')}</span>
               <input
@@ -263,7 +283,7 @@ export default function InboundEmailRulesPanel({ rules, mailboxes, onError }: Pr
                 <p className="text-xs text-gray-500 mt-1">
                   {mailboxName(item.mailbox_id)}
                   {item.match_has_ticket_ref && ` · ${t('matchTicketRef')}`}
-                  {item.require_open_incident && item.action === 'update_incident' && ` · ${t('requireOpen')}`}
+                  {item.require_open_incident && (item.action === 'update_incident' || item.action === 'update_request') && ` · ${t('requireOpen')}`}
                 </p>
               </button>
               <div className="flex flex-col items-end gap-2 shrink-0">

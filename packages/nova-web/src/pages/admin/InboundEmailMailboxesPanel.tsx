@@ -6,6 +6,7 @@ import {
   inboundEmail as inboundEmailApi,
   type AssignmentGroupItem,
   type MailboxItem,
+  type ServiceItem,
 } from '@/api/client';
 import Card from '@/components/Card';
 import Badge from '@/components/Badge';
@@ -13,6 +14,7 @@ import { formatDateTime } from '@/utils/dateTime';
 import {
   emptyMailbox,
   INBOUND_EMAIL_QUERY_KEY,
+  mailboxConfigFromForm,
   mailboxToForm,
   type MailboxForm,
 } from './inboundEmailForms';
@@ -20,10 +22,11 @@ import {
 type Props = {
   mailboxes: MailboxItem[];
   groups: AssignmentGroupItem[];
+  catalogItems: ServiceItem[];
   onError: (message: string) => void;
 };
 
-export default function InboundEmailMailboxesPanel({ mailboxes, groups, onError }: Props) {
+export default function InboundEmailMailboxesPanel({ mailboxes, groups, catalogItems, onError }: Props) {
   const t = useTranslations('pages.admin.inboundEmail');
   const tActions = useTranslations('common.actions');
   const queryClient = useQueryClient();
@@ -58,25 +61,21 @@ export default function InboundEmailMailboxesPanel({ mailboxes, groups, onError 
 
   const submit = async () => {
     if (!form.name.trim() || !form.address.trim() || !form.credential_slug.trim()) return;
-    if (!form.host.trim()) {
+    if (form.protocol === 'imap' && !form.host.trim()) {
       onError(t('hostRequired'));
       return;
     }
     setSaving(true);
     onError('');
-    const port = Number.parseInt(form.port, 10);
     const poll = Number.parseInt(form.poll_interval_seconds, 10);
     const payload = {
       name: form.name.trim(),
       address: form.address.trim(),
       credential_slug: form.credential_slug.trim(),
-      config: {
-        host: form.host.trim(),
-        port: Number.isFinite(port) ? port : 993,
-        secure: true,
-        mailbox: form.folder.trim() || 'INBOX',
-      },
+      protocol: form.protocol,
+      config: mailboxConfigFromForm(form),
       assignment_group_id: form.assignment_group_id || null,
+      default_service_item_id: form.default_service_item_id || null,
       poll_interval_seconds: Number.isFinite(poll) ? poll : 60,
       is_active: form.is_active,
     };
@@ -134,14 +133,47 @@ export default function InboundEmailMailboxesPanel({ mailboxes, groups, onError 
               />
             </label>
             <label className="block text-sm">
+              <span className="font-medium text-gray-700">{t('protocol')}</span>
+              <select
+                value={form.protocol}
+                onChange={(e) => {
+                  const protocol = e.target.value === 'graph' ? 'graph' : 'imap';
+                  setForm({
+                    ...form,
+                    protocol,
+                    auth_mode: protocol === 'graph' ? 'oauth2' : form.auth_mode,
+                  });
+                }}
+                className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+              >
+                <option value="imap">{t('protocolImap')}</option>
+                <option value="graph">{t('protocolGraph')}</option>
+              </select>
+            </label>
+            {form.protocol === 'imap' && (
+              <label className="block text-sm">
+                <span className="font-medium text-gray-700">{t('authMode')}</span>
+                <select
+                  value={form.auth_mode}
+                  onChange={(e) => setForm({ ...form, auth_mode: e.target.value === 'oauth2' ? 'oauth2' : 'password' })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                >
+                  <option value="password">{t('authPassword')}</option>
+                  <option value="oauth2">{t('authOauth')}</option>
+                </select>
+              </label>
+            )}
+            <label className="block text-sm">
               <span className="font-medium text-gray-700">{t('credentialSlug')}</span>
               <input
                 value={form.credential_slug}
                 onChange={(e) => setForm({ ...form, credential_slug: e.target.value })}
-                placeholder="imap-support"
+                placeholder={form.protocol === 'graph' || form.auth_mode === 'oauth2' ? 'graph-support' : 'imap-support'}
                 className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
               />
-              <span className="mt-1 block text-xs text-gray-500">{t('credentialHint')}</span>
+              <span className="mt-1 block text-xs text-gray-500">
+                {form.protocol === 'graph' || form.auth_mode === 'oauth2' ? t('oauthCredentialHint') : t('credentialHint')}
+              </span>
             </label>
             <label className="block text-sm">
               <span className="font-medium text-gray-700">{t('assignmentGroup')}</span>
@@ -157,22 +189,52 @@ export default function InboundEmailMailboxesPanel({ mailboxes, groups, onError 
               </select>
             </label>
             <label className="block text-sm">
-              <span className="font-medium text-gray-700">{t('imapHost')}</span>
-              <input
-                value={form.host}
-                onChange={(e) => setForm({ ...form, host: e.target.value })}
-                placeholder="imap.example.com"
+              <span className="font-medium text-gray-700">{t('defaultCatalogItem')}</span>
+              <select
+                value={form.default_service_item_id}
+                onChange={(e) => setForm({ ...form, default_service_item_id: e.target.value })}
                 className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-              />
+              >
+                <option value="">{t('defaultCreateIncident')}</option>
+                {catalogItems.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-gray-500">{t('defaultCatalogItemHint')}</span>
             </label>
-            <label className="block text-sm">
-              <span className="font-medium text-gray-700">{t('imapPort')}</span>
-              <input
-                value={form.port}
-                onChange={(e) => setForm({ ...form, port: e.target.value })}
-                className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-              />
-            </label>
+            {form.protocol === 'imap' && (
+              <>
+                <label className="block text-sm">
+                  <span className="font-medium text-gray-700">{t('imapHost')}</span>
+                  <input
+                    value={form.host}
+                    onChange={(e) => setForm({ ...form, host: e.target.value })}
+                    placeholder="imap.example.com"
+                    className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="font-medium text-gray-700">{t('imapPort')}</span>
+                  <input
+                    value={form.port}
+                    onChange={(e) => setForm({ ...form, port: e.target.value })}
+                    className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  />
+                </label>
+              </>
+            )}
+            {(form.protocol === 'graph' || form.auth_mode === 'oauth2') && (
+              <label className="block text-sm">
+                <span className="font-medium text-gray-700">{t('oauthTenantId')}</span>
+                <input
+                  value={form.oauth_tenant_id}
+                  onChange={(e) => setForm({ ...form, oauth_tenant_id: e.target.value })}
+                  placeholder="common"
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                />
+                <span className="mt-1 block text-xs text-gray-500">{t('oauthTenantHint')}</span>
+              </label>
+            )}
             <label className="block text-sm">
               <span className="font-medium text-gray-700">{t('folder')}</span>
               <input
@@ -246,6 +308,7 @@ export default function InboundEmailMailboxesPanel({ mailboxes, groups, onError 
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-semibold text-gray-900">{item.name}</h3>
                   <Badge value={item.address} />
+                  <Badge value={item.protocol === 'graph' ? t('protocolGraph') : t('protocolImap')} />
                   {!item.is_active && <Badge value="inactive" />}
                 </div>
                 <p className="text-xs text-gray-500 mt-1">
