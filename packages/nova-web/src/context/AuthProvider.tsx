@@ -27,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUserState] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pendingMfa, setPendingMfa] = useState<{ token: string; setup: boolean } | null>(null);
 
   const setUser = useCallback((next: User | null | ((prev: User | null) => User | null)) => {
     setUserState((prev) => {
@@ -49,6 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       dropLegacyToken();
       const params = new URLSearchParams(window.location.search);
       const ssoCode = params.get('sso_code');
+      const mfaToken = params.get('mfa_token');
+      const mfaSetupToken = params.get('mfa_setup_token');
       if (ssoCode) {
         try {
           await auth.exchangeSsoCode(ssoCode);
@@ -58,6 +61,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const cleanUrl = window.location.pathname;
           window.history.replaceState({}, '', cleanUrl);
         }
+      } else if (mfaToken || mfaSetupToken) {
+        setPendingMfa({ token: (mfaToken || mfaSetupToken)!, setup: Boolean(mfaSetupToken) });
+        window.history.replaceState({}, '', window.location.pathname);
       }
 
       try {
@@ -97,18 +103,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void bootstrapAuth();
   }, [setUser]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await auth.login(email, password);
+  const applySignedInUser = useCallback((next: User) => {
     queryClient.clear();
-    setUser(res.user);
-    cacheDateTimeFormats(res.user.time_format || '24h', res.user.date_format || 'YYYY-MM-DD');
+    setUser(next);
+    setPendingMfa(null);
+    cacheDateTimeFormats(next.time_format || '24h', next.date_format || 'YYYY-MM-DD');
     void auth.setPreference(DATE_TIME_PREF_SCOPE, {
-      time_format: res.user.time_format || '24h',
-      date_format: res.user.date_format || 'YYYY-MM-DD',
+      time_format: next.time_format || '24h',
+      date_format: next.date_format || 'YYYY-MM-DD',
     }).catch(() => {
       // Non-critical; local cache still works.
     });
   }, [queryClient, setUser]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await auth.login(email, password);
+    if ('mfa_required' in res && res.mfa_required) {
+      setPendingMfa({ token: res.mfa_token, setup: false });
+      return 'mfa' as const;
+    }
+    if ('mfa_setup_required' in res && res.mfa_setup_required) {
+      setPendingMfa({ token: res.mfa_token, setup: true });
+      return 'mfa_setup' as const;
+    }
+    if (!('user' in res) || !res.user) throw new Error('Login failed');
+    applySignedInUser(res.user);
+    return 'ok' as const;
+  }, [applySignedInUser]);
+
+  const beginMfaSetup = useCallback(async (token: string) => auth.setupMfaLogin(token), []);
+
+  const completeMfa = useCallback(async (token: string, code: string, setup = false) => {
+    const res = setup ? await auth.confirmMfaLogin(token, code) : await auth.verifyMfa(token, code);
+    applySignedInUser(res.user);
+    return res.recovery_codes;
+  }, [applySignedInUser]);
 
   const setTimeFormat = useCallback(async (timeFormat: '12h' | '24h') => {
     const res = await auth.updateTimeFormat(timeFormat);
@@ -147,7 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient, setUser]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, setTimeFormat, setDateFormat, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, completeMfa, beginMfaSetup, pendingMfa, setTimeFormat, setDateFormat, logout }}>
       {children}
     </AuthContext.Provider>
   );

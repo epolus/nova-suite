@@ -24,7 +24,7 @@ export const config = {
     database: env('POSTGRES_DB', 'nova'),
     user: env('POSTGRES_APP_USER', 'nova_runtime'),
     password: secret('POSTGRES_APP_PASSWORD', secret('POSTGRES_PASSWORD', 'changeme')),
-    expectedSchemaVersion: env('DB_SCHEMA_VERSION', 'v00.01.67'),
+    expectedSchemaVersion: env('DB_SCHEMA_VERSION', 'v00.01.68'),
     sslCaPath: env('POSTGRES_SSL_CA_PATH', ''),
     minSchemaVersion: env('DB_MIN_SCHEMA_VERSION', 'v00.01.53'),
     sslMode: env('POSTGRES_SSLMODE', 'disable'),

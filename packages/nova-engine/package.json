@@ -27,6 +27,7 @@
     "imapflow": "^2.15.3",
     "jose": "^6.3.1",
     "jsonwebtoken": "^9.0.2",
+    "ldapts": "^9.3.11",
     "multer": "^2.4.0",
     "nodemailer": "^11.4.1",
     "pg": "^8.23.1",

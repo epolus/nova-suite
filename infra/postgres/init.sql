@@ -210,13 +210,23 @@ CREATE TABLE users (
   vip                 boolean NOT NULL DEFAULT false,
   employee_number     text,
   source              text NOT NULL DEFAULT 'manual',
+  ldap_dn             text,
+  mfa_enabled         boolean NOT NULL DEFAULT false,
+  mfa_secret_enc      bytea,
+  mfa_pending_secret_enc bytea,
+  mfa_recovery_hashes text[] NOT NULL DEFAULT '{}',
+  mfa_enrolled_at     timestamptz,
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, email),
   UNIQUE (tenant_id, user_id),
   CONSTRAINT users_failed_login_count_check CHECK (failed_login_count >= 0),
-  CONSTRAINT users_source_check CHECK (source IN ('manual', 'sso', 'import', 'datasource'))
+  CONSTRAINT users_source_check CHECK (source IN ('manual', 'sso', 'import', 'datasource', 'ldap'))
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_ldap_dn
+  ON users (tenant_id, ldap_dn)
+  WHERE ldap_dn IS NOT NULL;
 
 CREATE INDEX idx_users_tenant ON users(tenant_id);
 CREATE INDEX idx_users_email ON users(tenant_id, email);
@@ -326,7 +336,7 @@ CREATE TABLE user_sessions (
   id          uuid PRIMARY KEY,
   tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  auth_method text NOT NULL DEFAULT 'password' CHECK (auth_method IN ('password', 'sso')),
+  auth_method text NOT NULL DEFAULT 'password' CHECK (auth_method IN ('password', 'sso', 'ldap')),
   user_agent  text,
   ip_address  text,
   created_at  timestamptz NOT NULL DEFAULT now(),
@@ -1346,7 +1356,8 @@ INSERT INTO schema_migrations (version, name) VALUES
   ('v00.01.64', 'recurring_holidays'),
   ('v00.01.65', 'query_performance'),
   ('v00.01.66', 'cmdb_service_mapping'),
-  ('v00.01.67', 'managed_cloud_definer');
+  ('v00.01.67', 'managed_cloud_definer'),
+  ('v00.01.68', 'ldap_mfa');
 
 -- ============================================================
 -- TRIGGERS AUTO-UPDATE UPDATED_AT
@@ -5703,7 +5714,7 @@ CREATE INDEX IF NOT EXISTS idx_workflow_start_jobs_dispatch_ready
 
 CREATE TABLE tenant_provider_settings (
   tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  kind        text NOT NULL CHECK (kind IN ('oidc', 'smtp', 'ai')),
+  kind        text NOT NULL CHECK (kind IN ('oidc', 'smtp', 'ai', 'ldap')),
   config      jsonb NOT NULL DEFAULT '{}',
   updated_at  timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, kind)

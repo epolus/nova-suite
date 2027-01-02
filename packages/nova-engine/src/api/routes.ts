@@ -5,6 +5,8 @@
 import { Router } from 'express';
 import authRoutes from './auth/routes';
 import ssoRoutes from './auth/sso';
+import mfaRoutes from './auth/mfa-routes';
+import ldapAdminRoutes from './auth/ldap-admin';
 import adminRoutes from './admin/routes';
 import customFieldRoutes from './custom-fields/routes';
 import recordLinkRoutes from './record-links/routes';
@@ -64,7 +66,9 @@ router.use('/settings', settingsRoutes);
 // SSO must be mounted before /auth: that router now authenticates remaining paths,
 // and /auth is a prefix of /auth/sso.
 router.use('/auth/sso', ssoRoutes);
+router.use('/auth/mfa', mfaRoutes);
 router.use('/auth', authRoutes);
+router.use('/admin/ldap', ldapAdminRoutes);
 router.use('/admin/config-packages', configPackageRoutes);
 router.use('/admin/migrations/servicenow', serviceNowMigrationRoutes);
 router.use('/admin/mailboxes', inboundEmailMailboxesRoutes);

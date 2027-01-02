@@ -441,7 +441,8 @@
       "theming": "Theming",
       "aiSettings": "AI Settings",
       "status": "Status",
-      "incidentOperations": "Incident Operations"
+      "incidentOperations": "Incident Operations",
+      "ldapSettings": "LDAP and MFA"
     }
   },
   "auth": {
@@ -457,7 +458,15 @@
       "invalidCredentials": "Invalid email or password. Please try again.",
       "loginFailed": "Login failed. Please try again.",
       "serviceManagementPlatform": "Service Management Platform",
-      "localDisabledSsoMissing": "Local login is disabled and SSO is not configured."
+      "localDisabledSsoMissing": "Local login is disabled and SSO is not configured.",
+      "mfaTitle": "Authentication code",
+      "mfaSetupTitle": "Set up authenticator",
+      "mfaCode": "Authenticator or recovery code",
+      "verifyMfa": "Verify",
+      "mfaFailed": "Invalid authentication code",
+      "mfaSetupHelp": "Add this secret to your authenticator app, then enter the 6-digit code.",
+      "recoveryCodesHelp": "Store these recovery codes somewhere safe. Each code can be used once.",
+      "continue": "Continue"
     },
     "errors": {
       "loginFailed": "Login failed",
@@ -1817,7 +1826,18 @@
       "emailSignaturePlaceholder": "Best regards,\nYour Name",
       "saveSignature": "Save signature",
       "signatureSaved": "Signature saved",
-      "updateSignatureFailed": "Failed to save signature"
+      "updateSignatureFailed": "Failed to save signature",
+      "mfaTitle": "Multi-factor authentication",
+      "mfaHelp": "Protect sign-in with a time-based authenticator code.",
+      "mfaEnabled": "Authenticator is enabled for this account.",
+      "mfaCode": "Authenticator or recovery code",
+      "mfaPassword": "Current password",
+      "mfaSetup": "Set up authenticator",
+      "mfaEnable": "Enable MFA",
+      "mfaDisable": "Disable MFA",
+      "mfaSetupFailed": "Failed to start MFA setup",
+      "mfaEnableFailed": "Failed to enable MFA",
+      "mfaDisableFailed": "Failed to disable MFA"
     },
     "search": {
       "title": "Search Results",
@@ -4010,6 +4030,32 @@
         "anyCompany": "Any company",
         "anyCi": "Any CI",
         "anyChannel": "Any channel"
+      },
+      "ldapSettings": {
+        "title": "LDAP and MFA",
+        "description": "Connect Active Directory or another LDAP directory, and require authenticator codes at sign-in.",
+        "enabled": "Enable LDAP sign-in",
+        "url": "LDAP URL",
+        "startTls": "Use StartTLS",
+        "bindDn": "Bind DN",
+        "bindPassword": "Bind password",
+        "passwordUnchanged": "Leave blank to keep the stored password",
+        "baseDn": "Base DN",
+        "userFilter": "User filter",
+        "autoProvision": "Create local users on first successful LDAP sign-in",
+        "defaultRole": "Default role for provisioned users",
+        "tlsRejectUnauthorized": "Reject untrusted TLS certificates",
+        "mfaRequired": "Require MFA for every user in this tenant",
+        "privateHostHelp": "Internal directory hosts must be listed in NOVA_PRIVATE_HOST_ALLOWLIST.",
+        "test": "Test connection",
+        "sync": "Sync users",
+        "saved": "Settings saved",
+        "loadFailed": "Failed to load LDAP settings",
+        "saveFailed": "Failed to save LDAP settings",
+        "testOk": "Connected. Directory search returned {count} sample entries.",
+        "testFailed": "LDAP connection test failed",
+        "syncOk": "Found {found} directory users and upserted {upserted}.",
+        "syncFailed": "LDAP user sync failed"
       }
     },
     "majorIncidents": {
@@ -5290,6 +5336,10 @@
         "changeTasks": {
           "title": "Change Tasks",
           "subtitle": "Tasks on your changes"
+        },
+        "adminLdapSettings": {
+          "title": "LDAP and MFA",
+          "subtitle": "Admin · System"
         }
       }
     }

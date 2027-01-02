@@ -168,6 +168,7 @@ export default function AppRoutes() {
           <Route path="system-status" element={<Lazy><Pages.SystemStatusPage /></Lazy>} />
           <Route path="theming" element={<Lazy><Pages.ThemingPage /></Lazy>} />
           <Route path="ai-settings" element={<Lazy><Pages.AiSettingsPage /></Lazy>} />
+          <Route path="ldap" element={<Lazy><Pages.LdapSettingsPage /></Lazy>} />
           <Route path="data-sources/new" element={<Lazy><Pages.DataSourcesPage /></Lazy>} />
           <Route path="data-sources/:id/edit" element={<Lazy><Pages.DataSourcesPage /></Lazy>} />
           <Route path="data-sources/:id" element={<Lazy><Pages.DataSourcesPage /></Lazy>} />

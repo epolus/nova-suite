@@ -4,6 +4,7 @@ export * from './types';
 
 export { settings } from './domains/settings';
 export { auth } from './domains/auth';
+export type { LdapAdminConfig, LoginResult } from './domains/auth';
 export { catalog } from './domains/catalog';
 export { requests } from './domains/requests';
 export { incidents } from './domains/incidents';

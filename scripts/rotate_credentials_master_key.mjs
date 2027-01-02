@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-only
-// Re-encrypt tenant_credentials from OLD_CREDENTIALS_MASTER_KEY to CREDENTIALS_MASTER_KEY.
+// Re-encrypt tenant credentials, data-source secrets, LDAP bind passwords, and TOTP secrets
+// from OLD_CREDENTIALS_MASTER_KEY to CREDENTIALS_MASTER_KEY.
 // Run this before restarting API and worker processes with the new key.
 
 import pg from 'pg';
@@ -51,8 +52,38 @@ try {
     sourceCount = result.rowCount ?? 0;
   }
 
+  const mfa = await client.query(
+    `UPDATE users
+        SET mfa_secret_enc = CASE
+              WHEN mfa_secret_enc IS NULL THEN NULL
+              ELSE pgp_sym_encrypt(pgp_sym_decrypt(mfa_secret_enc, $1)::text, $2::text)
+            END,
+            mfa_pending_secret_enc = CASE
+              WHEN mfa_pending_secret_enc IS NULL THEN NULL
+              ELSE pgp_sym_encrypt(pgp_sym_decrypt(mfa_pending_secret_enc, $1)::text, $2::text)
+            END
+      WHERE mfa_secret_enc IS NOT NULL OR mfa_pending_secret_enc IS NOT NULL`,
+    [oldKey, newKey],
+  );
+
+  const ldap = await client.query(
+    `UPDATE tenant_provider_settings
+        SET config = jsonb_set(
+              config,
+              '{bindPasswordEnc}',
+              to_jsonb(encode(pgp_sym_encrypt(pgp_sym_decrypt(decode(config->>'bindPasswordEnc', 'hex'), $1)::text, $2::text), 'hex'))
+            ),
+            updated_at = now()
+      WHERE kind = 'ldap'
+        AND COALESCE(config->>'bindPasswordEnc', '') <> ''`,
+    [oldKey, newKey],
+  );
+
   await client.query('COMMIT');
-  console.log(`Re-encrypted ${updated.rowCount ?? 0} tenant credential(s) and ${sourceCount} data source secret(s).`);
+  console.log(
+    `Re-encrypted ${updated.rowCount ?? 0} tenant credential(s), ${sourceCount} data source secret(s), `
+    + `${mfa.rowCount ?? 0} MFA secret row(s), and ${ldap.rowCount ?? 0} LDAP bind password(s).`,
+  );
   console.log('Set CREDENTIALS_MASTER_KEY to the new value on nova-engine and nova-worker, then restart both.');
 } catch (err) {
   await client.query('ROLLBACK');

@@ -17,7 +17,7 @@ export const SESSION_COOKIE = 'nova_session';
 const SESSION_COOKIE_PATH = '/api';
 const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type AuthMethod = 'password' | 'sso';
+export type AuthMethod = 'password' | 'sso' | 'ldap';
 
 export type IssuedSession = {
   token: string;

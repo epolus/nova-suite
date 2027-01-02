@@ -259,6 +259,7 @@ export const adminSections: RawAdminSection[] = [
       { to: '/admin/system-status', labelKey: 'admin.status', icon: 'status' },
       { to: '/admin/theming', labelKey: 'admin.theming', icon: 'theme' },
       { to: '/admin/ai-settings', labelKey: 'admin.aiSettings', icon: 'settings_ai' },
+      { to: '/admin/ldap', labelKey: 'admin.ldapSettings', icon: 'settings' },
     ],
   },
 ];

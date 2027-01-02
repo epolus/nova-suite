@@ -23,13 +23,17 @@ const DEFAULT_LOGO_SRC = '/default-logo.svg';
 export default function Login() {
   const tAuth = useTranslations('auth.login');
   const tCommon = useTranslations('common');
-  const { user, login } = useAuth();
+  const { user, login, pendingMfa, completeMfa, beginMfaSetup } = useAuth();
   const { theme } = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const ssoErrorParam = readSsoError(searchParams);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [setupSecret, setSetupSecret] = useState('');
+  const [setupUrl, setSetupUrl] = useState('');
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [error, setError] = useState(() => ssoErrorParam);
   const [seenSsoError, setSeenSsoError] = useState(ssoErrorParam);
   const [loading, setLoading] = useState(false);
@@ -47,19 +51,17 @@ export default function Login() {
     searchParams.get('next') || takeRememberedReturnPath(),
   );
 
-  // If user is already logged in (e.g. from sso_token), redirect
   useEffect(() => {
-    if (user) navigate(destinationAfterLogin(), { replace: true });
+    if (user && !recoveryCodes) navigate(destinationAfterLogin(), { replace: true });
     // destination is read once the session is present
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, navigate]);
+  }, [user, navigate, recoveryCodes]);
 
   useEffect(() => {
     if (!ssoErrorParam) return;
     window.history.replaceState({}, '', '/login');
   }, [ssoErrorParam]);
 
-  // Load SSO config
   useEffect(() => {
     authApi.ssoConfig()
       .then((cfg) => {
@@ -75,6 +77,18 @@ export default function Login() {
       .catch(() => { /* SSO not available */ });
   }, []);
 
+  useEffect(() => {
+    if (!pendingMfa?.setup) return;
+    void beginMfaSetup(pendingMfa.token)
+      .then((enrollment) => {
+        setSetupSecret(enrollment.secret);
+        setSetupUrl(enrollment.otpauthUrl);
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : tAuth('loginFailed'));
+      });
+  }, [pendingMfa, beginMfaSetup, tAuth]);
+
   const logoSrc = useApiObjectUrl(theme.logo_url ? `/settings/logo?v=${encodeURIComponent(theme.logo_url)}` : null)
     ?? DEFAULT_LOGO_SRC;
 
@@ -87,12 +101,31 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      await login(email, password);
-      navigate(destinationAfterLogin(), { replace: true });
+      const result = await login(email, password);
+      if (result === 'ok') navigate(destinationAfterLogin(), { replace: true });
     } catch (err: unknown) {
       const rawMessage = (err instanceof Error ? err.message : String(err || '')).trim();
       const isAuthFailure = rawMessage === 'Unauthorized' || rawMessage.toLowerCase().includes('401');
       setError(isAuthFailure ? tAuth('invalidCredentials') : (rawMessage || tAuth('loginFailed')));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMfaSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pendingMfa) return;
+    setError('');
+    setLoading(true);
+    try {
+      const codes = await completeMfa(pendingMfa.token, mfaCode, pendingMfa.setup);
+      if (codes?.length) {
+        setRecoveryCodes(codes);
+      } else {
+        navigate(destinationAfterLogin(), { replace: true });
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : tAuth('mfaFailed'));
     } finally {
       setLoading(false);
     }
@@ -114,7 +147,6 @@ export default function Login() {
         <DarkModeToggle variant="on-dark-header" />
       </div>
       <div className="w-full max-w-md px-4">
-        {/* Logo */}
         <div className="text-center mb-8">
           {logoSrc && (
             <img src={logoSrc} alt="" className="w-16 h-16 mx-auto mb-4 object-contain rounded-xl" />
@@ -126,9 +158,10 @@ export default function Login() {
           <p className="mt-2 text-slate-400">{theme.app_subtitle || tAuth('serviceManagementPlatform')}</p>
         </div>
 
-        {/* Card */}
         <div className="bg-white rounded-2xl shadow-2xl p-8">
-          <h2 className="text-xl font-semibold text-gray-900 mb-6">{tAuth('title')}</h2>
+          <h2 className="text-xl font-semibold text-gray-900 mb-6">
+            {pendingMfa ? (pendingMfa.setup ? tAuth('mfaSetupTitle') : tAuth('mfaTitle')) : tAuth('title')}
+          </h2>
 
           {error && (
             <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
@@ -136,8 +169,57 @@ export default function Login() {
             </div>
           )}
 
-          {/* SSO Button */}
-          {ssoEnabled && (
+          {recoveryCodes && (
+            <div className="space-y-4">
+              <p className="text-sm text-gray-700">{tAuth('recoveryCodesHelp')}</p>
+              <ul className="font-mono text-sm bg-gray-50 border rounded-lg p-3 space-y-1">
+                {recoveryCodes.map((code) => <li key={code}>{code}</li>)}
+              </ul>
+              <button
+                type="button"
+                onClick={() => navigate(destinationAfterLogin(), { replace: true })}
+                className="w-full py-2.5 px-4 text-white rounded-lg font-medium text-sm"
+                style={{ backgroundColor: 'var(--color-primary)' }}
+              >
+                {tAuth('continue')}
+              </button>
+            </div>
+          )}
+
+          {!recoveryCodes && pendingMfa && (
+            <form onSubmit={handleMfaSubmit} className="space-y-5">
+              {pendingMfa.setup && (
+                <div className="text-sm text-gray-600 space-y-2">
+                  <p>{tAuth('mfaSetupHelp')}</p>
+                  {setupSecret && <p className="font-mono break-all bg-gray-50 border rounded-lg p-2">{setupSecret}</p>}
+                  {setupUrl && <p className="text-xs break-all text-gray-500">{setupUrl}</p>}
+                </div>
+              )}
+              <div>
+                <label htmlFor="login-mfa" className="block text-sm font-medium text-gray-700 mb-1.5">{tAuth('mfaCode')}</label>
+                <input
+                  id="login-mfa"
+                  name="mfa"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  required
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-ring focus:border-ring outline-hidden transition-shadow text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 px-4 text-white rounded-lg font-medium text-sm hover:opacity-90 disabled:opacity-50"
+                style={{ backgroundColor: 'var(--color-primary)' }}
+              >
+                {loading ? tAuth('signingIn') : tAuth('verifyMfa')}
+              </button>
+            </form>
+          )}
+
+          {!recoveryCodes && !pendingMfa && ssoEnabled && (
             <>
               <button
                 type="button"
@@ -162,7 +244,7 @@ export default function Login() {
             </>
           )}
 
-          {localLoginEnabled && (
+          {!recoveryCodes && !pendingMfa && localLoginEnabled && (
             <>
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
@@ -229,7 +311,7 @@ export default function Login() {
             </>
           )}
 
-          {!localLoginEnabled && !ssoEnabled && (
+          {!recoveryCodes && !pendingMfa && !localLoginEnabled && !ssoEnabled && (
             <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
               {tAuth('localDisabledSsoMissing')}
             </p>

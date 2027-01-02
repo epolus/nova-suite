@@ -89,6 +89,7 @@ export const SlaConfigPage = lazy(() => import('@/pages/admin/SlaConfigPage'));
 export const BusinessCalendarsPage = lazy(() => import('@/pages/admin/BusinessCalendarsPage'));
 export const ThemingPage = lazy(() => import('@/pages/admin/ThemingPage'));
 export const AiSettingsPage = lazy(() => import('@/pages/admin/AiSettingsPage'));
+export const LdapSettingsPage = lazy(() => import('@/pages/admin/LdapSettingsPage'));
 export const DataSourcesPage = lazy(() => import('@/pages/admin/DataSourcesPage'));
 export const CredentialsPage = lazy(() => import('@/pages/admin/CredentialsPage'));
 export const KnowledgeWorkflowsPage = lazy(() => import('@/pages/admin/KnowledgeWorkflowsPage'));

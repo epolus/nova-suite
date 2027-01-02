@@ -441,7 +441,8 @@
       "theming": "Thematisierung",
       "aiSettings": "KI-Einstellungen",
       "status": "Status",
-      "incidentOperations": "Incident Operations"
+      "incidentOperations": "Incident Operations",
+      "ldapSettings": "LDAP und MFA"
     }
   },
   "auth": {
@@ -457,7 +458,15 @@
       "invalidCredentials": "Ungültige E-Mail oder ungültiges Passwort. Bitte versuchen Sie es erneut.",
       "loginFailed": "Anmeldung fehlgeschlagen. Bitte versuchen Sie es erneut.",
       "serviceManagementPlatform": "Service-Management-Plattform",
-      "localDisabledSsoMissing": "Die lokale Anmeldung ist deaktiviert und SSO ist nicht konfiguriert."
+      "localDisabledSsoMissing": "Die lokale Anmeldung ist deaktiviert und SSO ist nicht konfiguriert.",
+      "mfaTitle": "Authentifizierungscode",
+      "mfaSetupTitle": "Authenticator einrichten",
+      "mfaCode": "Authenticator- oder Wiederherstellungscode",
+      "verifyMfa": "Bestätigen",
+      "mfaFailed": "Ungültiger Authentifizierungscode",
+      "mfaSetupHelp": "Fügen Sie dieses Geheimnis in Ihrer Authenticator-App hinzu und geben Sie dann den 6-stelligen Code ein.",
+      "recoveryCodesHelp": "Bewahren Sie diese Wiederherstellungscodes sicher auf. Jeder Code kann einmal verwendet werden.",
+      "continue": "Weiter"
     },
     "errors": {
       "loginFailed": "Fehler bei der Anmeldung",
@@ -1817,7 +1826,18 @@
       "emailSignaturePlaceholder": "Best regards,\nYour Name",
       "saveSignature": "Save signature",
       "signatureSaved": "Signature saved",
-      "updateSignatureFailed": "Failed to save signature"
+      "updateSignatureFailed": "Failed to save signature",
+      "mfaTitle": "Mehrstufige Authentifizierung",
+      "mfaHelp": "Schützen Sie die Anmeldung mit einem zeitbasierten Authenticator-Code.",
+      "mfaEnabled": "Authenticator ist für dieses Konto aktiviert.",
+      "mfaCode": "Authenticator- oder Wiederherstellungscode",
+      "mfaPassword": "Aktuelles Passwort",
+      "mfaSetup": "Authenticator einrichten",
+      "mfaEnable": "MFA aktivieren",
+      "mfaDisable": "MFA deaktivieren",
+      "mfaSetupFailed": "MFA-Einrichtung konnte nicht gestartet werden",
+      "mfaEnableFailed": "MFA konnte nicht aktiviert werden",
+      "mfaDisableFailed": "MFA konnte nicht deaktiviert werden"
     },
     "search": {
       "title": "Suchergebnisse",
@@ -4010,6 +4030,32 @@
         "anyCompany": "Jedes Unternehmen",
         "anyCi": "Jedes CI",
         "anyChannel": "Jeder Kanal"
+      },
+      "ldapSettings": {
+        "title": "LDAP und MFA",
+        "description": "Active Directory oder ein anderes LDAP-Verzeichnis verbinden und Authenticator-Codes bei der Anmeldung verlangen.",
+        "enabled": "LDAP-Anmeldung aktivieren",
+        "url": "LDAP-URL",
+        "startTls": "StartTLS verwenden",
+        "bindDn": "Bind-DN",
+        "bindPassword": "Bind-Passwort",
+        "passwordUnchanged": "Leer lassen, um das gespeicherte Passwort zu behalten",
+        "baseDn": "Basis-DN",
+        "userFilter": "Benutzerfilter",
+        "autoProvision": "Lokale Benutzer bei der ersten erfolgreichen LDAP-Anmeldung anlegen",
+        "defaultRole": "Standardrolle für bereitgestellte Benutzer",
+        "tlsRejectUnauthorized": "Nicht vertrauenswürdige TLS-Zertifikate ablehnen",
+        "mfaRequired": "MFA für jeden Benutzer in diesem Mandanten verlangen",
+        "privateHostHelp": "Interne Verzeichnis-Hosts müssen in NOVA_PRIVATE_HOST_ALLOWLIST stehen.",
+        "test": "Verbindung testen",
+        "sync": "Benutzer synchronisieren",
+        "saved": "Einstellungen gespeichert",
+        "loadFailed": "LDAP-Einstellungen konnten nicht geladen werden",
+        "saveFailed": "LDAP-Einstellungen konnten nicht gespeichert werden",
+        "testOk": "Verbunden. Die Verzeichnissuche hat {count} Beispieleinträge zurückgegeben.",
+        "testFailed": "LDAP-Verbindungstest fehlgeschlagen",
+        "syncOk": "{found} Verzeichnisbenutzer gefunden und {upserted} übernommen.",
+        "syncFailed": "LDAP-Benutzersynchronisierung fehlgeschlagen"
       }
     },
     "majorIncidents": {
@@ -5290,6 +5336,10 @@
         "serviceHealth": {
           "title": "Servicezustand",
           "subtitle": "Welche Services Aufmerksamkeit brauchen"
+        },
+        "adminLdapSettings": {
+          "title": "LDAP und MFA",
+          "subtitle": "Admin · System"
         }
       }
     }
