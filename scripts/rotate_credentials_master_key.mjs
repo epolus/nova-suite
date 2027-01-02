@@ -52,7 +52,7 @@ try {
     sourceCount = result.rowCount ?? 0;
   }
 
-  const mfa = await client.query(
+  const userUpdate = await client.query(
     `UPDATE users
         SET mfa_secret_enc = CASE
               WHEN mfa_secret_enc IS NULL THEN NULL
@@ -65,8 +65,9 @@ try {
       WHERE mfa_secret_enc IS NOT NULL OR mfa_pending_secret_enc IS NOT NULL`,
     [oldKey, newKey],
   );
+  const rotatedUserCount = userUpdate.rowCount ?? 0;
 
-  const ldap = await client.query(
+  const directoryUpdate = await client.query(
     `UPDATE tenant_provider_settings
         SET config = jsonb_set(
               config,
@@ -78,11 +79,13 @@ try {
         AND COALESCE(config->>'bindPasswordEnc', '') <> ''`,
     [oldKey, newKey],
   );
+  const rotatedDirectoryCount = directoryUpdate.rowCount ?? 0;
+  const rotatedCredentialCount = updated.rowCount ?? 0;
 
   await client.query('COMMIT');
   console.log(
-    `Re-encrypted ${updated.rowCount ?? 0} tenant credential(s), ${sourceCount} data source secret(s), `
-    + `${mfa.rowCount ?? 0} MFA secret row(s), and ${ldap.rowCount ?? 0} LDAP bind password(s).`,
+    `Re-encrypted ${rotatedCredentialCount} tenant credential(s), ${sourceCount} data source secret(s), `
+    + `${rotatedUserCount} user MFA row(s), and ${rotatedDirectoryCount} directory setting row(s).`,
   );
   console.log('Set CREDENTIALS_MASTER_KEY to the new value on nova-engine and nova-worker, then restart both.');
 } catch (err) {
