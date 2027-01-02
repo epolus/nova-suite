@@ -22,6 +22,17 @@ import {
   publishArticleAndRetirePrevious,
   resolveKnowledgeBaseId,
 } from '../../domain/knowledge-access';
+import {
+  copyKnowledgeArticleTranslations,
+  localizeKnowledgeArticles,
+  localizeKnowledgeCategories,
+  localizeKnowledgeTitleRows,
+  normalizeKnowledgeArticleTranslations,
+  normalizeKnowledgeCategoryTranslations,
+  replaceKnowledgeArticleTranslations,
+  replaceKnowledgeCategoryTranslations,
+  wantsKnowledgeTranslations,
+} from './localization';
 
 const router = Router();
 router.use(authenticate, setTenantRLS, releaseTenantClient);
@@ -140,7 +151,8 @@ router.get('/categories', async (req: Request, res: Response, next: NextFunction
        ORDER BY COALESCE(p.name, c.name), CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END, c.name`,
       [baseId],
     );
-    res.json({ categories: rows.rows });
+    const designer = (isAdmin(req) || canManageKnowledge(req)) && req.query.include_translations === 'true';
+    res.json({ categories: await localizeKnowledgeCategories(req, client, rows.rows, designer) });
   } catch (err) {
     next(err);
   }
@@ -150,9 +162,10 @@ router.post('/categories', async (req: Request, res: Response, next: NextFunctio
   try {
     if (!isAdmin(req) && !canManageKnowledge(req)) throw new AppError(403, 'Only knowledge managers can manage categories');
     const client = getRequestClient(req);
-    const { name, description, parent_id, is_active, knowledge_base_id } = req.body || {};
+    const { name, description, parent_id, is_active, knowledge_base_id, translations } = req.body || {};
     if (!name) throw new AppError(400, 'name is required');
     const baseId = await resolveKnowledgeBaseId(client, knowledge_base_id || null);
+    const translationRows = normalizeKnowledgeCategoryTranslations(translations);
     if (parent_id) {
       const parent = await client.query(
         `SELECT id FROM knowledge_categories WHERE id = $1 AND tenant_id = current_tenant_id()`,
@@ -166,6 +179,9 @@ router.post('/categories', async (req: Request, res: Response, next: NextFunctio
        RETURNING id`,
       [baseId, name, description || null, parent_id || null, is_active],
     );
+    if (translations !== undefined) {
+      await replaceKnowledgeCategoryTranslations(client, row.rows[0].id, translationRows);
+    }
     res.status(201).json({ id: row.rows[0].id });
   } catch (err) {
     next(err);
@@ -177,8 +193,9 @@ router.patch('/categories/:id', async (req: Request, res: Response, next: NextFu
     if (!isAdmin(req) && !canManageKnowledge(req)) throw new AppError(403, 'Only knowledge managers can manage categories');
     const client = getRequestClient(req);
     const id = String(req.params.id);
-    const { name, description, parent_id, is_active, knowledge_base_id } = req.body || {};
+    const { name, description, parent_id, is_active, knowledge_base_id, translations } = req.body || {};
     if (parent_id === id) throw new AppError(400, 'Category cannot be its own parent');
+    const translationRows = translations !== undefined ? normalizeKnowledgeCategoryTranslations(translations) : null;
     const sets: string[] = [];
     const vals: unknown[] = [];
     let i = 1;
@@ -187,12 +204,16 @@ router.patch('/categories/:id', async (req: Request, res: Response, next: NextFu
     if (parent_id !== undefined) { sets.push(`parent_id = $${i++}`); vals.push(parent_id || null); }
     if (is_active !== undefined) { sets.push(`is_active = $${i++}`); vals.push(is_active); }
     if (knowledge_base_id !== undefined) { sets.push(`knowledge_base_id = $${i++}`); vals.push(knowledge_base_id || null); }
-    if (sets.length === 0) return void res.json({ success: true });
-    vals.push(id);
-    await client.query(
-      `UPDATE knowledge_categories SET ${sets.join(', ')} WHERE id = $${i} AND tenant_id = current_tenant_id()`,
-      vals,
-    );
+    if (sets.length > 0) {
+      vals.push(id);
+      await client.query(
+        `UPDATE knowledge_categories SET ${sets.join(', ')} WHERE id = $${i} AND tenant_id = current_tenant_id()`,
+        vals,
+      );
+    }
+    if (translationRows) {
+      await replaceKnowledgeCategoryTranslations(client, id, translationRows);
+    }
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -365,7 +386,19 @@ router.get('/articles', async (req: Request, res: Response, next: NextFunction) 
     if (req.query.featured === 'true') conditions.push(`a.is_featured = true`);
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     if (search) {
-      conditions.push(`(a.number ILIKE $${idx} OR a.title ILIKE $${idx} OR a.search_vector @@ plainto_tsquery('simple', $${idx + 1}))`);
+      conditions.push(`(
+        a.number ILIKE $${idx}
+        OR a.title ILIKE $${idx}
+        OR a.search_vector @@ plainto_tsquery('simple', $${idx + 1})
+        OR EXISTS (
+          SELECT 1 FROM knowledge_article_translations kat
+          WHERE kat.article_id = a.id
+            AND (
+              kat.title ILIKE $${idx}
+              OR kat.search_vector @@ plainto_tsquery('simple', $${idx + 1})
+            )
+        )
+      )`);
       params.push(`%${search}%`, search);
       idx += 2;
     }
@@ -443,7 +476,7 @@ router.get('/articles', async (req: Request, res: Response, next: NextFunction) 
     );
     if (search) await recordSearch(client, req.user!.id, search, totalRes.rows[0].total);
     res.json({
-      articles: rows.rows,
+      articles: await localizeKnowledgeArticles(req, client, rows.rows, false),
       total: totalRes.rows[0].total,
       limit,
       offset,
@@ -511,7 +544,9 @@ router.get('/articles/:id', async (req: Request, res: Response, next: NextFuncti
       [req.params.id, req.user!.id, article.rows[0].knowledge_base_id, canManageKnowledge(req)],
     );
 
-    res.json({ ...article.rows[0], approvals: approvals.rows, versions: versions.rows, feedback: feedback.rows });
+    const includeTranslations = await wantsKnowledgeTranslations(req, client, article.rows[0].knowledge_base_id);
+    const [localized] = await localizeKnowledgeArticles(req, client, [article.rows[0]], includeTranslations);
+    res.json({ ...localized, approvals: approvals.rows, versions: versions.rows, feedback: feedback.rows });
   } catch (err) {
     next(err);
   }
@@ -522,8 +557,9 @@ router.post('/articles', async (req: Request, res: Response, next: NextFunction)
     const client = getRequestClient(req);
     const {
       title, content, category_id, assignment_group_id, owner_group_id,
-      knowledge_base_id, valid_to, template_key, is_featured, meta_data,
+      knowledge_base_id, valid_to, template_key, is_featured, meta_data, translations,
     } = req.body || {};
+    const translationRows = normalizeKnowledgeArticleTranslations(translations);
     const baseId = await resolveKnowledgeBaseId(client, knowledge_base_id || null);
     await assertCanContribute(client, req, baseId);
     const template = typeof template_key === 'string' && KNOWLEDGE_TEMPLATES[template_key] !== undefined
@@ -544,6 +580,9 @@ router.post('/articles', async (req: Request, res: Response, next: NextFunction)
         valid_to || null, template, is_featured, req.user!.id, JSON.stringify(meta_data || {}),
       ],
     );
+    if (translations !== undefined) {
+      await replaceKnowledgeArticleTranslations(client, row.rows[0].id, translationRows);
+    }
     res.status(201).json({ id: row.rows[0].id });
   } catch (err) {
     next(err);
@@ -563,9 +602,12 @@ router.patch('/articles/:id', async (req: Request, res: Response, next: NextFunc
     await assertCanContribute(client, req, article.knowledge_base_id);
 
     const keys = Object.keys(req.body || {});
+    const translationRows = req.body?.translations !== undefined
+      ? normalizeKnowledgeArticleTranslations(req.body.translations)
+      : null;
     if (article.status === 'published') {
       const retireOnly = keys.length === 1 && keys[0] === 'status' && req.body.status === 'retired';
-      const featureOnly = keys.every((k) => k === 'is_featured' || k === 'valid_to');
+      const featureOnly = keys.every((k) => k === 'is_featured' || k === 'valid_to' || k === 'translations');
       if (!retireOnly && !featureOnly) {
         throw new AppError(400, 'Published articles are read-only. Create a new version to edit content.');
       }
@@ -597,12 +639,16 @@ router.patch('/articles/:id', async (req: Request, res: Response, next: NextFunc
         vals.push(req.body[field] === '' ? null : req.body[field]);
       }
     }
-    if (sets.length === 0) return void res.json({ success: true });
-    vals.push(req.params.id);
-    await client.query(
-      `UPDATE knowledge_articles SET ${sets.join(', ')} WHERE id = $${i} AND tenant_id = current_tenant_id()`,
-      vals,
-    );
+    if (sets.length > 0) {
+      vals.push(req.params.id);
+      await client.query(
+        `UPDATE knowledge_articles SET ${sets.join(', ')} WHERE id = $${i} AND tenant_id = current_tenant_id()`,
+        vals,
+      );
+    }
+    if (translationRows && (article.status === 'draft' || article.status === 'published')) {
+      await replaceKnowledgeArticleTranslations(client, String(req.params.id), translationRows);
+    }
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -718,6 +764,7 @@ router.post('/articles/:id/new-version', async (req: Request, res: Response, nex
         rootId, src.id, nextVersion, req.user!.id, src.meta_data || {},
       ],
     );
+    await copyKnowledgeArticleTranslations(client, src.id, created.rows[0].id);
     res.status(201).json({ id: created.rows[0].id });
   } catch (err) {
     next(err);
@@ -1064,7 +1111,7 @@ router.get('/runbooks', async (req: Request, res: Response, next: NextFunction) 
        WHERE srl.tenant_id = current_tenant_id()
        ORDER BY s.name, srl.sort_order`,
     );
-    res.json({ runbooks: rows.rows });
+    res.json({ runbooks: await localizeKnowledgeTitleRows(req, client, rows.rows, 'kb_article_id', 'article_title') });
   } catch (err) {
     next(err);
   }
@@ -1211,6 +1258,21 @@ router.get(
                    (SELECT service_name FROM ctx)
                  ))
                )
+               OR EXISTS (
+                 SELECT 1 FROM knowledge_article_translations kat
+                 WHERE kat.article_id = a.id
+                   AND kat.search_vector @@ plainto_tsquery(
+                     'simple',
+                     TRIM(CONCAT_WS(
+                       ' ',
+                       (SELECT title FROM ctx),
+                       (SELECT description FROM ctx),
+                       (SELECT category FROM ctx),
+                       (SELECT subcategory FROM ctx),
+                       (SELECT service_name FROM ctx)
+                     ))
+                   )
+               )
                OR COALESCE(u.total_resolutions, 0) > 0
                OR (
                  (SELECT category FROM ctx) <> ''
@@ -1234,7 +1296,8 @@ router.get(
           limit,
         ],
       );
-      res.json({ articles: suggestions.rows.filter((row: { suggestion_score: string }) => Number(row.suggestion_score) > 0) });
+      const visible = suggestions.rows.filter((row: { suggestion_score: string }) => Number(row.suggestion_score) > 0);
+      res.json({ articles: await localizeKnowledgeArticles(req, client, visible, false) });
     } catch (err) {
       next(err);
     }
@@ -1254,7 +1317,7 @@ router.get('/incidents/:incidentId/resolutions', async (req: Request, res: Respo
        ORDER BY r.applied_at DESC`,
       [req.params.incidentId],
     );
-    res.json({ resolutions: rows.rows });
+    res.json({ resolutions: await localizeKnowledgeTitleRows(req, client, rows.rows, 'kb_id', 'kb_title') });
   } catch (err) {
     next(err);
   }
@@ -1377,6 +1440,11 @@ router.get('/suggestions-by-text', async (req: Request, res: Response, next: Nex
          AND knowledge_article_readable(a.id, a.status, a.valid_to, a.knowledge_base_id)
          AND (
            a.search_vector @@ plainto_tsquery('simple', TRIM(CONCAT_WS(' ', $1::text, $2::text, $3::text)))
+           OR EXISTS (
+             SELECT 1 FROM knowledge_article_translations kat
+             WHERE kat.article_id = a.id
+               AND kat.search_vector @@ plainto_tsquery('simple', TRIM(CONCAT_WS(' ', $1::text, $2::text, $3::text)))
+           )
            OR ($3::text <> '' AND kc.name IS NOT NULL AND (kc.name ILIKE $3 OR kc.name ILIKE ('%' || $3 || '%')))
          )
          AND (
@@ -1388,7 +1456,7 @@ router.get('/suggestions-by-text', async (req: Request, res: Response, next: Nex
        LIMIT $4::int`,
       [title, description, category, limit],
     );
-    res.json({ articles: suggestions.rows });
+    res.json({ articles: await localizeKnowledgeArticles(req, client, suggestions.rows, false) });
   } catch (err) {
     next(err);
   }

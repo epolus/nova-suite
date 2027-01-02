@@ -16,6 +16,16 @@ describe('catalog search localization', () => {
     const requestRoutes = readFileSync(new URL('../requests/routes.ts', import.meta.url), 'utf8');
     expect(requestRoutes).toContain('si.name ILIKE');
     expect(requestRoutes).toContain('service_item_translations sit');
+    expect(requestRoutes).toContain('localizeRequestNames');
+    const catalogRoutes = readFileSync(new URL('../catalog/routes.ts', import.meta.url), 'utf8');
+    expect(catalogRoutes).toContain('localizeCatalogTaskLabels');
+    const taskQueue = readFileSync(new URL('../requests/task-queue.ts', import.meta.url), 'utf8');
+    expect(taskQueue).toContain('r.service_item_id AS service_item_id');
+    expect(searchRoute).toContain('FROM knowledge_article_translations kat');
+    expect(searchRoute).toContain('kat.title ILIKE');
+    const knowledgeRoutes = readFileSync(new URL('../knowledge/routes.ts', import.meta.url), 'utf8');
+    expect(knowledgeRoutes).toContain('localizeKnowledgeArticles');
+    expect(knowledgeRoutes).toContain('FROM knowledge_article_translations kat');
   });
 
   it('returns the localized title for a translated catalog hit', () => {

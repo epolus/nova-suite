@@ -14,6 +14,12 @@ export interface KnowledgeBase {
   is_active: boolean;
 }
 
+export interface KnowledgeCategoryTranslation {
+  locale: string;
+  name?: string | null;
+  description?: string | null;
+}
+
 export interface KnowledgeCategory {
   id: string;
   name: string;
@@ -24,6 +30,7 @@ export interface KnowledgeCategory {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  translations?: KnowledgeCategoryTranslation[];
 }
 
 export interface KnowledgeApprovalWorkflow {
@@ -40,11 +47,18 @@ export interface KnowledgeApprovalWorkflow {
   updated_at: string;
 }
 
+export interface KnowledgeArticleTranslation {
+  locale: string;
+  title?: string | null;
+  content?: string | null;
+}
+
 export interface KnowledgeArticle {
   id: string;
   number: string;
   title: string;
   content: string;
+  translations?: KnowledgeArticleTranslation[];
   category_id: string | null;
   category_name?: string;
   assignment_group_id?: string | null;

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import type { KnowledgeArticleDetail } from '../../api/client';
+import type { KnowledgeArticleDetail, KnowledgeArticleTranslation } from '../../api/client';
 import type { KnowledgeForm } from './knowledgeSections';
 
 export function formFromArticle(detail: KnowledgeArticleDetail): KnowledgeForm {
@@ -14,5 +14,41 @@ export function formFromArticle(detail: KnowledgeArticleDetail): KnowledgeForm {
     template_key: detail.template_key || 'standard',
     is_featured: Boolean(detail.is_featured),
     status: detail.status,
+  };
+}
+
+export function articleCreatePayload(form: KnowledgeForm, translations: KnowledgeArticleTranslation[]) {
+  return {
+    title: form.title,
+    content: form.content,
+    category_id: form.category_id || null,
+    assignment_group_id: form.assignment_group_id || null,
+    owner_group_id: form.owner_group_id || null,
+    knowledge_base_id: form.knowledge_base_id || null,
+    valid_to: form.valid_to || null,
+    template_key: form.template_key,
+    is_featured: form.is_featured,
+    translations,
+  };
+}
+
+export function articleUpdatePayload(form: KnowledgeForm, translations: KnowledgeArticleTranslation[], published: boolean) {
+  if (published) {
+    return {
+      valid_to: form.valid_to || null,
+      is_featured: form.is_featured,
+      translations,
+    };
+  }
+  return {
+    title: form.title,
+    content: form.content,
+    category_id: form.category_id || null,
+    assignment_group_id: form.assignment_group_id || null,
+    owner_group_id: form.owner_group_id || null,
+    knowledge_base_id: form.knowledge_base_id || null,
+    valid_to: form.valid_to || null,
+    is_featured: form.is_featured,
+    translations,
   };
 }

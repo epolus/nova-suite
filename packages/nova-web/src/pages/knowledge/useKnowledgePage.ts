@@ -14,9 +14,11 @@ import {
 } from '../../api/client';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { useAttachmentObjectUrls } from '../../hooks/useAttachmentObjectUrls';
+import { useLocaleContext } from '../../context/LocaleContext';
 import { useKnowledgeEditorInsertHandlers } from './knowledgeEditorInsert';
-import { formFromArticle } from './knowledgeArticleForm';
+import { articleCreatePayload, articleUpdatePayload, formFromArticle } from './knowledgeArticleForm';
 import { knowledgeCategoryCounts, knowledgeCategoryLabels } from './knowledgeCategoryTree';
+import { useKnowledgeArticleTranslations } from './useKnowledgeArticleTranslations';
 import type { StatusFilter } from './knowledgeSections';
 
 export const EMPTY_KNOWLEDGE_FORM = {
@@ -59,6 +61,18 @@ export function useKnowledgePage(
   const [articleLoading, setArticleLoading] = useState(false);
   const [form, setForm] = useState(EMPTY_KNOWLEDGE_FORM);
   const [baseline, setBaseline] = useState(EMPTY_KNOWLEDGE_FORM);
+  const {
+    translations,
+    setTranslations,
+    activeLocale,
+    setActiveLocale,
+    resetTranslations,
+    applyTranslations,
+    markTranslationsSaved,
+    translationsDirty,
+    serializedTranslations,
+  } = useKnowledgeArticleTranslations();
+  const { locale } = useLocaleContext();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -71,8 +85,10 @@ export function useKnowledgePage(
   const pendingArticleAction = useRef<(() => void) | null>(null);
 
   const isArticleDirty = useMemo(
-    () => !isReadOnlyView && selectedId !== null && JSON.stringify(form) !== JSON.stringify(baseline),
-    [baseline, form, isReadOnlyView, selectedId],
+    () => !isReadOnlyView && selectedId !== null && (
+      JSON.stringify(form) !== JSON.stringify(baseline) || translationsDirty
+    ),
+    [baseline, form, isReadOnlyView, selectedId, translationsDirty],
   );
 
   const saveRef = useRef<() => Promise<boolean>>(async () => false);
@@ -157,7 +173,7 @@ export function useKnowledgePage(
   useEffect(() => {
     const timer = window.setTimeout(() => { void load(); }, search ? 250 : 0);
     return () => window.clearTimeout(timer);
-  }, [load, search]);
+  }, [load, search, locale]);
 
   const filtered = articles;
 
@@ -177,6 +193,7 @@ export function useKnowledgePage(
       const next = { ...EMPTY_KNOWLEDGE_FORM, knowledge_base_id: selectedBaseId !== 'all' ? selectedBaseId : (bases.find((base) => base.name === 'Knowledge')?.id || bases[0]?.id || '') };
       setForm(next);
       setBaseline(next);
+      resetTranslations();
       setError('');
     });
   };
@@ -191,23 +208,25 @@ export function useKnowledgePage(
       setSelected(null);
       setArticleLoading(true);
       try {
-        const detail = await knowledge.article(id);
+        const detail = await knowledge.article(id, { includeTranslations: true });
         if (seq !== openSeq.current) return;
         setSelected(detail);
         const nextForm = formFromArticle(detail);
         setForm(nextForm);
         setBaseline(nextForm);
+        applyTranslations(detail.translations);
       } catch (err: unknown) {
         if (seq !== openSeq.current) return;
         setSelected(null);
         setForm(EMPTY_KNOWLEDGE_FORM);
         setBaseline(EMPTY_KNOWLEDGE_FORM);
+        resetTranslations();
         setError(err instanceof Error ? err.message : t('loadArticleFailed'));
       } finally {
         if (seq === openSeq.current) setArticleLoading(false);
       }
     });
-  }, [requestArticleSwitch, setSearchParams, t]);
+  }, [applyTranslations, requestArticleSwitch, resetTranslations, setSearchParams, t]);
 
   const articleIdParam = searchParams.get('articleId');
   if (!articleIdParam && selectedId && selectedId !== 'new') {
@@ -216,6 +235,7 @@ export function useKnowledgePage(
     setArticleLoading(false);
     setForm(EMPTY_KNOWLEDGE_FORM);
     setBaseline(EMPTY_KNOWLEDGE_FORM);
+    resetTranslations();
     setError('');
   }
 
@@ -230,56 +250,35 @@ export function useKnowledgePage(
       return;
     }
     if (loading) return;
-    if (openedArticleParam.current === articleIdParam) return;
-    openedArticleParam.current = articleIdParam;
+    if (openedArticleParam.current === `${articleIdParam}:${locale}`) return;
+    openedArticleParam.current = `${articleIdParam}:${locale}`;
     const timer = window.setTimeout(() => { void openArticle(articleIdParam); }, 0);
     return () => window.clearTimeout(timer);
-  }, [articleIdParam, loading, openArticle]);
+  }, [articleIdParam, loading, locale, openArticle]);
 
   const handleSave = useCallback(async (): Promise<boolean> => {
     setSaving(true);
     setError('');
     try {
       if (selectedId === 'new' || !selectedId) {
-        const created = await knowledge.createArticle({
-          title: form.title,
-          content: form.content,
-          category_id: form.category_id || null,
-          assignment_group_id: form.assignment_group_id || null,
-          owner_group_id: form.owner_group_id || null,
-          knowledge_base_id: form.knowledge_base_id || null,
-          valid_to: form.valid_to || null,
-          template_key: form.template_key,
-          is_featured: form.is_featured,
-        });
+        const created = await knowledge.createArticle(articleCreatePayload(form, serializedTranslations));
         await load();
         setSearchParams({ articleId: created.id }, { replace: true });
         setSelectedId(created.id);
-        const detail = await knowledge.article(created.id);
+        const detail = await knowledge.article(created.id, { includeTranslations: true });
         setSelected(detail);
         const nextForm = formFromArticle(detail);
         setForm(nextForm);
         setBaseline(nextForm);
-      } else if (selected?.status === 'published') {
-        await knowledge.updateArticle(selectedId, {
-          valid_to: form.valid_to || null,
-          is_featured: form.is_featured,
-        });
-        await load();
-        setBaseline(form);
+        applyTranslations(detail.translations);
       } else {
-        await knowledge.updateArticle(selectedId, {
-          title: form.title,
-          content: form.content,
-          category_id: form.category_id || null,
-          assignment_group_id: form.assignment_group_id || null,
-          owner_group_id: form.owner_group_id || null,
-          knowledge_base_id: form.knowledge_base_id || null,
-          valid_to: form.valid_to || null,
-          is_featured: form.is_featured,
-        });
+        await knowledge.updateArticle(
+          selectedId,
+          articleUpdatePayload(form, serializedTranslations, selected?.status === 'published'),
+        );
         await load();
         setBaseline(form);
+        markTranslationsSaved();
       }
       return true;
     } catch (err: unknown) {
@@ -288,7 +287,7 @@ export function useKnowledgePage(
     } finally {
       setSaving(false);
     }
-  }, [form, load, selected, selectedId, setSearchParams, t]);
+  }, [applyTranslations, form, load, markTranslationsSaved, selected, selectedId, serializedTranslations, setSearchParams, t]);
 
   useEffect(() => {
     saveRef.current = handleSave;
@@ -375,6 +374,10 @@ export function useKnowledgePage(
     clearSelectedArticle,
     form,
     setForm,
+    translations,
+    setTranslations,
+    activeLocale,
+    setActiveLocale,
     saving,
     statusFilter,
     setStatusFilter: (value: StatusFilter) => { setStatusFilter(value); setOffset(0); },

@@ -131,6 +131,7 @@ export async function listRequestTaskQueue(
             r.status AS request_status,
             r.requester_id AS requester_id,
             r.requested_for AS requested_for,
+            r.service_item_id AS service_item_id,
             si.name AS service_item_name,
             req_user.display_name AS requester_name,
             u.display_name AS assigned_to_name,

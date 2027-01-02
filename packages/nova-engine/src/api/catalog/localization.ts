@@ -343,3 +343,43 @@ export async function localizedItemName(
   const translations = await loadItemTranslations(client, [itemId]);
   return resolveCatalogText(canonicalName, translations.get(itemId) || [], locale, 'name') || canonicalName;
 }
+
+export async function localizeCatalogTaskLabels<T extends {
+  service_item_id?: string;
+  service_item_name?: string | null;
+  category_id?: string;
+  category_name?: string | null;
+}>(
+  req: Request,
+  client: PoolClient,
+  rows: T[],
+): Promise<T[]> {
+  if (rows.length === 0) return rows;
+  const locale = await resolveCatalogRequestLocale(req, client);
+  const itemIds = [...new Set(rows.map((row) => row.service_item_id).filter((id): id is string => Boolean(id)))];
+  const categoryIds = [...new Set(rows.map((row) => row.category_id).filter((id): id is string => Boolean(id)))];
+  const [itemTranslations, categoryTranslations] = await Promise.all([
+    loadItemTranslations(client, itemIds),
+    loadCategoryTranslations(client, categoryIds),
+  ]);
+  return rows.map((row) => {
+    const next = { ...row };
+    if (row.service_item_id && row.service_item_name) {
+      next.service_item_name = resolveCatalogText(
+        row.service_item_name,
+        itemTranslations.get(row.service_item_id) || [],
+        locale,
+        'name',
+      ) || row.service_item_name;
+    }
+    if (row.category_id && row.category_name) {
+      next.category_name = resolveCatalogText(
+        row.category_name,
+        categoryTranslations.get(row.category_id) || [],
+        locale,
+        'name',
+      ) || row.category_name;
+    }
+    return next;
+  });
+}

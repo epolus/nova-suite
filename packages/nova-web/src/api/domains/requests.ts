@@ -30,7 +30,7 @@ export const requests = {
       body: JSON.stringify({ action, notes } satisfies ApproveRequestInput),
     }),
   tasks: (id: string) => request<{ tasks: RequestTask[] }>(`/requests/${id}/tasks`),
-  task: (taskId: string) => request<RequestTaskListItem>(`/requests/tasks/${taskId}`),
+  task: (taskId: string) => request<RequestTaskListItem>(withUiLocale(`/requests/tasks/${taskId}`)),
   completeTask: (requestId: string, taskId: string, data: { outcome?: string; notes?: string }) =>
     request<RequestTask>(`/requests/${requestId}/tasks/${taskId}/complete`, {
       method: 'POST',
@@ -39,7 +39,7 @@ export const requests = {
   assignTask: (requestId: string, taskId: string) =>
     request<RequestTask>(`/requests/${requestId}/tasks/${taskId}/assign`, { method: 'POST' }),
   taskQueue: (params: Record<string, string> = {}, page = 1, limit = 20) => {
-    const qs = new URLSearchParams({ page: String(page), limit: String(limit), ...params });
+    const qs = new URLSearchParams({ page: String(page), limit: String(limit), locale: currentUiLocale(), ...params });
     return request<{ tasks: RequestTaskListItem[]; pagination: Pagination }>(`/requests/tasks?${qs}`);
   },
 };

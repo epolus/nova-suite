@@ -24,6 +24,7 @@ import {
   overlayCategory,
   resolveCatalogRequestLocale,
 } from '../catalog/localization';
+import { loadKnowledgeArticleTranslations, resolveKnowledgeText } from '../knowledge/localization';
 import { resolveCatalogText } from '@nova-suite/shared';
 
 const router = Router();
@@ -178,6 +179,15 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
               OR ka.content ILIKE '%' || $5 || '%' ESCAPE '\\'
               OR ka.title  % $1
               OR ka.number % $1
+              OR EXISTS (
+                SELECT 1 FROM knowledge_article_translations kat
+                WHERE kat.article_id = ka.id
+                  AND (
+                    kat.title ILIKE '%' || $5 || '%' ESCAPE '\\'
+                    OR kat.content ILIKE '%' || $5 || '%' ESCAPE '\\'
+                    OR kat.title % $1
+                  )
+              )
             )
             AND ka.status = 'published'
             AND (ka.valid_to IS NULL OR ka.valid_to >= CURRENT_DATE)
@@ -315,7 +325,18 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
       [...new Set(itemCategories.rows.map((row) => row.category_id))],
     );
     const itemsById = new Map(itemCategories.rows.map((row) => [row.id, row]));
+    const knowledgeRows = result.rows.filter((row: { type: string }) => row.type === 'knowledge');
+    const knowledgeTranslations = await loadKnowledgeArticleTranslations(
+      client,
+      knowledgeRows.map((row: { id: string }) => row.id),
+    );
     const results = result.rows.map((row: { type: string; id: string; title: string; subtitle: string | null }) => {
+      if (row.type === 'knowledge') {
+        return {
+          ...row,
+          title: resolveKnowledgeText(row.title, knowledgeTranslations.get(row.id) || [], locale, 'title') || row.title,
+        };
+      }
       if (row.type !== 'catalog') return row;
       const item = itemsById.get(row.id);
       if (!item) return row;

@@ -12,6 +12,7 @@ import Card from '../../components/Card';
 import Badge from '../../components/Badge';
 import Spinner from '../../components/Spinner';
 import { Button } from '../../components/ui/button';
+import CatalogLocaleTabs from '../admin/CatalogLocaleTabs';
 import {
   ArticleContentSection,
   ArticleDetailsSection,
@@ -21,6 +22,11 @@ import {
 } from './articleEditorParts';
 import { FeedbackBlock } from './FeedbackBlock';
 import type { KnowledgeForm } from './knowledgeSections';
+import {
+  emptyArticleTranslation,
+  type ArticleTranslationDraft,
+  type KnowledgeEditorLocale,
+} from './knowledgeTranslationModel';
 
 export function ArticleEditorPanel({
   selectedId,
@@ -29,6 +35,10 @@ export function ArticleEditorPanel({
   onClearSelection,
   form,
   setForm,
+  translations,
+  setTranslations,
+  activeLocale,
+  setActiveLocale,
   isReadOnlyView,
   isPublished,
   canEditSelected,
@@ -61,6 +71,10 @@ export function ArticleEditorPanel({
   onClearSelection: () => void;
   form: KnowledgeForm;
   setForm: Dispatch<SetStateAction<KnowledgeForm>>;
+  translations: ArticleTranslationDraft[];
+  setTranslations: Dispatch<SetStateAction<ArticleTranslationDraft[]>>;
+  activeLocale: KnowledgeEditorLocale;
+  setActiveLocale: (locale: KnowledgeEditorLocale) => void;
   isReadOnlyView: boolean;
   isPublished: boolean;
   canEditSelected: boolean;
@@ -177,6 +191,32 @@ export function ArticleEditorPanel({
             </div>
           )}
 
+          {!isReadOnlyView && (
+            <CatalogLocaleTabs
+              activeLocale={activeLocale}
+              filledLocales={translations.map((row) => row.locale)}
+              onSelect={setActiveLocale}
+            />
+          )}
+
+          {activeLocale !== 'en' && !isReadOnlyView ? (
+            <KnowledgeTranslationFields
+              draft={translations.find((row) => row.locale === activeLocale)}
+              englishTitle={form.title}
+              englishContent={form.content}
+              canEdit={canEditSelected && (selectedId === 'new' || selected?.status === 'draft' || selected?.status === 'published')}
+              onAdd={() => setTranslations((prev) => [...prev, emptyArticleTranslation(activeLocale as ArticleTranslationDraft['locale'])])}
+              onChange={(next) => setTranslations((prev) => prev.map((row) => (row.locale === next.locale ? next : row)))}
+              onCopy={() => setTranslations((prev) => prev.map((row) => (
+                row.locale === activeLocale ? { ...row, title: form.title, content: form.content } : row
+              )))}
+              onRemove={() => {
+                setTranslations((prev) => prev.filter((row) => row.locale !== activeLocale));
+                setActiveLocale('en');
+              }}
+            />
+          ) : (
+          <>
           <ArticleDetailsSection
             selectedId={selectedId}
             form={form}
@@ -206,6 +246,8 @@ export function ArticleEditorPanel({
             insertImage={insertImage}
             insertAttachment={insertAttachment}
           />
+          </>
+          )}
 
           {selected?.versions?.length ? (
             <div>
@@ -262,6 +304,78 @@ export function ArticleEditorPanel({
           ) : null}
         </div>
       </Card>
+    </div>
+  );
+}
+
+function KnowledgeTranslationFields({
+  draft,
+  englishTitle,
+  englishContent,
+  canEdit,
+  onAdd,
+  onChange,
+  onCopy,
+  onRemove,
+}: {
+  draft?: ArticleTranslationDraft;
+  englishTitle: string;
+  englishContent: string;
+  canEdit: boolean;
+  onAdd: () => void;
+  onChange: (next: ArticleTranslationDraft) => void;
+  onCopy: () => void;
+  onRemove: () => void;
+}) {
+  const t = useTranslations('pages.knowledge');
+  const tCatalog = useTranslations('pages.admin.catalogLocalization');
+  const fieldLabel = useTranslations('common.fields');
+  if (!draft) {
+    return (
+      <button
+        type="button"
+        onClick={onAdd}
+        disabled={!canEdit}
+        className="px-3 py-1.5 text-sm text-primary border border-primary/30 rounded-lg disabled:opacity-50"
+      >
+        {tCatalog('addTranslation')}
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-gray-500">{t('englishSource')}: {englishTitle}</p>
+      {canEdit && (
+        <div className="flex gap-3">
+          <button type="button" className="text-xs text-primary hover:underline" onClick={onCopy}>
+            {tCatalog('copyEnglish')}
+          </button>
+          <button type="button" className="text-xs text-red-600 hover:underline" onClick={onRemove}>
+            {tCatalog('removeLocale')}
+          </button>
+        </div>
+      )}
+      <div>
+        <label className="block text-xs font-medium text-gray-500 mb-1">{fieldLabel('title')}</label>
+        <input
+          value={draft.title}
+          onChange={(e) => onChange({ ...draft, title: e.target.value })}
+          placeholder={englishTitle}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+          readOnly={!canEdit}
+        />
+      </div>
+      <div>
+        <label className="block text-xs font-medium text-gray-500 mb-1">{t('translatedContent')}</label>
+        <textarea
+          value={draft.content}
+          onChange={(e) => onChange({ ...draft, content: e.target.value })}
+          placeholder={englishContent}
+          rows={16}
+          className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm font-mono"
+          readOnly={!canEdit}
+        />
+      </div>
     </div>
   );
 }

@@ -1,6 +1,13 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { request } from '../http';
-import type { AssignmentGroupItem, KbArticleRatingSummary, KnowledgeApprovalWorkflow, KnowledgeArticle, KnowledgeArticleDetail, KnowledgeBase, KnowledgeCategory, KnowledgeFeedback, KnowledgeGap, KnowledgeIncidentResolution, KnowledgeSuggestion, KnowledgeUsage } from '../types';
+import { currentUiLocale, withUiLocale } from '../localeQuery';
+import type { AssignmentGroupItem, KbArticleRatingSummary, KnowledgeApprovalWorkflow, KnowledgeArticle, KnowledgeArticleDetail, KnowledgeArticleTranslation, KnowledgeBase, KnowledgeCategory, KnowledgeCategoryTranslation, KnowledgeFeedback, KnowledgeGap, KnowledgeIncidentResolution, KnowledgeSuggestion, KnowledgeUsage } from '../types';
+
+function withKnowledgeLocale(path: string, extra: Record<string, string> = {}): string {
+  const qs = new URLSearchParams(extra);
+  qs.set('locale', currentUiLocale());
+  return `${path}${path.includes('?') ? '&' : '?'}${qs}`;
+}
 
 export const knowledge = {
   bases: () => request<{ bases: KnowledgeBase[] }>('/knowledge/bases'),
@@ -11,11 +18,12 @@ export const knowledge = {
   templates: () => request<{ templates: Array<{ key: string; content: string }> }>('/knowledge/templates'),
   categories: (params: Record<string, string> = {}) => {
     const qs = new URLSearchParams(params);
+    if (!qs.has('include_translations')) qs.set('locale', currentUiLocale());
     return request<{ categories: KnowledgeCategory[] }>(`/knowledge/categories${qs.size ? `?${qs}` : ''}`);
   },
-  createCategory: (data: { name: string; description?: string | null; parent_id?: string | null; is_active?: boolean; knowledge_base_id?: string | null }) =>
+  createCategory: (data: { name: string; description?: string | null; parent_id?: string | null; is_active?: boolean; knowledge_base_id?: string | null; translations?: KnowledgeCategoryTranslation[] }) =>
     request<{ id: string }>('/knowledge/categories', { method: 'POST', body: JSON.stringify(data) }),
-  updateCategory: (id: string, data: Partial<KnowledgeCategory>) =>
+  updateCategory: (id: string, data: Partial<KnowledgeCategory> & { translations?: KnowledgeCategoryTranslation[] }) =>
     request<{ success: boolean }>(`/knowledge/categories/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteCategory: (id: string) =>
     request<{ success: boolean }>(`/knowledge/categories/${id}`, { method: 'DELETE' }),
@@ -29,6 +37,7 @@ export const knowledge = {
     request<{ success: boolean }>(`/knowledge/workflows/${id}`, { method: 'DELETE' }),
   articles: (params: Record<string, string> = {}) => {
     const qs = new URLSearchParams(params);
+    qs.set('locale', currentUiLocale());
     return request<{
       articles: KnowledgeArticle[];
       total: number;
@@ -36,10 +45,13 @@ export const knowledge = {
       uncategorized_count?: number;
     }>(`/knowledge/articles?${qs}`);
   },
-  article: (id: string) => request<KnowledgeArticleDetail>(`/knowledge/articles/${id}`),
-  createArticle: (data: Partial<KnowledgeArticle>) =>
+  article: (id: string, options?: { includeTranslations?: boolean }) =>
+    request<KnowledgeArticleDetail>(
+      withKnowledgeLocale(`/knowledge/articles/${id}`, options?.includeTranslations ? { include_translations: 'true' } : {}),
+    ),
+  createArticle: (data: Partial<KnowledgeArticle> & { translations?: KnowledgeArticleTranslation[] }) =>
     request<{ id: string }>('/knowledge/articles', { method: 'POST', body: JSON.stringify(data) }),
-  updateArticle: (id: string, data: Partial<KnowledgeArticle>) =>
+  updateArticle: (id: string, data: Partial<KnowledgeArticle> & { translations?: KnowledgeArticleTranslation[] }) =>
     request<{ success: boolean }>(`/knowledge/articles/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   newVersion: (id: string) =>
     request<{ id: string }>(`/knowledge/articles/${id}/new-version`, { method: 'POST', body: JSON.stringify({}) }),
@@ -64,7 +76,7 @@ export const knowledge = {
   articleFromGap: (id: string) =>
     request<{ id: string }>(`/knowledge/gaps/${id}/article`, { method: 'POST', body: JSON.stringify({}) }),
   usage: () => request<KnowledgeUsage>('/knowledge/usage'),
-  runbooks: () => request<{ runbooks: Array<Record<string, unknown>> }>('/knowledge/runbooks'),
+  runbooks: () => request<{ runbooks: Array<Record<string, unknown>> }>(withUiLocale('/knowledge/runbooks')),
   saveRunbook: (data: { service_id: string; kb_article_id: string }) =>
     request<{ id: string }>('/knowledge/runbooks', { method: 'POST', body: JSON.stringify(data) }),
   deleteRunbook: (id: string) =>
@@ -75,7 +87,7 @@ export const knowledge = {
       body: JSON.stringify({ decision, notes }),
     }),
   incidentResolutions: (incidentId: string) =>
-    request<{ resolutions: KnowledgeIncidentResolution[] }>(`/knowledge/incidents/${incidentId}/resolutions`),
+    request<{ resolutions: KnowledgeIncidentResolution[] }>(withUiLocale(`/knowledge/incidents/${incidentId}/resolutions`)),
   linkIncidentResolution: (incidentId: string, kbId: string) =>
     request<{ success: boolean }>(`/knowledge/incidents/${incidentId}/resolutions`, {
       method: 'POST',
@@ -84,7 +96,8 @@ export const knowledge = {
   suggestionsForIncident: (incidentId: string, params: { limit?: number } = {}) => {
     const qs = new URLSearchParams();
     if (params.limit !== undefined) qs.set('limit', String(params.limit));
-    return request<{ articles: KnowledgeSuggestion[] }>(`/knowledge/incidents/${incidentId}/suggestions${qs.size ? `?${qs}` : ''}`);
+    qs.set('locale', currentUiLocale());
+    return request<{ articles: KnowledgeSuggestion[] }>(`/knowledge/incidents/${incidentId}/suggestions?${qs}`);
   },
   suggestionsByText: (params: { title?: string; description?: string; category?: string; limit?: number } = {}) => {
     const qs = new URLSearchParams();
@@ -92,6 +105,7 @@ export const knowledge = {
     if (params.description) qs.set('description', params.description);
     if (params.category) qs.set('category', params.category);
     if (params.limit !== undefined) qs.set('limit', String(params.limit));
+    qs.set('locale', currentUiLocale());
     return request<{ articles: KnowledgeSuggestion[] }>(`/knowledge/suggestions-by-text?${qs}`);
   },
   ratings: (id: string) => request<KbArticleRatingSummary>(`/knowledge/articles/${id}/ratings`),

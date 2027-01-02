@@ -29,11 +29,12 @@ Localized:
 - Employee catalog, cart, and global search
 - Request lists and request detail (item name and form labels)
 - Request approval titles
+- Request task queues and task detail (service item name)
+- Catalog task queues (service item and category name)
 
 English:
 
-- Admin category and service-item lists
-- Catalog task queues
+- Admin category and service-item lists, so designers keep editing the source language
 - Notifications, AI catalog tools, incident titles opened from a catalog request
 - Record-link titles, worker automation, and fulfillment name templates such as `{{item.name}}`
 - Catalog task names and instructions copied onto `request_tasks`
