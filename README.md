@@ -114,6 +114,7 @@ Nova Suite provides a complete service management solution — service catalog, 
 - MSP tenant lifecycle for `platform_admin`, with tenant resolution by subdomain, host, or slug
 - JWT-based authentication
 - SSO via OpenID Connect providers (Google-first) with auto-provisioning
+- LDAP / Active Directory sign-in and TOTP multi-factor authentication
 - Role-based access control (admin, fulfiller, user, plus practice roles such as change_manager, event_operator, event_manager, on_call_admin, and on_call)
 
 ## Tech Stack
@@ -459,6 +460,7 @@ All endpoints are prefixed with `/api`. Full interactive documentation is availa
 - [docs/UPGRADE_STRATEGY.md](docs/UPGRADE_STRATEGY.md) — Zero-downtime upgrades
 - [docs/CATALOG_TASK_AUTOMATION.md](docs/CATALOG_TASK_AUTOMATION.md) — Catalog task HTTP automation (`automation_config`)
 - [docs/CATALOG_LOCALIZATION.md](docs/CATALOG_LOCALIZATION.md) — Catalog category, item, and request-form translations
+- [docs/LDAP_MFA.md](docs/LDAP_MFA.md) — LDAP / Active Directory sign-in and TOTP MFA
 
 ## Development
 

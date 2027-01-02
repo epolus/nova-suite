@@ -14,12 +14,15 @@ import { authenticate, authenticateOptional, requireRole, setTenantRLS, releaseT
 import { lookupActiveUsers, parseUserLookupQuery } from '../../domain/user-lookup';
 import { verifyAccessToken } from '../../auth/jwt';
 import {
-  clearSessionCookie, isSessionId, issueSession, newSessionId, readCredential, revokeSession, setSessionCookie,
+  clearSessionCookie, isSessionId, readCredential, revokeSession,
 } from '../../auth/session';
 import { AppError } from '../../middleware/errorHandler';
 import { recordAuditEvent } from '../../audit/events';
 import { getClientIp } from '../../middleware/client-ip';
 import { resolveLoginTenant } from '../../tenancy/resolve';
+import { authenticateLdap, loadLdapConfig } from '../../auth/ldap';
+import { upsertLdapUser } from '../../auth/ldap-provision';
+import { finishFirstFactor, recordFailedLogin } from '../../auth/complete-login';
 
 const router = Router();
 
@@ -35,18 +38,19 @@ router.post(
   validateBody(loginSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      if (!config.auth.localLoginEnabled) {
-        throw new AppError(403, 'Local login is disabled. Please sign in with SSO.');
-      }
-
       const { email, password } = req.body;
       const loginTenant = await resolveLoginTenant(req);
       if (loginTenant.status !== 'active') {
         throw new AppError(403, 'This tenant is not available for sign-in');
       }
 
+      const ldap = await loadLdapConfig(loginTenant.id).catch(() => null);
+      if (!config.auth.localLoginEnabled && !ldap) {
+        throw new AppError(403, 'Local login is disabled. Please sign in with SSO.');
+      }
+
       // Pre-auth: SECURITY DEFINER lookup (FORCE RLS would hide all rows otherwise)
-      const user = await db.getOne<{
+      let user = await db.getOne<{
         id: string;
         tenant_id: string;
         email: string;
@@ -61,112 +65,83 @@ router.post(
         [email, loginTenant.id],
       );
 
-      if (!user || !user.is_active || user.locked_out) {
-        // Equalize response timing to mitigate email/account-status enumeration
+      if (user && (!user.is_active || user.locked_out)) {
         await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
-        if (user?.tenant_id) {
-          void db.withTenantContext(user.tenant_id, user.id, 'user', () => recordAuditEvent({
-            tenantId: user.tenant_id,
-            actorUserId: user.id,
-            category: 'auth',
-            action: 'auth.login.failed',
-            level: 'warning',
-            clientIp: getClientIp(req),
-            metadata: { email, reason: !user.is_active ? 'inactive_or_unknown' : 'locked_out' },
-          }));
-        }
-        throw new AppError(401, 'Invalid email or password');
-      }
-
-      const valid = await bcrypt.compare(password, user.password_hash);
-      if (!valid) {
-        const failure = await db.withTenantContext(user.tenant_id, user.id, 'user', () => db.getOne<{
-          locked_out: boolean;
-          failed_login_count: number;
-        }>(
-          `UPDATE users
-           SET failed_login_count = failed_login_count + 1,
-               last_failed_login_at = now(),
-               locked_out = (failed_login_count + 1 >= $2),
-               locked_at = CASE
-                 WHEN failed_login_count + 1 >= $2 THEN now()
-                 ELSE locked_at
-               END,
-               locked_until = CASE
-                 WHEN failed_login_count + 1 >= $2 THEN now() + ($3 * interval '1 minute')
-                 ELSE locked_until
-               END,
-               lock_reason = CASE
-                 WHEN failed_login_count + 1 >= $2 THEN 'failed_logins'
-                 ELSE lock_reason
-               END
-           WHERE id = $1
-           RETURNING locked_out, failed_login_count`,
-          [user.id, MAX_FAILED_LOGINS, LOCKOUT_MINUTES],
-        ));
         void db.withTenantContext(user.tenant_id, user.id, 'user', () => recordAuditEvent({
-          tenantId: user.tenant_id,
-          actorUserId: user.id,
+          tenantId: user!.tenant_id,
+          actorUserId: user!.id,
           category: 'auth',
           action: 'auth.login.failed',
           level: 'warning',
           clientIp: getClientIp(req),
-          metadata: {
-            email,
-            reason: failure?.locked_out ? 'locked_out' : 'invalid_password',
-            failed_login_count: failure?.failed_login_count ?? null,
-          },
+          metadata: { email, reason: !user!.is_active ? 'inactive_or_unknown' : 'locked_out' },
         }));
         throw new AppError(401, 'Invalid email or password');
       }
 
-      const upgradedHash = bcrypt.getRounds(user.password_hash) < config.auth.bcryptRounds
-        ? await bcrypt.hash(password, config.auth.bcryptRounds)
+      const source = user
+        ? await db.withTenantContext(user.tenant_id, user.id, 'user', () => db.getOne<{ source: string }>(
+          'SELECT source FROM users WHERE id = $1',
+          [user!.id],
+        ))
         : null;
-      await db.withTenantContext(user.tenant_id, user.id, 'user', () => db.query(
-        `UPDATE users
-         SET last_login_at = now(),
-             failed_login_count = 0,
-             locked_out = false,
-             locked_at = NULL,
-             locked_until = NULL,
-             lock_reason = NULL,
-             password_hash = COALESCE($2, password_hash)
-         WHERE id = $1`,
-        [user.id, upgradedHash],
-      ));
+      const ldapOnly = source?.source === 'ldap';
+      let method: 'password' | 'ldap' = 'password';
+      let authenticated = false;
 
-      const roles = (await db.resolveUserAccess(user.id, user.tenant_id))?.roles ?? [];
+      if (user && config.auth.localLoginEnabled && !ldapOnly) {
+        authenticated = await bcrypt.compare(password, user.password_hash);
+      } else {
+        await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+      }
 
-      const payload: AuthUser = {
-        id: user.id,
-        tenant_id: user.tenant_id,
-        email: user.email,
-        display_name: user.display_name,
-        time_format: user.time_format || '24h',
-        date_format: user.date_format || 'YYYY-MM-DD',
-        roles: roles.length > 0 ? roles : ['user'],
-      };
+      if (!authenticated && ldap) {
+        try {
+          const directoryUser = await authenticateLdap(ldap, email, password);
+          if (directoryUser) {
+            const provisioned = await upsertLdapUser(loginTenant.id, directoryUser, ldap);
+            if (provisioned?.is_active) {
+              user = {
+                id: provisioned.id,
+                tenant_id: provisioned.tenant_id,
+                email: provisioned.email,
+                password_hash: user?.password_hash ?? '',
+                display_name: provisioned.display_name,
+                time_format: (provisioned.time_format === '12h' ? '12h' : '24h'),
+                date_format: (['DD.MM.YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'].includes(provisioned.date_format)
+                  ? provisioned.date_format
+                  : 'YYYY-MM-DD') as 'DD.MM.YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD',
+                is_active: true,
+                locked_out: false,
+              };
+              authenticated = true;
+              method = 'ldap';
+            }
+          }
+        } catch {
+          authenticated = false;
+        }
+      }
 
-      // Cookie value is `sessionId` from newSessionId(), not the access token issueSession returns.
-      const sessionId = newSessionId();
-      const session = await issueSession(req, payload, 'password', sessionId);
-      setSessionCookie(req, res, sessionId, session.expiresAt);
+      if (!user || !authenticated) {
+        if (!user) await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+        await recordFailedLogin(user, email, req, MAX_FAILED_LOGINS, LOCKOUT_MINUTES);
+        throw new AppError(401, 'Invalid email or password');
+      }
 
-      // The browser app relies on the httpOnly cookie; the body token is for API clients (Bearer).
-      res.json({
-        token: session.token,
-        expires_at: session.expiresAt.toISOString(),
-        user: payload,
-      });
-      void db.withTenantContext(user.tenant_id, user.id, roles.join(',') || 'user', () => recordAuditEvent({
-        tenantId: user.tenant_id,
-        actorUserId: user.id,
-        category: 'auth',
-        action: 'auth.login.success',
-        clientIp: getClientIp(req),
-        metadata: { method: 'password' },
-      }));
+      if (method === 'password') {
+        const upgradedHash = bcrypt.getRounds(user.password_hash) < config.auth.bcryptRounds
+          ? await bcrypt.hash(password, config.auth.bcryptRounds)
+          : null;
+        if (upgradedHash) {
+          await db.withTenantContext(user.tenant_id, user.id, 'user', () => db.query(
+            'UPDATE users SET password_hash = $2 WHERE id = $1',
+            [user!.id, upgradedHash],
+          ));
+        }
+      }
+
+      await finishFirstFactor(req, res, user, method);
     } catch (err) {
       next(err);
     }

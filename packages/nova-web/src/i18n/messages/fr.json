@@ -441,7 +441,8 @@
       "theming": "Thématisation",
       "aiSettings": "Paramètres IA",
       "status": "Statut",
-      "incidentOperations": "Incident Operations"
+      "incidentOperations": "Incident Operations",
+      "ldapSettings": "LDAP et MFA"
     }
   },
   "auth": {
@@ -457,7 +458,17 @@
       "invalidCredentials": "E-mail ou mot de passe invalide. Veuillez réessayer.",
       "loginFailed": "La connexion a échoué. Veuillez réessayer.",
       "serviceManagementPlatform": "Plateforme de gestion de services",
-      "localDisabledSsoMissing": "La connexion locale est désactivée et SSO n'est pas configuré."
+      "localDisabledSsoMissing": "La connexion locale est désactivée et SSO n'est pas configuré.",
+      "mfaTitle": "Code d'authentification",
+      "mfaSetupTitle": "Configurer l'authentificateur",
+      "mfaCode": "Code d'authentificateur ou de récupération",
+      "verifyMfa": "Vérifier",
+      "mfaFailed": "Code d'authentification invalide",
+      "mfaSetupHelp": "Scannez ce code QR avec votre application d'authentification, ou saisissez le secret manuellement, puis tapez le code à 6 chiffres.",
+      "recoveryCodesHelp": "Conservez ces codes de récupération en lieu sûr. Chaque code ne peut être utilisé qu'une fois.",
+      "continue": "Continuer",
+      "mfaQrAlt": "Code QR de l'authentificateur",
+      "mfaSecretLabel": "Secret de l'authentificateur"
     },
     "errors": {
       "loginFailed": "La connexion a échoué",
@@ -1817,7 +1828,21 @@
       "emailSignaturePlaceholder": "Best regards,\nYour Name",
       "saveSignature": "Save signature",
       "signatureSaved": "Signature saved",
-      "updateSignatureFailed": "Failed to save signature"
+      "updateSignatureFailed": "Failed to save signature",
+      "mfaTitle": "Authentification multifacteur",
+      "mfaHelp": "Protégez la connexion avec un code d'authentificateur basé sur le temps.",
+      "mfaEnabled": "L'authentificateur est activé pour ce compte.",
+      "mfaCode": "Code d'authentificateur ou de récupération",
+      "mfaPassword": "Mot de passe actuel",
+      "mfaSetup": "Configurer l'authentificateur",
+      "mfaEnable": "Activer la MFA",
+      "mfaDisable": "Désactiver la MFA",
+      "mfaSetupFailed": "Impossible de démarrer la configuration MFA",
+      "mfaEnableFailed": "Impossible d'activer la MFA",
+      "mfaDisableFailed": "Impossible de désactiver la MFA",
+      "mfaSetupHelp": "Scannez ce code QR avec votre application d'authentification, ou saisissez le secret manuellement, puis tapez le code à 6 chiffres.",
+      "mfaQrAlt": "Code QR de l'authentificateur",
+      "mfaSecretLabel": "Secret de l'authentificateur"
     },
     "search": {
       "title": "Résultats de la recherche",
@@ -4010,6 +4035,32 @@
         "anyCompany": "Toute entreprise",
         "anyCi": "Tout CI",
         "anyChannel": "Tout canal"
+      },
+      "ldapSettings": {
+        "title": "LDAP et MFA",
+        "description": "Connectez Active Directory ou un autre annuaire LDAP, et exigez des codes d'authentificateur à la connexion.",
+        "enabled": "Activer la connexion LDAP",
+        "url": "URL LDAP",
+        "startTls": "Utiliser StartTLS",
+        "bindDn": "DN de liaison",
+        "bindPassword": "Mot de passe de liaison",
+        "passwordUnchanged": "Laisser vide pour conserver le mot de passe enregistré",
+        "baseDn": "DN de base",
+        "userFilter": "Filtre utilisateur",
+        "autoProvision": "Créer des utilisateurs locaux à la première connexion LDAP réussie",
+        "defaultRole": "Rôle par défaut des utilisateurs provisionnés",
+        "tlsRejectUnauthorized": "Rejeter les certificats TLS non fiables",
+        "mfaRequired": "Exiger la MFA pour chaque utilisateur de ce locataire",
+        "privateHostHelp": "Les hôtes d'annuaire internes doivent figurer dans NOVA_PRIVATE_HOST_ALLOWLIST.",
+        "test": "Tester la connexion",
+        "sync": "Synchroniser les utilisateurs",
+        "saved": "Paramètres enregistrés",
+        "loadFailed": "Impossible de charger les paramètres LDAP",
+        "saveFailed": "Impossible d'enregistrer les paramètres LDAP",
+        "testOk": "Connecté. La recherche dans l'annuaire a renvoyé {count} entrées d'exemple.",
+        "testFailed": "Le test de connexion LDAP a échoué",
+        "syncOk": "{found} utilisateurs d'annuaire trouvés et {upserted} mis à jour.",
+        "syncFailed": "La synchronisation des utilisateurs LDAP a échoué"
       }
     },
     "majorIncidents": {
@@ -5290,6 +5341,10 @@
         "serviceHealth": {
           "title": "Santé des services",
           "subtitle": "Services qui demandent une attention"
+        },
+        "adminLdapSettings": {
+          "title": "LDAP et MFA",
+          "subtitle": "Admin · System"
         }
       }
     }

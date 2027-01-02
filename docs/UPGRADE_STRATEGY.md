@@ -9,7 +9,7 @@
 
 ## Database Migration Strategy
 
-Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.67`). Those files **do not re-run** on an existing volume.
+Empty Postgres volumes are created by [`infra/postgres/init.sql`](../infra/postgres/init.sql) and [`infra/postgres/rls.sql`](../infra/postgres/rls.sql) (`docker-entrypoint-initdb.d`). Fresh installs get the current schema and seed `schema_migrations` through the latest version (currently `v00.01.68`). Those files **do not re-run** on an existing volume.
 
 Later schema changes for **existing** volumes are numbered SQL files under `infra/postgres/migrations/` (`vNN.NN.NN__slug.sql`). Each file is incremental DDL for databases that already have an older ledger. A wiped volume does not re-apply those files; it already matches `init.sql`.
 
@@ -417,6 +417,14 @@ Apply `infra/postgres/migrations/v00.01.67__managed_cloud_definer.sql` before de
 - `nova-migrate` re-applies `infra/postgres/05-managed-definer.sql` after pending migrations so new tables inherit the same ownership and grants, and so `nova_runtime` still cannot write `tenants`, `schema_migrations`, or `audit_events`.
 - Empty Compose volumes already include this setup via `05-managed-definer.sql`. Managed servers must run `scripts/bootstrap_managed_postgres.sh` before the first `nova-migrate`.
 - Set `DB_SCHEMA_VERSION=v00.01.67`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
+
+## LDAP and MFA (`v00.01.68`)
+
+Apply `infra/postgres/migrations/v00.01.68__ldap_mfa.sql` before enabling directory sign-in or authenticator codes.
+
+- Adds LDAP identity columns and TOTP secrets on `users`, allows `ldap` as a user source and session method, and stores tenant LDAP settings in `tenant_provider_settings`.
+- Set `DB_SCHEMA_VERSION=v00.01.68`. `DB_MIN_SCHEMA_VERSION` defaults to `v00.01.53`, so the previous schema remains acceptable while replicas roll forward.
+- Configure the directory under **Admin → LDAP and MFA**. Internal LDAP hosts must be listed in `NOVA_PRIVATE_HOST_ALLOWLIST`. See [LDAP_MFA.md](./LDAP_MFA.md).
 
 Spreadsheet import accepts `.xlsx` and `.csv`. Legacy `.xls` files must be saved as `.xlsx` before upload.
 

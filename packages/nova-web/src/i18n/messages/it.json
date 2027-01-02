@@ -441,7 +441,8 @@
       "theming": "Tematizzazione",
       "aiSettings": "Impostazioni IA",
       "status": "Stato",
-      "incidentOperations": "Incident Operations"
+      "incidentOperations": "Incident Operations",
+      "ldapSettings": "LDAP e MFA"
     }
   },
   "auth": {
@@ -457,7 +458,17 @@
       "invalidCredentials": "E-mail o password non valide. Riprova.",
       "loginFailed": "Accesso non riuscito. Riprova.",
       "serviceManagementPlatform": "Piattaforma di gestione dei servizi",
-      "localDisabledSsoMissing": "L'accesso locale è disabilitato e SSO non è configurato."
+      "localDisabledSsoMissing": "L'accesso locale è disabilitato e SSO non è configurato.",
+      "mfaTitle": "Codice di autenticazione",
+      "mfaSetupTitle": "Configura l'autenticatore",
+      "mfaCode": "Codice autenticatore o di recupero",
+      "verifyMfa": "Verifica",
+      "mfaFailed": "Codice di autenticazione non valido",
+      "mfaSetupHelp": "Inquadra questo codice QR con l'app di autenticazione, oppure inserisci il segreto manualmente, poi digita il codice a 6 cifre.",
+      "recoveryCodesHelp": "Conserva questi codici di recupero in un luogo sicuro. Ogni codice può essere usato una sola volta.",
+      "continue": "Continua",
+      "mfaQrAlt": "Codice QR dell'autenticatore",
+      "mfaSecretLabel": "Segreto dell'autenticatore"
     },
     "errors": {
       "loginFailed": "Accesso non riuscito",
@@ -1817,7 +1828,21 @@
       "emailSignaturePlaceholder": "Best regards,\nYour Name",
       "saveSignature": "Save signature",
       "signatureSaved": "Signature saved",
-      "updateSignatureFailed": "Failed to save signature"
+      "updateSignatureFailed": "Failed to save signature",
+      "mfaTitle": "Autenticazione a più fattori",
+      "mfaHelp": "Proteggi l'accesso con un codice autenticatore basato sul tempo.",
+      "mfaEnabled": "L'autenticatore è attivo per questo account.",
+      "mfaCode": "Codice autenticatore o di recupero",
+      "mfaPassword": "Password attuale",
+      "mfaSetup": "Configura l'autenticatore",
+      "mfaEnable": "Attiva MFA",
+      "mfaDisable": "Disattiva MFA",
+      "mfaSetupFailed": "Impossibile avviare la configurazione MFA",
+      "mfaEnableFailed": "Impossibile attivare MFA",
+      "mfaDisableFailed": "Impossibile disattivare MFA",
+      "mfaSetupHelp": "Inquadra questo codice QR con l'app di autenticazione, oppure inserisci il segreto manualmente, poi digita il codice a 6 cifre.",
+      "mfaQrAlt": "Codice QR dell'autenticatore",
+      "mfaSecretLabel": "Segreto dell'autenticatore"
     },
     "search": {
       "title": "Risultati della ricerca",
@@ -4010,6 +4035,32 @@
         "anyCompany": "Qualsiasi azienda",
         "anyCi": "Qualsiasi CI",
         "anyChannel": "Qualsiasi canale"
+      },
+      "ldapSettings": {
+        "title": "LDAP e MFA",
+        "description": "Collega Active Directory o un'altra directory LDAP e richiedi i codici dell'autenticatore all'accesso.",
+        "enabled": "Attiva accesso LDAP",
+        "url": "URL LDAP",
+        "startTls": "Usa StartTLS",
+        "bindDn": "DN di bind",
+        "bindPassword": "Password di bind",
+        "passwordUnchanged": "Lascia vuoto per mantenere la password salvata",
+        "baseDn": "DN di base",
+        "userFilter": "Filtro utente",
+        "autoProvision": "Crea utenti locali al primo accesso LDAP riuscito",
+        "defaultRole": "Ruolo predefinito per gli utenti provisionati",
+        "tlsRejectUnauthorized": "Rifiuta i certificati TLS non attendibili",
+        "mfaRequired": "Richiedi MFA per ogni utente di questo tenant",
+        "privateHostHelp": "Gli host di directory interni devono essere elencati in NOVA_PRIVATE_HOST_ALLOWLIST.",
+        "test": "Prova connessione",
+        "sync": "Sincronizza utenti",
+        "saved": "Impostazioni salvate",
+        "loadFailed": "Impossibile caricare le impostazioni LDAP",
+        "saveFailed": "Impossibile salvare le impostazioni LDAP",
+        "testOk": "Connesso. La ricerca nella directory ha restituito {count} voci di esempio.",
+        "testFailed": "Test di connessione LDAP non riuscito",
+        "syncOk": "Trovati {found} utenti di directory e aggiornati {upserted}.",
+        "syncFailed": "Sincronizzazione utenti LDAP non riuscita"
       }
     },
     "majorIncidents": {
@@ -5290,6 +5341,10 @@
         "serviceHealth": {
           "title": "Salute dei servizi",
           "subtitle": "Quali servizi richiedono attenzione"
+        },
+        "adminLdapSettings": {
+          "title": "LDAP e MFA",
+          "subtitle": "Admin · System"
         }
       }
     }

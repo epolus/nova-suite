@@ -19,6 +19,8 @@ import { evaluateSsoEmail } from './sso-policy';
 import { OneTimeStore } from '../../auth/one-time-store';
 import { resolveLoginTenant } from '../../tenancy/resolve';
 import { loadTenantProvider } from '../../tenancy/providers';
+import { loadLdapConfig } from '../../auth/ldap';
+import { issueMfaChallenge, loadMfaState, tenantMfaRequired } from '../../auth/mfa';
 
 const router = Router();
 
@@ -196,10 +198,13 @@ function timingSafeEqualString(a: string, b: string): boolean {
 router.get('/config', async (req: Request, res: ExpressResponse, next: NextFunction) => {
   try {
     const oidc = await oidcForRequest(req);
+    const tenant = await resolveLoginTenant(req);
+    const ldap = await loadLdapConfig(tenant.id).catch(() => null);
     res.json({
       enabled: oidc.enabled,
       provider_name: config.oidc.providerName,
-      local_login_enabled: config.auth.localLoginEnabled,
+      local_login_enabled: config.auth.localLoginEnabled || Boolean(ldap),
+      ldap_enabled: Boolean(ldap),
       demo_login_enabled: config.auth.showDemoLoginCredentials,
     });
   } catch (err) {
@@ -469,6 +474,23 @@ router.get('/callback', async (req: Request, res: ExpressResponse, next: NextFun
        WHERE id = $1`,
       [user!.id],
     ));
+
+    const mfa = await db.withTenantContext(user.tenant_id, user.id, 'user', async () => {
+      const state = await loadMfaState(user!.id);
+      const required = await tenantMfaRequired(user!.tenant_id);
+      return { enabled: state.enabled, required };
+    });
+    if (mfa.enabled || mfa.required) {
+      const token = await issueMfaChallenge({
+        userId: user.id,
+        tenantId: user.tenant_id,
+        authMethod: 'sso',
+        setup: !mfa.enabled && mfa.required,
+      });
+      const flag = mfa.enabled ? 'mfa_token' : 'mfa_setup_token';
+      res.redirect(`/login?${flag}=${encodeURIComponent(token)}`);
+      return;
+    }
 
     const roles = (await db.resolveUserAccess(user.id, user.tenant_id))?.roles ?? [];
 

@@ -117,6 +117,7 @@ const metricsLimiter = rateLimit({
 app.use('/api', requireSameOrigin);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/sso', authLimiter);
+app.use('/api/auth/mfa', authLimiter);
 app.use('/api', (req, res, next) => {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) {
     mutatingLimiter(req, res, next);

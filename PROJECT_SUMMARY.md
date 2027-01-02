@@ -2,7 +2,7 @@
 
 ## Vision
 
-Nova Suite is a production-ready, open-source ITSM Suite for internal IT, managed service providers, and small enterprises. Schema version is `v00.01.67`.
+Nova Suite is a production-ready, open-source ITSM Suite for internal IT, managed service providers, and small enterprises. Schema version is `v00.01.68`.
 
 ## Implemented Modules
 
@@ -23,6 +23,7 @@ Nova Suite is a production-ready, open-source ITSM Suite for internal IT, manage
 - **AI Assist**: Optional agent and employee copilots, plus create-time triage suggestions. Priority auto-apply stays off unless enabled.
 - **Admin Platform**: Users, roles, groups, departments, cost centers, locations, companies, services, branding, workflows, credentials, config packages, and data-source imports.
 - **MSP tenancy**: Tenant resolution by subdomain, host, or slug, with the primary tenant as the fallback. Platform administrators provision, suspend, offboard, export, and switch tenants from `/admin/tenants`.
+- **Directory and MFA**: LDAP / Active Directory bind sign-in with optional user sync, plus TOTP authenticator codes and recovery codes.
 
 ## Core Modules
 

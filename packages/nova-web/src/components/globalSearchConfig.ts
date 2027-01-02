@@ -147,6 +147,7 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   { id: 'adminSystemStatus', path: '/admin/system-status', icon: 'status', adminOnly: true },
   { id: 'adminTheming', path: '/admin/theming', icon: 'theme', adminOnly: true },
   { id: 'adminAiSettings', path: '/admin/ai-settings', icon: 'settings_ai', adminOnly: true },
+  { id: 'adminLdapSettings', path: '/admin/ldap', icon: 'settings', adminOnly: true },
 ];
 
 export const COMMAND_NAMES = ['inc', 'chg', 'prb', 'kb', 'ci', 'cat', 'help'] as const;

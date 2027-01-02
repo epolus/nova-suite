@@ -5,7 +5,15 @@ export const BASE = '/api';
 
 const LEGACY_TOKEN_KEY = 'nova_token';
 // Endpoints whose 401 is an expected answer for the caller, not a dead session.
-const AUTH_PROBE_PATHS = new Set(['/auth/me', '/auth/login', '/auth/logout', '/auth/sso/exchange']);
+const AUTH_PROBE_PATHS = new Set([
+  '/auth/me',
+  '/auth/login',
+  '/auth/logout',
+  '/auth/sso/exchange',
+  '/auth/mfa/verify',
+  '/auth/mfa/setup-login',
+  '/auth/mfa/confirm-login',
+]);
 
 let sessionUserId: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;

@@ -74,7 +74,7 @@ A user with `platform_admin` can list and manage tenants under `/api/platform/te
 | Table                  | Purpose                                    |
 |------------------------|--------------------------------------------|
 | `tenants`              | Tenant organizations, status, slug, and optional host |
-| `tenant_provider_settings` | Tenant-scoped OIDC, SMTP, and AI provider configuration |
+| `tenant_provider_settings` | Tenant-scoped OIDC, SMTP, AI, and LDAP provider configuration |
 | `users` / `roles`      | Authenticated users and role membership    |
 | `service_categories`   | Catalog organization                       |
 | `service_items`        | Requestable services with dynamic forms    |
@@ -107,8 +107,8 @@ Every table has:
 
 ### JWT Flow
 
-1. User sends `POST /api/auth/login` with email + password (or completes OIDC SSO)
-2. Server verifies against bcrypt hash and creates a `user_sessions` row
+1. User sends `POST /api/auth/login` with email + password, binds against LDAP, or completes OIDC SSO
+2. Server verifies the first factor. If MFA is enabled or required, it returns an MFA challenge instead of a session. Otherwise it creates a `user_sessions` row
 3. Server signs an **RS256** JWT containing `{id, tenant_id, email, display_name, roles, sid}` and returns it as `token` for API clients. The web app instead receives the session id in the httpOnly `nova_session` cookie; the token is not stored in the cookie
 4. The browser sends the cookie automatically. API clients send `Authorization: Bearer <token>`
 5. A Bearer token is verified with the RSA public key, then `resolve_session_access` confirms the session is live. A cookie is looked up with `lookup_session_user` (there is no token to verify). Both paths reject a revoked session or an inactive user and load current roles from the database
@@ -118,7 +118,7 @@ Every table has:
 
 ### OIDC Provider Config
 
-SSO provider behavior uses tenant-stored OIDC settings when present, otherwise the process environment:
+SSO provider behavior uses tenant-stored OIDC settings when present, otherwise the process environment. LDAP / Active Directory and TOTP MFA are documented in [LDAP_MFA.md](./LDAP_MFA.md). Tenant LDAP settings live in `tenant_provider_settings` with kind `ldap`.
 
 - `OIDC_ISSUER`
 - `OIDC_CLIENT_ID`

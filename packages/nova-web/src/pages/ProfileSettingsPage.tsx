@@ -2,12 +2,13 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'use-intl';
-import { emailSignatures } from '../api/client';
+import { auth as authApi, emailSignatures } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import PageHeader from '../components/PageHeader';
 import Card from '../components/Card';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { formatDateTime } from '../utils/dateTime';
+import MfaSetupQr from '../components/MfaSetupQr';
 
 export default function ProfileSettingsPage() {
   const { user, setTimeFormat, setDateFormat } = useAuth();
@@ -17,10 +18,19 @@ export default function ProfileSettingsPage() {
   const [error, setError] = useState('');
   const [signatureBody, setSignatureBody] = useState<string | null>(null);
   const [signatureStatus, setSignatureStatus] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaPassword, setMfaPassword] = useState('');
+  const [mfaSecret, setMfaSecret] = useState('');
+  const [mfaUrl, setMfaUrl] = useState('');
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
 
   const signatureQuery = useQuery({
     queryKey: ['email-signature', 'me'],
     queryFn: () => emailSignatures.me().then((r) => r.signature),
+  });
+  const mfaQuery = useQuery({
+    queryKey: ['auth-mfa'],
+    queryFn: () => authApi.mfaStatus(),
   });
 
   if (!user) return null;
@@ -150,6 +160,104 @@ export default function ProfileSettingsPage() {
               </button>
               {signatureStatus && <span className="text-xs text-green-700">{signatureStatus}</span>}
             </div>
+          </div>
+
+          <div className="pt-2 border-t border-gray-100 space-y-3">
+            <p className="text-sm font-medium text-gray-700">{tProfile('mfaTitle')}</p>
+            <p className="text-xs text-gray-500">{tProfile('mfaHelp')}</p>
+            {mfaQuery.isLoading ? null : mfaQuery.data?.enabled ? (
+              <>
+                <p className="text-sm text-green-700">{tProfile('mfaEnabled')}</p>
+                <input
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"
+                  placeholder={tProfile('mfaCode')}
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                />
+                <input
+                  type="password"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"
+                  placeholder={tProfile('mfaPassword')}
+                  value={mfaPassword}
+                  onChange={(e) => setMfaPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  disabled={saving || mfaQuery.data.required}
+                  onClick={() => {
+                    setSaving(true);
+                    setError('');
+                    void authApi.disableMfa(mfaCode, mfaPassword)
+                      .then(() => mfaQuery.refetch())
+                      .catch((err: unknown) => setError(err instanceof Error ? err.message : tProfile('mfaDisableFailed')))
+                      .finally(() => setSaving(false));
+                  }}
+                  className="px-3 py-1.5 border rounded-lg text-sm disabled:opacity-50"
+                >
+                  {tProfile('mfaDisable')}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    setSaving(true);
+                    setError('');
+                    void authApi.setupMfa()
+                      .then((enrollment) => {
+                        setMfaSecret(enrollment.secret);
+                        setMfaUrl(enrollment.otpauthUrl);
+                      })
+                      .catch((err: unknown) => setError(err instanceof Error ? err.message : tProfile('mfaSetupFailed')))
+                      .finally(() => setSaving(false));
+                  }}
+                  className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-sm"
+                >
+                  {tProfile('mfaSetup')}
+                </button>
+                {mfaSecret && (
+                  <div className="space-y-3">
+                    <p className="text-xs text-gray-500">{tProfile('mfaSetupHelp')}</p>
+                    {mfaUrl && <MfaSetupQr otpauthUrl={mfaUrl} alt={tProfile('mfaQrAlt')} />}
+                    <p className="font-mono text-xs break-all bg-gray-50 border rounded-lg p-2" aria-label={tProfile('mfaSecretLabel')}>
+                      {mfaSecret}
+                    </p>
+                    <input
+                      className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"
+                      placeholder={tProfile('mfaCode')}
+                      value={mfaCode}
+                      onChange={(e) => setMfaCode(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => {
+                        setSaving(true);
+                        setError('');
+                        void authApi.enableMfa(mfaCode)
+                          .then((res) => {
+                            setRecoveryCodes(res.recovery_codes);
+                            setMfaSecret('');
+                            return mfaQuery.refetch();
+                          })
+                          .catch((err: unknown) => setError(err instanceof Error ? err.message : tProfile('mfaEnableFailed')))
+                          .finally(() => setSaving(false));
+                      }}
+                      className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-sm"
+                    >
+                      {tProfile('mfaEnable')}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+            {recoveryCodes && (
+              <ul className="font-mono text-xs bg-gray-50 border rounded-lg p-2 space-y-1">
+                {recoveryCodes.map((code) => <li key={code}>{code}</li>)}
+              </ul>
+            )}
           </div>
 
           <div className="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2">
